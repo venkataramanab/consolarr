@@ -101,6 +101,40 @@ void main() {
     },
   );
 
+  test('an SDK frame keeps only a lower snake case file name', () async {
+    final canary = ['Zq', 'Canary', 'Tkn'].join();
+    final trace = StackTrace.fromString(
+      [
+        '#0      f (dart:async/$canary.dart:5:1)',
+        '#1      g (dart:async/future_impl.dart:6:1)',
+      ].join('\n'),
+    );
+    await manager.crashReporter.recordError(_Boom('x'), trace);
+    final payload = sink.calls.single.$1 as CrashPayload;
+    expect(payload.frames, ['<other>:5', 'future_impl.dart:6']);
+    expect(
+      '${payload.frames} ${payload.stackTrace}',
+      isNot(contains('Canary')),
+    );
+  });
+
+  test(
+    'a dart: elsewhere in the line does not make a file frame SDK',
+    () async {
+      final canary = ['Zq', 'Canary', 'Tkn'].join();
+      final trace = StackTrace.fromString(
+        '#0      a dart: (file:///h/$canary.dart:6:1)',
+      );
+      await manager.crashReporter.recordError(_Boom('x'), trace);
+      final payload = sink.calls.single.$1 as CrashPayload;
+      expect(payload.frames, ['<other>:6']);
+      expect(
+        '${payload.frames} ${payload.stackTrace}',
+        isNot(contains('Canary')),
+      );
+    },
+  );
+
   test('without a trace or a category the payload is just the type', () async {
     await manager.crashReporter.recordError(StateError('x $host'), null);
     final payload = sink.calls.single.$1 as CrashPayload;
