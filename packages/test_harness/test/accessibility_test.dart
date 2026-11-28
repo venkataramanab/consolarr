@@ -390,6 +390,164 @@ void main() {
     });
   });
 
+  group('sampler: dark text on a mid page is judged by its own colour', () {
+    // #777 text on a #888 page is 1.23:1. A black mark under it, painted
+    // beyond the text colour, is not the text however much of the box it
+    // covers.
+    const page = Color(0xFF888888);
+    const dark = Color(0xFF777777);
+    const word =
+        'Quiet words here'; // ignore: consolarr_no_ui_string -- fixture
+
+    Widget onPage(Widget child) => ColoredBox(
+      color: page,
+      child: Padding(padding: const EdgeInsets.all(16), child: child),
+    );
+
+    testWidgets('plain dark text on that page fails', (tester) async {
+      await _pump(
+        tester,
+        onPage(const Text(word, style: TextStyle(color: dark, fontSize: 24))),
+      );
+      await expectTestFailure(() => expectTextContrast(tester));
+    });
+
+    testWidgets('F: a black underline does not rescue dark text', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        onPage(
+          const Text(
+            word,
+            style: TextStyle(
+              color: dark,
+              fontSize: 24,
+              decoration: TextDecoration.underline,
+              decorationColor: Color(0xFF000000),
+              decorationThickness: 4,
+            ),
+          ),
+        ),
+      );
+      await expectTestFailure(() => expectTextContrast(tester));
+    });
+
+    testWidgets('G: a black bar 3 px tall does not rescue dark text', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        onPage(
+          const Stack(
+            children: [
+              Text(word, style: TextStyle(color: dark, fontSize: 24)),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: 3,
+                child: ColoredBox(color: Color(0xFF000000)),
+              ),
+            ],
+          ),
+        ),
+      );
+      await expectTestFailure(() => expectTextContrast(tester));
+    });
+
+    testWidgets('dark text with real contrast and a black underline passes', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        const ColoredBox(
+          color: Color(0xFFF2F4F8),
+          child: Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
+              word,
+              style: TextStyle(
+                color: Color(0xFF1B1F26),
+                fontSize: 24,
+                decoration: TextDecoration.underline,
+                decorationColor: Color(0xFF000000),
+              ),
+            ),
+          ),
+        ),
+      );
+      await expectTextContrast(tester);
+    });
+
+    testWidgets('light text under an opacity is judged as painted', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        const ColoredBox(
+          color: Color(0xFF202428),
+          child: Padding(
+            padding: EdgeInsets.all(16),
+            child: Opacity(
+              opacity: 0.2,
+              child: Text(
+                word,
+                style: TextStyle(color: Color(0xFFFFFFFF), fontSize: 24),
+              ),
+            ),
+          ),
+        ),
+      );
+      await expectTestFailure(() => expectTextContrast(tester));
+    });
+  });
+
+  group('sampler: text that covers most of its box', () {
+    // A heavy, tightly spaced word covers more of its box than the page does,
+    // so the commonest colour is the ink and must not be taken for the page.
+    const heavy = 'WWWWWW'; // ignore: consolarr_no_ui_string -- fixture
+    TextStyle style(Color c, {bool underline = false}) => TextStyle(
+      color: c,
+      fontSize: 72,
+      fontWeight: FontWeight.w900,
+      letterSpacing: -24,
+      height: 0.8,
+      decoration: underline ? TextDecoration.underline : null,
+      decorationColor: const Color(0xFF000000),
+      decorationThickness: 6,
+    );
+
+    Widget onPage(Color page, Widget child) => ColoredBox(
+      color: page,
+      child: Padding(padding: const EdgeInsets.all(16), child: child),
+    );
+
+    testWidgets('high contrast heavy text passes', (tester) async {
+      await _pump(
+        tester,
+        onPage(
+          const Color(0xFFF2F4F8),
+          Text(heavy, style: style(const Color(0xFF1B1F26))),
+        ),
+      );
+      await expectTextContrast(tester);
+    });
+
+    testWidgets('low contrast heavy text with a black underline fails', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        onPage(
+          const Color(0xFF888888),
+          Text(heavy, style: style(const Color(0xFF999999), underline: true)),
+        ),
+      );
+      await expectTestFailure(() => expectTextContrast(tester));
+    });
+  });
+
   group('scrolled content', () {
     Widget list({bool bad = false, double pad = 12}) => ListView(
       children: [
