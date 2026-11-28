@@ -10,7 +10,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:core/core.dart';
-import 'package:dio/dio.dart';
 import 'package:security/security.dart';
 import 'package:test/test.dart';
 import 'package:torrent_clients/torrent_clients.dart';
