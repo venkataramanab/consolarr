@@ -21,11 +21,6 @@ const _pdi = '\u2069';
 // Openers accepted before a String placeholder: FSI, LRI, RLI.
 const _openers = {'\u2068', '\u2066', '\u2067'};
 
-/// Keys whose text is owned by another workstream; they are checked once the
-/// owner has finished (see the W6b hand-off in docs/patterns.md).
-bool _exempt(String key) =>
-    key.startsWith('about') || key.startsWith('privacy');
-
 Set<String> _stringPlaceholders(Object? meta) {
   if (meta is! Map<String, Object?>) return {};
   final p = meta['placeholders'];
@@ -68,7 +63,6 @@ void main() {
       final ar = readArb(File('${dir.path}/app_ar.arb'));
       final problems = <String>[];
       for (final key in en.keys.where((k) => !k.startsWith('@'))) {
-        if (_exempt(key)) continue;
         final message = ar[key]! as String;
         for (final p in _stringPlaceholders(en['@$key'])) {
           final pattern = RegExp('\\{$p\\}');

@@ -315,8 +315,8 @@ in `EmptyArrLists`.
   isolated text in `ar` and the raw clipboard value.
 * **One numeral system per locale.** `ar` keeps the locale default of the
   pinned intl data (Western digits; `ar_EG` would be Arabic-Indic), so counts,
-  sizes, speeds, dates and ids all match. Every `int`/`num` placeholder
-  declares a `format` (`placeholder_format_test`); values where grouping would
+  sizes, speeds, dates and ids all match. Every `int`/`num`/`double`/`DateTime`
+  placeholder declares a `format` (`placeholder_format_test`); values where grouping would
   change the meaning (resolution, ports, ids) are String placeholders filled
   with `plainInt`; years go through `plainInt`; design-system code formats
   through `MaterialLocalizations.formatDecimal`. Never `'$n'` for display.

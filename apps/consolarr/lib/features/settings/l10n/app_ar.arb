@@ -669,7 +669,7 @@
   "@aboutVersionTitle": {
     "description": "Title of the version row on the About screen."
   },
-  "aboutVersionValue": "{version} ({build})",
+  "aboutVersionValue": "\u2068{version} ({build})\u2069",
   "@aboutVersionValue": {
     "description": "Version and build number shown on the About screen.",
     "placeholders": {
