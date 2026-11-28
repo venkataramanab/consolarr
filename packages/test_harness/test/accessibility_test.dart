@@ -590,6 +590,32 @@ void main() {
       await expectTestFailure(() => expectTextContrastWhileScrolling(tester));
     });
 
+    testWidgets('a label clipped at every position fails, naming it', (
+      tester,
+    ) async {
+      // Taller than the 800 dp viewport, so no scroll position shows all of
+      // it: skipped at every position, it must not escape unnoticed.
+      await _pump(
+        tester,
+        ListView(
+          children: const [
+            Text('Fine row', style: TextStyle(fontSize: 24)),
+            Text('Always cut', style: TextStyle(fontSize: 900)),
+            Text('Another fine row', style: TextStyle(fontSize: 24)),
+          ],
+        ),
+      );
+      await expectTestFailure(
+        () => expectTextContrastWhileScrolling(tester),
+        message: contains('Always cut'),
+      );
+      // An explicit, named skip is still allowed.
+      await expectTextContrastWhileScrolling(
+        tester,
+        skipLabels: {'Always cut'},
+      );
+    });
+
     testWidgets('a good list passes while scrolling, clipped rows excepted', (
       tester,
     ) async {

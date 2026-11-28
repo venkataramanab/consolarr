@@ -36,11 +36,18 @@ Future<void> expectLabeledTapTargets(WidgetTester tester) async {
 /// of it is painted there, so the contrast guideline, which reads pixels,
 /// cannot judge it at this scroll position. Such text is judged once it is
 /// scrolled fully into view (see [expectTextContrastWhileScrolling]).
-Set<String> clippedLabels(WidgetTester tester) {
+Set<String> clippedLabels(WidgetTester tester) =>
+    _labelClipping(tester).clipped;
+
+/// The labels present on screen now, and the ones among them that are cut.
+({Set<String> present, Set<String> clipped}) _labelClipping(
+  WidgetTester tester,
+) {
   final out = <String>{};
+  final present = <String>{};
   final view = tester.binding.renderViews.first;
   final root = view.owner?.semanticsOwner?.rootSemanticsNode;
-  if (root == null) return out;
+  if (root == null) return (present: present, clipped: out);
   final screen = Offset.zero & view.size;
 
   Rect toGlobal(SemanticsNode node, Rect rect) {
@@ -66,6 +73,7 @@ Set<String> clippedLabels(WidgetTester tester) {
           box.getTransformTo(null),
           box.paintBounds,
         );
+        present.add(node.label);
         if (!_containsRect(visible, sample)) out.add(node.label);
       }
     }
@@ -76,7 +84,7 @@ Set<String> clippedLabels(WidgetTester tester) {
   }
 
   visit(root);
-  return out;
+  return (present: present, clipped: out);
 }
 
 bool _containsRect(Rect outer, Rect inner) =>
@@ -89,6 +97,10 @@ bool _containsRect(Rect outer, Rect inner) =>
 /// scrollable (top to bottom, half a viewport at a time), skipping at each
 /// position only the nodes that position clips, so that every node is judged
 /// while it is fully visible. [skipLabels] works as in [expectTextContrast].
+///
+/// A label that is clipped at every position it appears at is never judged, so
+/// it fails the check (naming the label) unless it is in [skipLabels]: the
+/// automatic skip must not become a permanent exemption.
 Future<void> expectTextContrastWhileScrolling(
   WidgetTester tester, {
   Set<String> skipLabels = const {},
@@ -104,6 +116,8 @@ Future<void> expectTextContrastWhileScrolling(
     await tester.pump(const Duration(milliseconds: 50));
   }
 
+  final everClipped = <String>{};
+  final everJudged = <String>{};
   position.jumpTo(0);
   await frame();
   try {
@@ -114,7 +128,10 @@ Future<void> expectTextContrastWhileScrolling(
       // Semantics are only built on the next frame after being enabled.
       final handle = tester.ensureSemantics();
       await tester.pump();
-      final skip = {...skipLabels, ...clippedLabels(tester)};
+      final clipping = _labelClipping(tester);
+      everClipped.addAll(clipping.clipped);
+      everJudged.addAll(clipping.present.difference(clipping.clipped));
+      final skip = {...skipLabels, ...clipping.clipped};
       handle.dispose();
       await expectTextContrast(tester, skipLabels: skip);
       if (at >= max) break;
@@ -122,6 +139,14 @@ Future<void> expectTextContrastWhileScrolling(
   } finally {
     position.jumpTo(0);
     await frame();
+  }
+  final never = everClipped.difference(everJudged).difference(skipLabels);
+  if (never.isNotEmpty) {
+    throw TestFailure(
+      'Text clipped at every scroll position, so its contrast was never '
+      'judged: ${(never.toList()..sort()).join(' | ')}. Make it fully '
+      'visible somewhere, or name it in skipLabels with a reason.',
+    );
   }
 }
 
