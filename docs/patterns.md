@@ -303,7 +303,16 @@ in `EmptyArrLists`.
   `bidi_isolation_test` checks every String placeholder from the English
   metadata. For text composed in Dart use `isolate()` from `package:l10n`.
   Isolates are display-only: never put them in analytics or log payloads.
-  (`about*` and `privacy*` keys are checked once their owner finishes.)
+  **Raw values shown from data** (a save path, root folder, trailer URL, host,
+  version) go through `displayRaw(context, value)` (`lib/shared/l10n/raw_text.dart`),
+  which wraps the value with `isolate()` in a right-to-left layout and returns
+  it unchanged otherwise. One approach for app code: not a per-widget
+  `textDirection`, which also flips the alignment. The only exceptions are
+  fixed-format blocks in `design_system` (which cannot import `l10n`) and the
+  English diagnostics bundle, which are wrapped in an explicit
+  `Directionality(textDirection: TextDirection.ltr)`. Clipboard copies, copied
+  semantics values, data, logs and analytics stay raw. Tests assert the
+  isolated text in `ar` and the raw clipboard value.
 * **One numeral system per locale.** `ar` keeps the locale default of the
   pinned intl data (Western digits; `ar_EG` would be Arabic-Indic), so counts,
   sizes, speeds, dates and ids all match. Every `int`/`num` placeholder

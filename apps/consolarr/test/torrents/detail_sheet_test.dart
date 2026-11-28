@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'package:l10n/l10n.dart';
+
 import 'dart:async';
 
 import 'package:consolarr/features/torrents/presentation/torrent_detail_sheet.dart';
@@ -164,6 +166,48 @@ void main() {
     await _pump(tester, FakeTorrentClient());
     expect(copied, isNull);
     await tester.tap(find.byTooltip('Copy save path'));
+    await tester.pumpAndSettle();
+    expect(copied, '/downloads/example');
+  });
+
+  testWidgets('ar: the save path keeps its order, the copy stays raw', (
+    tester,
+  ) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String?;
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    final ar = harnessMatrix(
+      sizes: const [Size(360, 800)],
+      textScales: const [1],
+      locales: const [Locale('ar')],
+      brightnesses: const [Brightness.dark],
+    ).single;
+    await _pump(tester, FakeTorrentClient(), variant: ar);
+    // Wrapped in an isolate for display, so the slashes do not move.
+    expect(find.text(isolate('/downloads/example')), findsOneWidget);
+    expect(find.text('/downloads/example'), findsNothing);
+    await tester.tap(find.byType(IconButton).first);
+    await tester.pumpAndSettle();
+    final copy = find.byWidgetPredicate(
+      (w) =>
+          w is IconButton &&
+          w.icon is Icon &&
+          (w.icon as Icon).icon == Icons.copy,
+    );
+    await tester.tap(copy);
     await tester.pumpAndSettle();
     expect(copied, '/downloads/example');
   });

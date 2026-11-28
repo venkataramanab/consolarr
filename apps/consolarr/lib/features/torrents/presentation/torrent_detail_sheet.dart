@@ -13,6 +13,7 @@ import 'package:consolarr/features/torrents/presentation/remove_dialog.dart';
 import 'package:consolarr/features/torrents/presentation/screen_view.dart';
 import 'package:consolarr/features/torrents/presentation/torrent_state_view.dart';
 import 'package:consolarr/shared/l10n/join_parts.dart';
+import 'package:consolarr/shared/l10n/raw_text.dart';
 import 'package:core/core.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter/services.dart';
@@ -277,7 +278,7 @@ class _TorrentDetailSheetState extends ConsumerState<TorrentDetailSheet>
             ),
           _row(
             l10n.torDetailSavePath,
-            path ?? unknown,
+            path == null ? unknown : displayRaw(context, path),
             trailing: path == null
                 ? null
                 : IconButton(

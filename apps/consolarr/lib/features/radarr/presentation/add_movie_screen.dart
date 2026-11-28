@@ -11,6 +11,7 @@ import 'package:consolarr/features/radarr/presentation/navigation.dart';
 import 'package:consolarr/features/radarr/presentation/options_state.dart';
 import 'package:consolarr/features/radarr/presentation/screen_view.dart';
 import 'package:consolarr/shared/errors/connection_error_message.dart';
+import 'package:consolarr/shared/l10n/raw_text.dart';
 import 'package:core/core.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -338,7 +339,10 @@ class _AddOptionsFormState extends ConsumerState<AddOptionsForm> {
           ArrOptionPicker<String>(
             label: l10n.radarrRootFolder,
             value: _root,
-            options: [for (final r in rootList) ArrOption(r.path, r.path)],
+            options: [
+              for (final r in rootList)
+                ArrOption(r.path, displayRaw(context, r.path)),
+            ],
             onChanged: (v) {
               if (!_adding) setState(() => _root = v);
             },
