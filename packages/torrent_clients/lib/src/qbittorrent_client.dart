@@ -115,15 +115,24 @@ class QBittorrentClient implements TorrentClient {
         debugDetail: 'login answered by another origin',
       );
     }
-    if ((response.data ?? '').trim() != 'Ok.') {
-      throw const AppError(ErrorCategory.authFailed);
-    }
+    // Up to 5.1 a login is 200 with `Ok.` or `Fails.`; from 5.2 it is 204 with
+    // no body (bad credentials are 401, a banned IP is 403, both thrown above).
+    // So success is: a 2xx, not `Fails.`, and a session cookie. The cookie is
+    // `SID` in 4.x and `QBT_SID_<port>` in newer versions: every pair is kept.
+    final status = response.statusCode ?? 0;
+    final failed =
+        status < 200 ||
+        status >= 300 ||
+        (response.data ?? '').trim() == 'Fails.';
     final setCookies = response.headers['set-cookie'] ?? const [];
     final pairs = [
       for (final c in setCookies)
         if (c.split(';').first.contains('=')) c.split(';').first.trim(),
     ];
-    _cookie = pairs.isEmpty ? null : pairs.join('; ');
+    if (failed || pairs.isEmpty) {
+      throw const AppError(ErrorCategory.authFailed);
+    }
+    _cookie = pairs.join('; ');
   }
 
   Future<String> _send(
