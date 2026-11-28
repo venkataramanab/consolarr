@@ -229,7 +229,7 @@ cp "$first" "$work/v1only.apk"
   --min-sdk-version 23 --v1-signing-enabled true --v2-signing-enabled false --v3-signing-enabled false \
   "$work/v1only.apk"
 rm -f "$v1"
-expect_fail_msg "APK without the v2 and v3 signature schemes" "is not verified with the v2 signature scheme" \
+expect_fail_msg "APK without the v2 and v3 signature schemes" "requires a minimum of signature scheme v2" \
   bash tools/release/verify_signature.sh "$work/neg.txt" -- "$work/v1only.apk"
 rm -f "$work/v1only.apk"
 echo "== verify_signature: an empty pinned digest only warns"
