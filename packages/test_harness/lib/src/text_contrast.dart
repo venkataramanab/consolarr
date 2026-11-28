@@ -49,10 +49,17 @@ import 'package:flutter_test/flutter_test.dart';
 /// applies.
 class TextContrastGuideline extends AccessibilityGuideline {
   /// Judges every text node except those whose label is in [skipLabels].
-  const TextContrastGuideline({this.skipLabels = const {}});
+  const TextContrastGuideline({
+    this.skipLabels = const {},
+    this.slices = const {},
+  });
 
   /// Exact semantics labels that are not judged.
   final Set<String> skipLabels;
+
+  /// For a label of text that is only partly visible: the part of its box (in
+  /// screen coordinates) to sample instead of the whole box.
+  final Map<String, Rect> slices;
 
   static const double _normalRatio = 4.5;
   static const double _largeRatio = 3.0;
@@ -116,7 +123,14 @@ class TextContrastGuideline extends AccessibilityGuideline {
       return result;
     }
     for (final element in find.text(text).hitTestable().evaluate()) {
-      result += _element(node, element, image, bytes, renderView);
+      result += _element(
+        node,
+        element,
+        image,
+        bytes,
+        renderView,
+        slice: slices[text],
+      );
     }
     return result;
   }
@@ -126,8 +140,9 @@ class TextContrastGuideline extends AccessibilityGuideline {
     Element element,
     ui.Image image,
     ByteData bytes,
-    RenderView renderView,
-  ) {
+    RenderView renderView, {
+    Rect? slice,
+  }) {
     final box = element.renderObject;
     if (box is! RenderBox) {
       throw StateError('Unexpected renderObject type: $box');
@@ -146,7 +161,8 @@ class TextContrastGuideline extends AccessibilityGuideline {
       break;
     }
     final global = box.getTransformTo(null);
-    final sample = MatrixUtils.transformRect(global, box.paintBounds);
+    var sample = MatrixUtils.transformRect(global, box.paintBounds);
+    if (slice != null) sample = sample.intersect(slice);
 
     // The semantics transform includes the root view's transform, which
     // `getTransformTo(null)` does not.

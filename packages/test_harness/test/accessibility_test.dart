@@ -590,21 +590,42 @@ void main() {
       await expectTestFailure(() => expectTextContrastWhileScrolling(tester));
     });
 
-    testWidgets('a label clipped at every position fails, naming it', (
+    // A label of [lines] lines of 60 px text (about 70 px each).
+    Widget tall(int lines, {Color color = const Color(0xFFFFFFFF)}) => ListView(
+      children: [
+        const Text('Fine row', style: TextStyle(fontSize: 24)),
+        Text(
+          List.filled(
+            lines,
+            'Always cut',
+          ).join('\n'), // ignore: consolarr_no_ui_string -- fixture
+          style: TextStyle(fontSize: 60, color: color),
+        ),
+        const Text('Another fine row', style: TextStyle(fontSize: 24)),
+      ],
+    );
+
+    testWidgets('a label that never fits is judged on its visible slice', (
       tester,
     ) async {
-      // Taller than the 800 dp viewport, so no scroll position shows all of
-      // it: skipped at every position, it must not escape unnoticed.
-      await _pump(
-        tester,
-        ListView(
-          children: const [
-            Text('Fine row', style: TextStyle(fontSize: 24)),
-            Text('Always cut', style: TextStyle(fontSize: 900)),
-            Text('Another fine row', style: TextStyle(fontSize: 24)),
-          ],
-        ),
-      );
+      // Taller than the 800 dp viewport, so no position shows all of it, but
+      // most of it is visible at the best one: judged, not skipped.
+      await _pump(tester, tall(16));
+      await expectTextContrastWhileScrolling(tester);
+    });
+
+    testWidgets('a label that never fits is still judged: low contrast fails', (
+      tester,
+    ) async {
+      // White page (the harness paints dark here), so this grey is invisible.
+      await _pump(tester, tall(16, color: const Color(0xFF1A1A1A)));
+      await expectTestFailure(() => expectTextContrastWhileScrolling(tester));
+    });
+
+    testWidgets('a label of which little is ever visible fails, naming it', (
+      tester,
+    ) async {
+      await _pump(tester, tall(60));
       await expectTestFailure(
         () => expectTextContrastWhileScrolling(tester),
         message: contains('Always cut'),
@@ -612,7 +633,7 @@ void main() {
       // An explicit, named skip is still allowed.
       await expectTextContrastWhileScrolling(
         tester,
-        skipLabels: {'Always cut'},
+        skipLabels: {List.filled(60, 'Always cut').join('\n')},
       );
     });
 

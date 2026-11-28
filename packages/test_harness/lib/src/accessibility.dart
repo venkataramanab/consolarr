@@ -39,15 +39,22 @@ Future<void> expectLabeledTapTargets(WidgetTester tester) async {
 Set<String> clippedLabels(WidgetTester tester) =>
     _labelClipping(tester).clipped;
 
-/// The labels present on screen now, and the ones among them that are cut.
-({Set<String> present, Set<String> clipped}) _labelClipping(
-  WidgetTester tester,
-) {
+/// The labels present on screen now, the ones among them that are cut, and
+/// for each cut label its largest visible slice (in screen coordinates) with
+/// the share of its box that slice is.
+typedef _Clipping = ({
+  Set<String> present,
+  Set<String> clipped,
+  Map<String, (Rect, double)> slices,
+});
+
+_Clipping _labelClipping(WidgetTester tester) {
   final out = <String>{};
   final present = <String>{};
+  final slices = <String, (Rect, double)>{};
   final view = tester.binding.renderViews.first;
   final root = view.owner?.semanticsOwner?.rootSemanticsNode;
-  if (root == null) return (present: present, clipped: out);
+  if (root == null) return (present: present, clipped: out, slices: slices);
   final screen = Offset.zero & view.size;
 
   Rect toGlobal(SemanticsNode node, Rect rect) {
@@ -73,8 +80,23 @@ Set<String> clippedLabels(WidgetTester tester) =>
           box.getTransformTo(null),
           box.paintBounds,
         );
+        // A screen can repeat a string (a section title and its switch): an
+        // element that does not lie on this node belongs to another one.
+        final own = toGlobal(node, node.rect).intersect(sample);
+        if (own.width <= 0 || own.height <= 0) continue;
         present.add(node.label);
-        if (!_containsRect(visible, sample)) out.add(node.label);
+        if (!_containsRect(visible, sample)) {
+          out.add(node.label);
+          final slice = sample.intersect(visible);
+          final area = sample.width * sample.height;
+          final share = slice.width <= 0 || slice.height <= 0 || area <= 0
+              ? 0.0
+              : slice.width * slice.height / area;
+          final best = slices[node.label];
+          if (best == null || share > best.$2) {
+            slices[node.label] = (slice, share);
+          }
+        }
       }
     }
     node.visitChildren((c) {
@@ -84,7 +106,7 @@ Set<String> clippedLabels(WidgetTester tester) =>
   }
 
   visit(root);
-  return (present: present, clipped: out);
+  return (present: present, clipped: out, slices: slices);
 }
 
 bool _containsRect(Rect outer, Rect inner) =>
@@ -98,12 +120,15 @@ bool _containsRect(Rect outer, Rect inner) =>
 /// position only the nodes that position clips, so that every node is judged
 /// while it is fully visible. [skipLabels] works as in [expectTextContrast].
 ///
-/// A label that is clipped at every position it appears at is never judged, so
-/// it fails the check (naming the label) unless it is in [skipLabels]: the
-/// automatic skip must not become a permanent exemption.
+/// A label that is clipped wherever it appears (a paragraph taller than the
+/// viewport at a large text scale) is not skipped: it is judged on its largest
+/// visible slice, and only when less than [minSlice] of it is ever visible
+/// does it fail, naming the label, unless it is in [skipLabels]. The automatic
+/// skip must not become a permanent exemption.
 Future<void> expectTextContrastWhileScrolling(
   WidgetTester tester, {
   Set<String> skipLabels = const {},
+  double minSlice = 0.5,
 }) async {
   final scrollable = find.byType(Scrollable).first;
   final state = tester.state<ScrollableState>(scrollable);
@@ -118,6 +143,8 @@ Future<void> expectTextContrastWhileScrolling(
 
   final everClipped = <String>{};
   final everJudged = <String>{};
+  // label -> (offset, slice, share) of its best slice over all positions.
+  final best = <String, (double, Rect, double)>{};
   position.jumpTo(0);
   await frame();
   try {
@@ -131,22 +158,57 @@ Future<void> expectTextContrastWhileScrolling(
       final clipping = _labelClipping(tester);
       everClipped.addAll(clipping.clipped);
       everJudged.addAll(clipping.present.difference(clipping.clipped));
+      for (final e in clipping.slices.entries) {
+        final known = best[e.key];
+        if (known == null || e.value.$2 > known.$3) {
+          best[e.key] = (at, e.value.$1, e.value.$2);
+        }
+      }
       final skip = {...skipLabels, ...clipping.clipped};
       handle.dispose();
       await expectTextContrast(tester, skipLabels: skip);
       if (at >= max) break;
     }
+
+    final never = everClipped.difference(everJudged).difference(skipLabels);
+    final unjudgeable = [
+      for (final label in never)
+        if ((best[label]?.$3 ?? 0) < minSlice) label,
+    ]..sort();
+    if (unjudgeable.isNotEmpty) {
+      throw TestFailure(
+        'Text clipped at every scroll position, with less than '
+        '${(minSlice * 100).round()}% of it ever visible, so its contrast '
+        'cannot be judged: ${unjudgeable.join(' | ')}. Make it fully visible '
+        'somewhere, or name it in skipLabels with a reason.',
+      );
+    }
+    // The rest are judged on their largest visible slice, at the position
+    // where it is largest.
+    final byOffset = <double, Map<String, Rect>>{};
+    for (final label in never) {
+      final b = best[label]!;
+      (byOffset[b.$1] ??= {})[label] = b.$2;
+    }
+    for (final entry in byOffset.entries) {
+      position.jumpTo(entry.key);
+      await frame();
+      final handle = tester.ensureSemantics();
+      await tester.pump();
+      final clipping = _labelClipping(tester);
+      handle.dispose();
+      await expectTextContrast(
+        tester,
+        skipLabels: {
+          ...skipLabels,
+          ...clipping.clipped.difference(entry.value.keys.toSet()),
+        },
+        slices: entry.value,
+      );
+    }
   } finally {
     position.jumpTo(0);
     await frame();
-  }
-  final never = everClipped.difference(everJudged).difference(skipLabels);
-  if (never.isNotEmpty) {
-    throw TestFailure(
-      'Text clipped at every scroll position, so its contrast was never '
-      'judged: ${(never.toList()..sort()).join(' | ')}. Make it fully '
-      'visible somewhere, or name it in skipLabels with a reason.',
-    );
   }
 }
 
@@ -157,9 +219,12 @@ Future<void> expectTextContrastWhileScrolling(
 /// name the one node, say why at the call site, and never skip a whole size or
 /// screen. Prefer fixing the screen: [TextContrastGuideline] reads the glyph
 /// colour, not the anti-aliasing blends, and samples only the text's own box.
+/// [slices] limits the sample of a label to a part of its box (screen
+/// coordinates): used for text that is only partly visible.
 Future<void> expectTextContrast(
   WidgetTester tester, {
   Set<String> skipLabels = const {},
+  Map<String, Rect> slices = const {},
 }) async {
   final handle = tester.ensureSemantics();
   try {
@@ -168,7 +233,9 @@ Future<void> expectTextContrast(
     await tester.pump();
     await expectLater(
       tester,
-      meetsGuideline(TextContrastGuideline(skipLabels: skipLabels)),
+      meetsGuideline(
+        TextContrastGuideline(skipLabels: skipLabels, slices: slices),
+      ),
     );
   } finally {
     handle.dispose();
