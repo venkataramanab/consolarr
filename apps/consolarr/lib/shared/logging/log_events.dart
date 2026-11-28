@@ -2,6 +2,7 @@
 
 import 'package:core/core.dart';
 import 'package:observability/observability.dart';
+import 'package:security/security.dart';
 
 /// App-level diagnostics lines. Each carries closed values only (a service
 /// kind, an area name from a fixed set, an error category, a count): no host,
@@ -29,8 +30,13 @@ void logOfflineFallback(AppLogger logger, OfflineArea area, AppError error) =>
 
 /// Result of a connection test or health check of a [kind] server.
 void logConnectionTest(AppLogger logger, ServiceKind kind, AppError? error) {
+  // A refused redirect or login says which rule fired: a closed code only.
+  final reason = error is RedirectRefusedError
+      ? ' reason=${error.reason.code}'
+      : '';
   final line =
-      'connection_test kind=${kind.name} result=${error?.category.code ?? 'ok'}';
+      'connection_test kind=${kind.name} '
+      'result=${error?.category.code ?? 'ok'}$reason';
   if (error == null) {
     logger.info(line);
   } else {

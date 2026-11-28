@@ -209,6 +209,6 @@ void main() {
         }
       }
     }
-    expect(count, 7 * 3 * 6);
+    expect(count, RedirectRefusalReason.values.length * 3 * 6);
   });
 }

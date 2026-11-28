@@ -47,7 +47,11 @@ enum RedirectRefusalReason {
   badLocation('bad_location'),
 
   /// The request itself targeted an origin other than the server's.
-  firstHopOrigin('first_hop_origin');
+  firstHopOrigin('first_hop_origin'),
+
+  /// A login or session handshake was answered by another origin than the
+  /// server's own (after a redirect), so nothing from it may be kept.
+  answeredElsewhere('answered_elsewhere');
 
   const RedirectRefusalReason(this.code);
 

@@ -173,6 +173,11 @@ void main() {
       final result = await client.fetchVersion();
       expect(result.isErr, isTrue);
       expect(result.errorOrNull!.category, ErrorCategory.redirectRefused);
+      expect(result.errorOrNull, isA<RedirectRefusedError>());
+      expect(
+        (result.errorOrNull! as RedirectRefusedError).reason,
+        RedirectRefusalReason.answeredElsewhere,
+      );
       expect(other.log.where((l) => l.endsWith('sid')), isEmpty);
     });
 

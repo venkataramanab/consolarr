@@ -47,6 +47,7 @@ class AppError implements Exception {
   @override
   bool operator ==(Object other) =>
       other is AppError &&
+      other.runtimeType == runtimeType &&
       other.category == category &&
       other.debugDetail == debugDetail;
 

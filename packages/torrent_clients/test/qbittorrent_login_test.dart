@@ -135,6 +135,138 @@ void main() {
       expect(result.errorOrNull?.category, ErrorCategory.authFailed);
     });
 
+    test('5.1 with a renamed session cookie succeeds', () async {
+      final s = await _server((r) {
+        r.response
+          ..headers.add('set-cookie', 'my_webui_session=${_sid()}; path=/')
+          ..write('Ok.');
+      });
+      final result = await _client(s.origin).fetchVersion();
+      expect(result.valueOrNull, 'v5.2.0');
+      expect(s.requests.last, endsWith('cookie'));
+    });
+
+    group('a login that is not qBittorrent answering is auth_failed', () {
+      test('Cloudflare Access HTML with its own cookie', () async {
+        final s = await _server((r) {
+          r.response
+            ..headers.contentType = ContentType.html
+            ..headers.add('set-cookie', 'CF_Authorization=${_sid()}; path=/')
+            ..write('<html>Sign in with Cloudflare Access</html>');
+        });
+        final result = await _client(s.origin).fetchVersion();
+        expect(result.errorOrNull?.category, ErrorCategory.authFailed);
+        expect(s.requests, ['POST /api/v2/auth/login']);
+      });
+
+      test('200 with an empty body and a PHP session cookie', () async {
+        final s = await _server((r) {
+          r.response.headers.add('set-cookie', 'PHPSESSID=${_sid()}; path=/');
+        });
+        final result = await _client(s.origin).fetchVersion();
+        expect(result.errorOrNull?.category, ErrorCategory.authFailed);
+      });
+
+      test('a same-origin 302 to a HTML login page with a cookie', () async {
+        final s = await _Local.start((r) {
+          if (r.uri.path.endsWith('/auth/login')) {
+            r.response
+              ..statusCode = 302
+              ..headers.set('location', '/sign-in');
+          } else {
+            r.response
+              ..headers.contentType = ContentType.html
+              ..headers.add('set-cookie', 'PHPSESSID=${_sid()}; path=/')
+              ..write('<html>Sign in</html>');
+          }
+        });
+        final result = await _client(s.origin).fetchVersion();
+        expect(result.errorOrNull?.category, ErrorCategory.authFailed);
+        expect(s.requests.where((l) => l.endsWith('cookie')), isEmpty);
+      });
+
+      test('200 Ok. with only a proxy cookie', () async {
+        for (final name in [
+          'CF_Authorization',
+          '__cf_bm',
+          '__cflb',
+          'cf_clearance',
+        ]) {
+          final s = await _server((r) {
+            r.response
+              ..headers.add('set-cookie', '$name=${_sid()}; path=/')
+              ..write('Ok.');
+          });
+          final result = await _client(s.origin).fetchVersion();
+          expect(
+            result.errorOrNull?.category,
+            ErrorCategory.authFailed,
+            reason: name,
+          );
+        }
+      });
+
+      test('another 2xx body is not a login', () async {
+        final s = await _server((r) {
+          r.response
+            ..statusCode = 202
+            ..headers.add('set-cookie', 'SID=${_sid()}; path=/')
+            ..write('Ok.');
+        });
+        final result = await _client(s.origin).fetchVersion();
+        expect(result.errorOrNull?.category, ErrorCategory.authFailed);
+      });
+
+      test('200 with any other body is not a login', () async {
+        final s = await _server((r) {
+          r.response
+            ..headers.add('set-cookie', 'SID=${_sid()}; path=/')
+            ..write('Sure.');
+        });
+        final result = await _client(s.origin).fetchVersion();
+        expect(result.errorOrNull?.category, ErrorCategory.authFailed);
+      });
+    });
+
+    test('a proxy cookie next to the session cookie is not replayed', () async {
+      String? sent;
+      final s = await _Local.start((r) {
+        if (r.uri.path.endsWith('/auth/login')) {
+          r.response
+            ..headers.add('set-cookie', 'CF_Authorization=${_sid()}; path=/')
+            ..headers.add('set-cookie', 'SID=${_sid()}; path=/')
+            ..write('Ok.');
+        } else {
+          sent = r.headers.value('cookie');
+          r.response.write('v5.2.0');
+        }
+      });
+      final result = await _client(s.origin).fetchVersion();
+      expect(result.valueOrNull, 'v5.2.0');
+      expect(sent, startsWith('SID='));
+      expect(sent, isNot(contains('CF_Authorization')));
+    });
+
+    test('a login answered by another origin is refused with its own '
+        'reason', () async {
+      final other = await _Local.start((r) {
+        r.response
+          ..statusCode = 204
+          ..headers.add('set-cookie', 'QBT_SID_1=${_sid()}; path=/');
+      });
+      final home = await _Local.start((r) {
+        r.response
+          ..statusCode = 302
+          ..headers.set('location', '${other.origin}/api/v2/auth/login');
+      });
+      final error = (await _client(home.origin).fetchVersion()).errorOrNull;
+      expect(error, isA<RedirectRefusedError>());
+      expect(
+        (error! as RedirectRefusedError).reason,
+        RedirectRefusalReason.answeredElsewhere,
+      );
+    });
+
     test('a login answered by another origin is refused', () async {
       final other = await _Local.start((r) {
         r.response

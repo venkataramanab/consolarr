@@ -155,7 +155,45 @@ void main() {
         'too_many_hops',
         'bad_location',
         'first_hop_origin',
+        'answered_elsewhere',
       ]);
     });
+  });
+
+  group('RedirectRefusedError equality', () {
+    const plain = AppError(ErrorCategory.redirectRefused);
+    const typed = RedirectRefusedError(RedirectRefusalReason.downgrade);
+
+    test('is symmetric against a plain AppError of the same category', () {
+      expect(plain == typed, typed == plain);
+      expect(plain == typed, isFalse);
+    });
+
+    test('compares reason, target, status and detail', () {
+      expect(
+        const RedirectRefusedError(
+          RedirectRefusalReason.method,
+          target: RedirectTargetRelation.sameHost,
+          status: 307,
+        ),
+        const RedirectRefusedError(
+          RedirectRefusalReason.method,
+          target: RedirectTargetRelation.sameHost,
+          status: 307,
+        ),
+      );
+      expect(
+        const RedirectRefusedError(RedirectRefusalReason.method) ==
+            const RedirectRefusedError(RedirectRefusalReason.scheme),
+        isFalse,
+      );
+    });
+  });
+
+  test('answered_elsewhere is a closed, log-safe reason', () {
+    expect(RedirectRefusalReason.answeredElsewhere.code, 'answered_elsewhere');
+    for (final reason in RedirectRefusalReason.values) {
+      expect(reason.code, matches(RegExp(r'^[a-z]+(_[a-z]+)*$')));
+    }
   });
 }
