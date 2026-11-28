@@ -143,6 +143,16 @@ mechanical follow-up. Do not add further cross-feature imports.
   (`deleteAll`, markers cleared, every server's connection revision bumped).
   Servers then read "credentials needed". A failed clear is reported and keeps
   the markers. Nothing else may clear the store.
+  Some Keystore failures (for example `UnrecoverableKeyException` or
+  `ProviderException`) are not cleared by the plugin even with
+  `resetOnError: true`. The reset then fails closed ("reset failed") and the
+  only recovery is Android "Clear storage" for the app; the failed message
+  (`resetStorageFailed`, en and ar) says so. Never add a code path that tries
+  to get around this by deleting keys by hand.
+* **Every `FlutterSecureStorage(` construction passes `AndroidOptions` with an
+  explicit `resetOnError`** (the plugin default is true, also for a bare
+  `AndroidOptions()`); `reset_on_error_guard_test.dart` fails otherwise, and
+  only the reset path may pass `true`.
 * **Pinned marker.** Every pin write also writes a non-secret marker
   (`pinned_marker_rows`, schema version 6) through `MarkedPinStore`. A marker
   with no pin in the secret store reads as a fingerprint nothing can match, so

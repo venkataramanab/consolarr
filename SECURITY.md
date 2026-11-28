@@ -38,6 +38,11 @@ current `main` branch is supported. Fixes land on `main`.
   reads fail closed (`SecretStoreUnavailable`), and the only way to clear is
   the user-confirmed "Reset secure storage" action. A pinned server whose pin
   disappeared is shown as a pin mismatch, never as a first-use prompt.
+  Some Keystore failures (for example `UnrecoverableKeyException` or
+  `ProviderException`) are not cleared by the plugin even with
+  `resetOnError: true`: the in-app reset then fails closed and says "reset
+  failed", and the only recovery is Android "Clear storage" for the app, which
+  deletes all local data.
 - Session cookies and ids (qBittorrent, Deluge, Transmission) are accepted
   only from a response whose **final hop** is the configured server's origin.
 - CI: gitleaks, osv-scanner, Semgrep, licence checks, SHA-pinned actions and

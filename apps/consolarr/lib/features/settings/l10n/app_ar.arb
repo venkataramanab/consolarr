@@ -871,7 +871,7 @@
   "@resetStorageDone": {
     "description": "Message shown after secure storage was reset."
   },
-  "resetStorageFailed": "تعذرت إعادة تعيين التخزين الآمن. حاول مرة أخرى أو أعد تشغيل التطبيق.",
+  "resetStorageFailed": "تعذرت إعادة تعيين التخزين الآمن. حاول مرة أخرى أو أعد تشغيل التطبيق. إذا استمر الفشل، افتح إعدادات أندرويد، ثم التطبيقات، ثم Consolarr، ثم التخزين، واختر مسح التخزين. سيحذف هذا كل البيانات المحلية.",
   "@resetStorageFailed": {
     "description": "Message shown when resetting secure storage failed."
   },
