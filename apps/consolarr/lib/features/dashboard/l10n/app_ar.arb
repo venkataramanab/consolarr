@@ -1,6 +1,6 @@
 {
   "@@locale": "ar",
-  "navDashboard": "الرئيسية",
+  "navDashboard": "لوحة المعلومات",
   "@navDashboard": {
     "description": "Label of the first tab of the bottom bar: the dashboard home screen."
   },

@@ -9,7 +9,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:test_harness/test_harness.dart';
 
 /// The six destinations of the real app, the widest case.
-const _labels = ['Home', 'Series', 'Movies', 'Torrents', 'Settings', 'Servers'];
+const _labels = [
+  'Dashboard',
+  'Series',
+  'Movies',
+  'Torrents',
+  'Settings',
+  'Servers',
+];
 
 Widget _bar(HarnessVariant v, {List<String> labels = _labels, int sel = 0}) =>
     harnessApp(

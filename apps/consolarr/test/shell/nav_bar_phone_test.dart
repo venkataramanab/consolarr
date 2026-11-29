@@ -2,7 +2,6 @@
 
 import 'dart:ui' show Tristate;
 
-import 'package:consolarr/features/servers/domain/server_models.dart';
 import 'package:consolarr/features/shell/application/shell_providers.dart';
 import 'package:consolarr/features/shell/presentation/floating_top_bar_scaffold.dart';
 import 'package:consolarr/src/navigation/app_destination.dart';
@@ -13,7 +12,6 @@ import 'package:design_system/design_system.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:l10n/l10n.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:test_harness/test_harness.dart';
 
@@ -80,6 +78,8 @@ void main() {
     await tester.pumpAndSettle();
     final bar = tester.widget<FloatingNavBar>(find.byType(FloatingNavBar));
     expect(bar.destinations.length, greaterThanOrEqualTo(5));
+    // The owner keeps the long name: it is not shortened to fit.
+    expect(bar.destinations.first.label, 'Dashboard');
     for (final d in bar.destinations) {
       final finder = find.descendant(
         of: find.byType(FloatingNavBar),
@@ -94,7 +94,7 @@ void main() {
       );
       expect(
         fitted.width,
-        greaterThanOrEqualTo(tester.getSize(finder).width * 0.9),
+        greaterThanOrEqualTo(tester.getSize(finder).width * 0.98),
         reason: '${d.label} is squeezed',
       );
     }

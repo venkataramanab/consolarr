@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'dart:math' as math;
+
 import 'package:design_system/src/glass_bar.dart';
 import 'package:design_system/src/radii.dart';
 import 'package:design_system/src/roles_context.dart';
@@ -69,15 +71,20 @@ class FloatingNavBar extends StatelessWidget {
           ),
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final showLabels = _labelsFit(
+              final slots = _labelSlots(
                 context,
                 destinations,
-                constraints.maxWidth / destinations.length,
+                constraints.maxWidth,
               );
+              final showLabels = slots != null;
               return Row(
                 children: [
                   for (var i = 0; i < destinations.length; i++)
                     Expanded(
+                      // Slots are as wide as their label needs (never under
+                      // the touch target), so a long name gets room from the
+                      // short ones: "Dashboard" beside "Series".
+                      flex: showLabels ? (slots[i] * 100).round() : 1,
                       child: _NavItem(
                         destination: destinations[i],
                         selected: i == selectedIndex,
@@ -116,19 +123,24 @@ TextStyle _labelStyle(BuildContext context) {
 TextScaler _labelScaler(BuildContext context) =>
     MediaQuery.textScalerOf(context).clamp(maxScaleFactor: _maxLabelScale);
 
-/// Whether every label fits its slot at full size. When one does not (five or
-/// six items on a 320dp phone with a long translation, the pseudo-locale), the
-/// whole bar drops to icons only, with the full names in the semantics and a
-/// tooltip: a half-cut or shrunk label is never shown.
-bool _labelsFit(
+/// Narrowest slot: the touch target.
+const double _minSlot = ConsolarrSpacing.minTapTarget;
+
+/// The width each slot needs to show its label whole at full size, or null
+/// when they do not all fit [maxWidth] side by side. Then (five or six items
+/// on a 320dp phone with a long translation, the pseudo-locale, a large text
+/// scale) the whole bar drops to icons only, with the full names in the
+/// semantics and a tooltip: a half-cut or shrunk label is never shown.
+List<double>? _labelSlots(
   BuildContext context,
   List<FloatingNavDestination> destinations,
-  double slotWidth,
+  double maxWidth,
 ) {
   final style = _labelStyle(context);
   final scaler = _labelScaler(context);
   final direction = Directionality.of(context);
-  final available = slotWidth - 2 * _itemPadding;
+  final slots = <double>[];
+  var total = 0.0;
   for (final d in destinations) {
     final painter = TextPainter(
       text: TextSpan(text: d.label, style: style),
@@ -138,10 +150,12 @@ bool _labelsFit(
     )..layout();
     final width = painter.width;
     painter.dispose();
-    // A sub-pixel tolerance: the FittedBox below absorbs the difference.
-    if (width > available + 1) return false;
+    final slot = math.max(_minSlot, width + 2 * _itemPadding);
+    slots.add(slot);
+    total += slot;
   }
-  return true;
+  // A sub-pixel tolerance: the FittedBox below absorbs the difference.
+  return total <= maxWidth + 1 ? slots : null;
 }
 
 class _NavItem extends StatelessWidget {
