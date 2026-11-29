@@ -207,7 +207,7 @@ mechanical follow-up. Do not add further cross-feature imports.
   `src/Radarr.Api.V3/MediaCovers/MediaCoverController.cs` (lines 30-49),
   `src/Radarr.Http/Frontend/StaticResourceController.cs` (line 14),
   `src/Radarr.Http/Authentication/UiAuthorizationPolicyProvider.cs` (lines
-  29-47), `src/NzbDrone.Core/MediaCover/MediaCoverService.cs` (line 98); Sonarr
+  29-47), `MediaCover/MediaCoverService.cs` in Radarr core (line 98); Sonarr
   has the same controller. The redirect policy is unchanged.
 * **`MediaCoverProxy` images are unavailable.** Lookup results that are not
   added yet and cast photos use `{urlBase}/MediaCoverProxy/{hash}/{file}`, a

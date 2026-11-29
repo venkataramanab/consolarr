@@ -169,16 +169,15 @@ download them.
 
 - **Posters and fanart.** Artwork loads through the server's API-key route
   (`/api/v3/mediacover/...`), so it works with Radarr and Sonarr
-  authentication enabled. Posters for search results that are not added yet,
-  and cast photos, come from a UI-only route that cannot be loaded with an API
-  key; they show a placeholder until the future opt-in setting that loads them
-  from the public image CDN.
+  authentication enabled. Posters for search results that are not in the
+  library yet cannot be loaded with an API key, so the app shows a placeholder
+  for them.
 - **A server behind a reverse proxy or tunnel.** The proxy should send
   `X-Forwarded-Proto`, and Radarr and Sonarr only honour the forwarded headers
   from addresses in their `TrustedNetworks` setting, so that setting must
   include the proxy. Without it the server believes it is on plain `http`
-  (`src/NzbDrone.Host/ForwardedHeadersConfigurator.cs` in the Radarr and
-  Sonarr sources). The app refuses an `https` to `http` redirect, which the
+  (`ForwardedHeadersConfigurator.cs` in the Radarr and Sonarr host
+  projects). The app refuses an `https` to `http` redirect, which the
   diagnostics log shows as `redirect_refused reason=downgrade`.
 
 ## Contributing
