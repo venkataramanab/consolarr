@@ -313,6 +313,14 @@ in `EmptyArrLists`.
   `Directionality(textDirection: TextDirection.ltr)`. Clipboard copies, copied
   semantics values, data, logs and analytics stay raw. Tests assert the
   isolated text in `ar` and the raw clipboard value.
+  **One more exception, for editable fields:** a field whose content is a URL
+  or a path (server address, path prefix, torrent link) sets
+  `textDirection: TextDirection.ltr` on that `TextField` only. Typing into such
+  a field in an `ar` layout would otherwise reorder the slashes, dots and the
+  scheme as you type. The label, hint, helper and error text keep following
+  the locale, the stored value is exactly what was typed (nothing is wrapped
+  or rewritten), and fields that hold prose (a name) are left alone. Every such
+  field has an `ar` widget test.
 * **One numeral system per locale.** `ar` keeps the locale default of the
   pinned intl data (Western digits; `ar_EG` would be Arabic-Indic), so counts,
   sizes, speeds, dates and ids all match. Every `int`/`num`/`double`/`DateTime`
@@ -353,10 +361,13 @@ in `EmptyArrLists`.
   draft that is back at its start closes at once. Content reports its draft to
   the sheet through `GlassSheetScope` / `GlassSheetGuard`.
 * **Bottom bar labels.** The floating nav bar shows its labels at the
-  `caption` token and only when every one fits whole in its slot; otherwise
-  the whole bar is icons only (full names in the semantics, tooltip on long
-  press). Keep nav ARB labels to one short word. Only the open tab is
-  `selected` (never a "Selected" hint on every item).
+  `navLabel` token (10, bold, always the strongest text colour) and only when
+  every one fits whole in its slot; otherwise the whole bar is icons only
+  (full names in the semantics, tooltip on long press). At 360x800, scale 1.0,
+  `en`, all six labels, "Dashboard" included, show in full (a widget test
+  pins it); icons only is for where they truly cannot fit (`ar` or `en_XA` at
+  2.0 on 320). Keep nav labels short. Only the open tab is `selected` (never
+  a "Selected" hint on every item).
 * Shared strings (connection errors, common actions) live in
   `lib/shared/l10n`. `reserved_keys.txt` lists keys declared ahead of use: the
   key test tolerates them unused and fails once one is used (remove its line).
@@ -402,6 +413,15 @@ Per-feature files so parallel work does not collide:
   plus `expectAccessible`; stress variant: 320x568, scale 2.0, `ar` and
   `en_XA`. Every design-system widget needs a sample in `componentSamples()`
   (a test enforces it). Goldens only where listed in the PR.
+* **`test_harness` is the accessibility gate, so it is not configurable.** No
+  `analysis_options` file may exist under `packages/test_harness` (CI
+  `check_suppressions.sh`), and no rule is switched off or suppressed there
+  beyond the allowlisted fixture strings. `expectTextContrast` reads the
+  rendered pixels and judges a `Text.rich` **span by span**, each by its own
+  colour, size and weight over the boxes it paints: the root style or a
+  readable neighbouring span never vouches for another. Any change to the
+  guideline needs a failing-first self-test in `accessibility_test.dart`, and
+  the existing self-tests and the full app matrix must still pass unchanged.
 * **Provider-transition tests** (switching servers, credential edits) use the
   real providers and a real screen, not hand-built fake states.
 * Network scenarios use the harness `FaultInjectingAdapter`.
