@@ -3,8 +3,6 @@
 import 'package:arr_api/arr_api.dart';
 import 'package:consolarr/features/radarr/presentation/radarr_screen.dart';
 import 'package:consolarr/features/sonarr/presentation/home/sonarr_home_screen.dart';
-import 'package:consolarr/src/providers.dart';
-import 'package:consolarr/features/servers/domain/server_models.dart';
 import 'package:consolarr/features/shell/application/shell_providers.dart';
 import 'package:consolarr/src/navigation/app_destination.dart';
 import 'package:consolarr/src/navigation/destinations.dart';

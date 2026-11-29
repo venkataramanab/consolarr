@@ -3,14 +3,12 @@
 import 'package:consolarr/features/radarr/presentation/add_movie_screen.dart';
 import 'package:consolarr/features/radarr/presentation/radarr_screen.dart';
 import 'package:consolarr/features/radarr/radarr_routes.dart';
-import 'package:consolarr/features/servers/domain/server_models.dart';
 import 'package:consolarr/features/shell/application/shell_providers.dart';
 import 'package:consolarr/src/navigation/app_destination.dart';
 import 'package:consolarr/src/navigation/destinations.dart';
 import 'package:consolarr/src/router.dart';
 import 'package:core/core.dart';
 import 'package:design_system/design_system.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
