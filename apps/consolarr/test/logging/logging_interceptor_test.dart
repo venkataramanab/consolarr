@@ -96,6 +96,13 @@ void main() {
         'api·v2·torrents·{seg}',
       );
       expect(
+        routeShape(
+          '/radarr/api/v3/mediacover/12/poster-500.jpg?h=x',
+          pathPrefix: '/radarr',
+        ),
+        'api·v3·mediacover·{id}·poster-500_jpg',
+      );
+      expect(
         routeShape('/MediaCover/12/poster-500.jpg'),
         'MediaCover·{id}·poster-500_jpg',
       );

@@ -82,6 +82,7 @@ final activeConnectionProvider =
         LoggingInterceptor(
           ref.read(loggerProvider),
           pathPrefix: entry.profile.pathPrefix,
+          kind: entry.profile.kind,
         ),
       );
       ref.onDispose(() => dio.close(force: true));
