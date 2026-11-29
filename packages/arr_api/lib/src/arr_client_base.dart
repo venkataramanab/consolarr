@@ -147,11 +147,12 @@ abstract class ArrClientBase implements ArrApi {
       final prefix = b.path.endsWith('/')
           ? b.path.substring(0, b.path.length - 1)
           : b.path;
-      final path =
+      final withPrefix =
           prefix.isNotEmpty &&
               (parsed.path == prefix || parsed.path.startsWith('$prefix/'))
           ? parsed.path
           : '$prefix${parsed.path}';
+      final path = _apiKeyCoverPath(withPrefix, prefix);
       final query = {
         for (final e in parsed.queryParameters.entries)
           if (!_isSecretParam(e.key)) e.key: e.value,
@@ -164,14 +165,36 @@ abstract class ArrClientBase implements ArrApi {
     return null;
   }
 
+  /// The `{urlBase}/MediaCover/{id}/{file}` UI route as the API-key route
+  /// `{urlBase}/api/v3/mediacover/{id}/{file}`.
+  ///
+  /// The server puts the UI route in the image `url`, and that route accepts
+  /// the login cookie only: an API-key request gets a redirect to the login
+  /// page. The `api/v3/mediacover` route takes `X-Api-Key`, serves the base
+  /// size when a resized file is missing and never redirects. Any other path
+  /// (`MediaCoverProxy`, a route already on the API) is returned unchanged.
+  static String _apiKeyCoverPath(String path, String prefix) {
+    const ui = '/MediaCover/';
+    final rest = path.substring(prefix.length);
+    if (!rest.startsWith(ui)) return path;
+    return '$prefix/api/v3/mediacover/${rest.substring(ui.length)}';
+  }
+
   static bool _isSecretParam(String name) {
     final n = name.toLowerCase().replaceAll(RegExp('[-_]'), '');
     return n.contains('key') || n.contains('token') || n.contains('auth');
   }
 }
 
+/// Whether [uri] is a `MediaCoverProxy` image: the UI-only route for lookup
+/// results that are not added yet and cast photos. It has no API-key
+/// equivalent, so with authentication enabled it cannot be loaded with an
+/// API key and must not be requested.
+bool isMediaCoverProxyUri(Uri uri) =>
+    uri.pathSegments.contains('MediaCoverProxy');
+
 /// The resized variant (`poster-500.jpg`, `poster-250.jpg`) next to a plain
-/// served poster `.../MediaCover/<id>/poster.jpg`, without the query, or
+/// served poster `.../api/v3/mediacover/<id>/poster.jpg`, without the query, or
 /// `null` for any other URL. Radarr writes these two heights for every poster
 /// (`MediaCoverService.EnsureResizedCovers`: 500 and 250 for posters); the
 /// loader tries one when the plain file answers 404.
@@ -180,7 +203,7 @@ Uri? posterSizeVariantUri(Uri poster, int height) {
   final segments = poster.pathSegments;
   if (segments.length < 3 ||
       segments[segments.length - 1] != 'poster.jpg' ||
-      segments[segments.length - 3] != 'MediaCover') {
+      segments[segments.length - 3] != 'mediacover') {
     return null;
   }
   return Uri(
