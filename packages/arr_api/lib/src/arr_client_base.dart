@@ -165,8 +165,9 @@ abstract class ArrClientBase implements ArrApi {
     return null;
   }
 
-  /// The `{urlBase}/MediaCover/{id}/{file}` UI route as the API-key route
-  /// `{urlBase}/api/v3/mediacover/{id}/{file}`.
+  /// The last `MediaCover/{id}/{file}` tail of a UI route (the segment matched
+  /// case-insensitively, exactly two segments after it) as the API-key route
+  /// `api/v3/mediacover/{id}/{file}`, keeping everything before it.
   ///
   /// The server puts the UI route in the image `url`, and that route accepts
   /// the login cookie only: an API-key request gets a redirect to the login
@@ -174,10 +175,27 @@ abstract class ArrClientBase implements ArrApi {
   /// size when a resized file is missing and never redirects. Any other path
   /// (`MediaCoverProxy`, a route already on the API) is returned unchanged.
   static String _apiKeyCoverPath(String path, String prefix) {
-    const ui = '/MediaCover/';
-    final rest = path.substring(prefix.length);
-    if (!rest.startsWith(ui)) return path;
-    return '$prefix/api/v3/mediacover/${rest.substring(ui.length)}';
+    final segments = path.split('/');
+    final i = segments.lastIndexWhere((s) => s.toLowerCase() == 'mediacover');
+    // Exactly `{id}/{file}` after the last MediaCover segment, both present.
+    if (i < 0 || segments.length - i != 3) return path;
+    if (segments[i + 1].isEmpty || segments[i + 2].isEmpty) return path;
+    // Only the server's own prefix may precede it, once or doubled: a
+    // lookalike path, or a route already on the API, is returned unchanged.
+    final before = segments.take(i).join('/');
+    final prefixed = prefix.isEmpty
+        ? before.isEmpty
+        : before.isEmpty ||
+              RegExp('^(${RegExp.escape(prefix)})+\$').hasMatch(before);
+    if (!prefixed) return path;
+    return [
+      ...segments.take(i),
+      'api',
+      'v3',
+      'mediacover',
+      segments[i + 1],
+      segments[i + 2],
+    ].join('/');
   }
 
   static bool _isSecretParam(String name) {

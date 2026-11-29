@@ -74,6 +74,53 @@ void main() {
       );
     });
 
+    test('the last MediaCover tail maps, whatever sits before it', () {
+      Uri? map(String base, String url) => _client(base)
+          .artworkUriFor([_img(ArrImageType.poster, url)], ArrImageType.poster);
+      // The client's path prefix is itself `/MediaCover`, the server's
+      // urlBase is empty.
+      expect(
+        map(
+          'https://radarr.example/MediaCover',
+          '/MediaCover/1/poster.jpg',
+        )!.path,
+        '/api/v3/mediacover/1/poster.jpg',
+      );
+      // A urlBase that is doubled in the URL keeps both copies.
+      expect(
+        map(
+          'https://radarr.example/radarr',
+          '/radarr/radarr/MediaCover/1/poster.jpg?h=x',
+        )!,
+        Uri.parse(
+          'https://radarr.example/radarr/radarr/api/v3/mediacover/1/poster.jpg?h=x',
+        ),
+      );
+      // Matched case-insensitively.
+      expect(
+        map('https://radarr.example', '/mediacover/2/poster.jpg')!.path,
+        '/api/v3/mediacover/2/poster.jpg',
+      );
+    });
+
+    test(
+      'a MediaCover segment without exactly two segments after it stays',
+      () {
+        final c = _client('https://radarr.example');
+        for (final url in [
+          '/MediaCover/1',
+          '/MediaCover/1/sub/poster.jpg',
+          '/MediaCover/poster.jpg/',
+          '/MediaCover',
+        ]) {
+          final u = c.artworkUriFor([
+            _img(ArrImageType.poster, url),
+          ], ArrImageType.poster)!;
+          expect(u.path, url, reason: url);
+        }
+      },
+    );
+
     test('never an absolute URL, a scheme-relative one or a secret query', () {
       for (final bad in [
         'https://image.tmdb.example/p.jpg',
