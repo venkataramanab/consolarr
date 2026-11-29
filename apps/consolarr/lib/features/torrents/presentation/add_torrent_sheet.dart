@@ -174,6 +174,8 @@ class _AddTorrentSheetState extends ConsumerState<AddTorrentSheet> {
             TextField(
               controller: _link,
               enabled: !adding,
+              // A link is left to right in every locale; only this field.
+              textDirection: TextDirection.ltr,
               keyboardType: TextInputType.url,
               autocorrect: false,
               enableSuggestions: false,
