@@ -90,13 +90,30 @@ class MoviePosterTile extends StatelessWidget {
       semanticsLabel: movieSemantics(l10n, movie, a),
       onTap: onTap,
       imageBuilder: (context, w) => movieArtwork(source, movie, w),
+      // A thin strip in the corner: the file state in words, the rest as
+      // icons (their names are in the tile's semantics label).
       badges: [
-        fileChip(l10n, movie),
-        if (!movie.hasFile) availabilityChip(l10n, a),
+        movie.hasFile
+            ? PosterBadge(
+                label: l10n.radarrDownloaded,
+                icon: Icons.check_circle_outline,
+                tone: StatusTone.success,
+              )
+            : PosterBadge(
+                label: l10n.radarrMissing,
+                icon: Icons.error_outline,
+                tone: StatusTone.warning,
+              ),
+        if (!movie.hasFile)
+          PosterBadge(
+            icon: availabilityStyle(a).$1,
+            tone: availabilityStyle(a).$2,
+            semanticsLabel: availabilityText(l10n, a),
+          ),
         if (!movie.monitored)
-          StatusChip(
-            label: l10n.radarrUnmonitored,
+          PosterBadge(
             icon: Icons.bookmark_border,
+            semanticsLabel: l10n.radarrUnmonitored,
           ),
       ],
     );

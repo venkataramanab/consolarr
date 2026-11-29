@@ -17,6 +17,7 @@ export 'src/media_list_tile.dart';
 export 'src/motion.dart';
 export 'src/motion_preference.dart';
 export 'src/nested_menu.dart';
+export 'src/poster_badge.dart';
 export 'src/poster_card.dart';
 export 'src/progress_fill_row.dart';
 export 'src/radii.dart';
