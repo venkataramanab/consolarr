@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'package:consolarr/shared/presentation/empty_sliver.dart';
 import 'package:arr_api/arr_api.dart';
 import 'package:consolarr/features/arr_common/presentation/calendar_month_grid.dart';
 import 'package:consolarr/features/sonarr/application/calendar_providers.dart';
@@ -197,7 +198,8 @@ class _Content extends ConsumerWidget {
         );
     } else if (groups.isEmpty) {
       slivers.add(
-        SliverFillRemaining(
+        emptySliver(
+          padding: padding,
           child: EmptyState(
             icon: Icons.event_busy_outlined,
             headline: l10n.sonarrCalendarEmptyRangeHeadline,
@@ -226,7 +228,9 @@ class _Content extends ConsumerWidget {
         ),
       );
     }
-    slivers.add(SliverToBoxAdapter(child: SizedBox(height: padding.bottom)));
+    if (isMonth || groups.isNotEmpty) {
+      slivers.add(SliverToBoxAdapter(child: SizedBox(height: padding.bottom)));
+    }
     return CustomScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: slivers,

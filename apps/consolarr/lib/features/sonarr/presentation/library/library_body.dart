@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'package:consolarr/shared/presentation/empty_sliver.dart';
 import 'package:consolarr/features/arr_common/presentation/sort_filter_chip_bar.dart';
 import 'package:consolarr/features/sonarr/application/library_providers.dart';
 import 'package:consolarr/features/sonarr/application/library_query.dart';
@@ -283,8 +284,8 @@ class _LibraryBodyState extends ConsumerState<LibraryBody> {
         ),
       SliverToBoxAdapter(child: header()),
       if (visible.count == 0 && !visible.computing)
-        SliverFillRemaining(
-          hasScrollBody: true,
+        emptySliver(
+          padding: padding,
           child: _emptyResult(context, query, data.snapshot.series.isEmpty),
         )
       else
@@ -313,7 +314,8 @@ class _LibraryBodyState extends ConsumerState<LibraryBody> {
               ),
             ],
           ),
-      SliverToBoxAdapter(child: SizedBox(height: padding.bottom)),
+      if (visible.count != 0 || visible.computing)
+        SliverToBoxAdapter(child: SizedBox(height: padding.bottom)),
     ];
 
     // The scroll view sits below the top bar (not under it) so the pinned

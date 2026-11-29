@@ -13,22 +13,35 @@ class _CenteredScroll extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
-      builder: (context, constraints) => SingleChildScrollView(
-        padding: const EdgeInsets.all(ConsolarrSpacing.xl),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            minHeight: constraints.hasBoundedHeight
-                ? (constraints.maxHeight - 2 * ConsolarrSpacing.xl).clamp(
-                    0,
-                    double.infinity,
-                  )
-                : 0,
+      builder: (context, constraints) {
+        // Inside a list or scroll view (unbounded height) it is plain content:
+        // a scroll view of its own there would hold text in a viewport that
+        // can sit behind a floating bar, and fight the list for the drag.
+        if (!constraints.hasBoundedHeight) {
+          return Padding(
+            padding: const EdgeInsets.all(ConsolarrSpacing.xl),
+            child: Center(
+              child: Column(mainAxisSize: MainAxisSize.min, children: children),
+            ),
+          );
+        }
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(ConsolarrSpacing.xl),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: constraints.hasBoundedHeight
+                  ? (constraints.maxHeight - 2 * ConsolarrSpacing.xl).clamp(
+                      0,
+                      double.infinity,
+                    )
+                  : 0,
+            ),
+            child: Center(
+              child: Column(mainAxisSize: MainAxisSize.min, children: children),
+            ),
           ),
-          child: Center(
-            child: Column(mainAxisSize: MainAxisSize.min, children: children),
-          ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

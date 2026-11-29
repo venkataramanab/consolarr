@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'package:consolarr/shared/presentation/empty_sliver.dart';
+
 import 'dart:async';
 
 import 'package:arr_api/arr_api.dart';
@@ -220,7 +222,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                 ),
               ),
               if (empty != null)
-                SliverFillRemaining(child: empty)
+                emptySliver(padding: padding, child: empty)
               else
                 SliverPadding(
                   padding: EdgeInsets.only(
