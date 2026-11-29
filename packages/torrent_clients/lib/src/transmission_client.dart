@@ -174,9 +174,8 @@ class TransmissionClient implements TorrentClient {
     if (response.statusCode == 409) {
       // Only the server's own origin may hand out a session id.
       if (!answeredByServerOrigin(response, Uri.parse(_dio.options.baseUrl))) {
-        throw const AppError(
-          ErrorCategory.redirectRefused,
-          debugDetail: 'session id from another origin',
+        throw const RedirectRefusedError(
+          RedirectRefusalReason.answeredElsewhere,
         );
       }
       final id = response.headers.value('x-transmission-session-id');

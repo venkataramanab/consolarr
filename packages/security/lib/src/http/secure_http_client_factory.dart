@@ -228,13 +228,34 @@ class _SecureAdapter implements HttpClientAdapter {
 
       unawaited(response.stream.listen((_) {}).cancel());
       if (++hops > limits.maxRedirects) {
-        throw _fail(current, const AppError(ErrorCategory.redirectRefused));
+        Uri? over;
+        try {
+          over = uri.resolve(location);
+        } on FormatException {
+          over = null;
+        }
+        throw _fail(
+          current,
+          RedirectRefusedError(
+            RedirectRefusalReason.tooManyHops,
+            target: over == null
+                ? null
+                : RedirectTargetRelation.between(uri, over),
+            status: status,
+          ),
+        );
       }
       final Uri target;
       try {
         target = uri.resolve(location);
       } on FormatException {
-        throw _fail(current, const AppError(ErrorCategory.redirectRefused));
+        throw _fail(
+          current,
+          RedirectRefusedError(
+            RedirectRefusalReason.badLocation,
+            status: status,
+          ),
+        );
       }
       final decision = decideRedirect(
         from: uri,
@@ -274,8 +295,8 @@ class _SecureAdapter implements HttpClientAdapter {
     if (!_origins.contains(_hostPort(uri.host, uri.port))) {
       throw _fail(
         options,
-        const AppError(
-          ErrorCategory.redirectRefused,
+        const RedirectRefusedError(
+          RedirectRefusalReason.firstHopOrigin,
           debugDetail: 'request to an origin other than the server',
         ),
       );

@@ -17,6 +17,9 @@ const artworkChainKey = 'consolarr.artwork.chain';
 /// * Success, at debug: `GET api·v3·movie·{id} -> 200, 12ms`.
 /// * Failure, at warning: `GET api·v3·movie failed category=auth_failed
 ///   status=401, 12ms`.
+/// * A refused redirect adds the rule that fired, from closed enums:
+///   `GET MediaCover·{id}·poster_jpg failed category=redirect_refused
+///   reason=downgrade target=same_host status=302, 40ms`.
 ///
 /// Routes join their segments with `·` and contain only words from a closed
 /// vocabulary (see [routeShape]): the diagnostics scrubber would turn a `/`
@@ -110,10 +113,16 @@ class LoggingInterceptor extends Interceptor {
       handler.next(err);
       return;
     }
-    final category = appErrorFromDio(err).category.code;
-    final status = err.response?.statusCode;
+    final error = appErrorFromDio(err);
+    final category = error.category.code;
+    // A refused redirect says which rule fired: closed enums and the numeric
+    // redirect status only, never the Location, a host, a path or a query.
+    final refused = error is RedirectRefusedError ? error : null;
+    final status = err.response?.statusCode ?? refused?.status;
     final line =
         '${_route(o)} failed category=$category'
+        '${refused == null ? '' : ' reason=${refused.reason.code}'}'
+        '${refused?.target == null ? '' : ' target=${refused!.target!.code}'}'
         '${status == null ? '' : ' status=$status'}, ${_elapsed(o)}ms';
     if (_isArtwork(_shape(o)) && status == 404) {
       if (o.extra[artworkChainKey] != true && _wantsDebug) _logger.debug(line);
