@@ -11,6 +11,7 @@ import 'package:consolarr/features/radarr/presentation/movie_views.dart';
 import 'package:consolarr/features/radarr/presentation/navigation.dart';
 import 'package:consolarr/src/providers.dart';
 import 'package:core/core.dart';
+import 'package:consolarr/shared/l10n/discard_prompt.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:l10n/l10n.dart';
@@ -415,7 +416,9 @@ class _Toolbar extends ConsumerWidget {
       title: l10n.radarrSortSheetTitle,
       closeLabel: l10n.radarrClose,
       detents: GlassSheetDetents.full,
-      builder: (sheet) => SortSheet<MovieSortKey>(
+      scrollBuilder: (sheet, scrollController) => SortSheet<MovieSortKey>(
+        scrollController: scrollController,
+        discardPrompt: discardPromptFor(l10n),
         title: l10n.radarrSortSheetTitle,
         options: [
           for (final k in MovieSortKey.values)
@@ -453,7 +456,9 @@ class _Toolbar extends ConsumerWidget {
       title: l10n.radarrFilterSheetTitle,
       closeLabel: l10n.radarrClose,
       detents: GlassSheetDetents.full,
-      builder: (sheet) => FilterSheet(
+      scrollBuilder: (sheet, scrollController) => FilterSheet(
+        scrollController: scrollController,
+        discardPrompt: discardPromptFor(l10n),
         title: l10n.radarrFilterSheetTitle,
         activeCount: f.activeCount,
         activeCountLabel: l10n.radarrFilterChip(f.activeCount),

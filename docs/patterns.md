@@ -338,6 +338,25 @@ in `EmptyArrLists`.
   the layout (for example, glass sheets use `ConsolarrBlur.sheetTintOpacity`,
   floated field labels use the strongest text colour, and the unit switch of
   the limits sheet stacks under the field on narrow widths).
+* **Sort and filter sheets** open with `showGlassSheet(scrollBuilder: (context,
+  controller) => SortSheet(scrollController: controller, discardPrompt: ...))`
+  (same for `FilterSheet`). The options scroll; **Apply is a sticky footer**
+  below them, padded by `glassSheetBottomInset` (the tallest of
+  `viewPadding`, `padding` and `systemGestureInsets` at the bottom), so it
+  is visible without scrolling and never sits under the system bar or the
+  gesture handle. **Unapplied choices are never dropped silently: we chose
+  "Discard changes?" over applying live** (a live apply would make "Save as
+  default" and Apply meaningless and re-sort a 10,000 row library on every
+  tap). While the draft differs from what was applied, the close button,
+  Escape, system Back, a tap on the scrim and a drag down all ask first
+  (`DiscardPrompt`, strings in `shared/l10n`, `discardPromptFor(l10n)`); a
+  draft that is back at its start closes at once. Content reports its draft to
+  the sheet through `GlassSheetScope` / `GlassSheetGuard`.
+* **Bottom bar labels.** The floating nav bar shows its labels at the
+  `caption` token and only when every one fits whole in its slot; otherwise
+  the whole bar is icons only (full names in the semantics, tooltip on long
+  press). Keep nav ARB labels to one short word. Only the open tab is
+  `selected` (never a "Selected" hint on every item).
 * Shared strings (connection errors, common actions) live in
   `lib/shared/l10n`. `reserved_keys.txt` lists keys declared ahead of use: the
   key test tolerates them unused and fails once one is used (remove its line).
