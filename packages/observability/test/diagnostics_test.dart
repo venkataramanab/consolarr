@@ -576,6 +576,21 @@ void main() {
       expect(b.sections.map((s) => s.id), contains('services'));
     });
 
+    test('a major version below 1 reads as unknown, 7 and up as 7+', () {
+      String line(int? major) => DiagnosticsServiceEntry(
+        kind: ServiceKindParam.sonarr,
+        servers: 1,
+        health: ServiceHealthBucket.notChecked,
+        majorVersion: major,
+      ).line;
+      expect(line(0), contains('major=unknown'));
+      expect(line(-3), contains('major=unknown'));
+      expect(line(1), contains('major=1,'));
+      expect(line(6), contains('major=6,'));
+      expect(line(7), contains('major=7+'));
+      expect(line(2026), contains('major=7+'));
+    });
+
     test('no services reads as none configured', () {
       final b = DiagnosticsBundle.build(
         info: _info,

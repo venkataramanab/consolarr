@@ -393,7 +393,7 @@ class DiagnosticsServiceEntry {
 
   String get line =>
       '${kind.code}: servers=${countBucketLabel(servers)}, health=${health.label}, '
-      'major=${majorVersion == null
+      'major=${majorVersion == null || majorVersion! < 1
           ? 'unknown'
           : majorVersion! >= 7
           ? '7+'
