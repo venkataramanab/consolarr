@@ -194,6 +194,30 @@ mechanical follow-up. Do not add further cross-feature imports.
   code builds `UserPinConfirmation.userAccepted(...)` (only allowed under
   `apps/*/lib/features/`) and calls `PinStore.write`, then retries.
 * API keys go in headers (`X-Api-Key`), never in URLs, including image URLs.
+* **Artwork loads through the API route.** The image `url` a Radarr or Sonarr
+  API returns is the UI route `{urlBase}/MediaCover/{id}/{file}`. That route
+  is served under the UI authorization policy, which accepts the login cookie
+  only: with authentication enabled an `X-Api-Key` request gets a redirect to
+  the login page (absolute, built from the request scheme, so behind a
+  TLS-terminating proxy it is an `http` URL and the redirect policy refuses it
+  as a downgrade). `ArrClientBase.artworkUriFor` therefore maps it to
+  `{urlBase}/api/v3/mediacover/{id}/{file}` (same query, same `poster-500`
+  preference), which takes the header, serves the base size when a resized file
+  is missing, and answers 404 instead of redirecting. Sources: Radarr
+  `src/Radarr.Api.V3/MediaCovers/MediaCoverController.cs` (lines 30-49),
+  `src/Radarr.Http/Frontend/StaticResourceController.cs` (line 14),
+  `src/Radarr.Http/Authentication/UiAuthorizationPolicyProvider.cs` (lines
+  29-47), `MediaCover/MediaCoverService.cs` in Radarr core (line 98); Sonarr
+  has the same controller. The redirect policy is unchanged.
+* **`MediaCoverProxy` images are unavailable.** Lookup results that are not
+  added yet and cast photos use `{urlBase}/MediaCoverProxy/{hash}/{file}`, a
+  UI-only route with no API equivalent. `SecureNetworkImage` never requests
+  it: the placeholder shows, and `LoggingInterceptor.artworkProxyUnavailable`
+  logs one info line per connection (`artwork_proxy_unavailable kind=radarr`).
+  A later opt-in setting will load these from the public image CDN; until then
+  `remoteUrl` stays unused.
+* Artwork routes in logs: `GET api·v3·mediacover·{id}·poster_jpg` (the
+  `mediacover` word is in the `routeShape` vocabulary; no scrubber carve-out).
 
 ## 6. Per-kind registries (no switches on `ServiceKind`)
 
@@ -511,6 +535,10 @@ that SET-09 (notifications, later) plugs into.
   server count as a bucket, health bucket, major version if known, cleartext
   opt-in),
   Error categories, Log. A server name, host, port or id cannot be carried.
+* The Services major version is the one from the server's last successful
+  check (`lastMajorsProvider`, in memory, filled by the health provider and the
+  connection tests), shown as `1` to `6` or `7+`; `unknown` only until a check
+  has succeeded.
 * Building it never starts a network call. "Check services" in the preview is
   the only thing that probes (user-initiated, with a running state); health
   already resolved in `serverHealthProvider` counts without a new probe.

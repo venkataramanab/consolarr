@@ -149,7 +149,7 @@ void main() {
     final c = client(FakeAdapter.fixed('[]'));
     final uri = c.artworkUri(m, ArrImageType.poster)!;
     expect(uri.host, 'radarr.example');
-    expect(uri.path, '/prefix/MediaCover/7/poster.jpg');
+    expect(uri.path, '/prefix/api/v3/mediacover/7/poster.jpg');
     expect(uri.toString(), isNot(contains('other.example')));
     expect(uri.toString().toLowerCase(), isNot(contains('apikey')));
   });

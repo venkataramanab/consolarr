@@ -23,6 +23,13 @@ class ServerConnection {
   final Dio dio;
 }
 
+/// The servers whose `artwork_proxy_unavailable` line was logged in this app
+/// session. In memory only: the connection is rebuilt often, the line is
+/// not repeated.
+final announcedProxyServersProvider = Provider<Set<String>>(
+  (ref) => <String>{},
+);
+
 /// The active server of [ServiceKind] plus the save revision (see
 /// `ServerRepository.watchConnectionKey`). Everything that must follow the
 /// active server or its credentials watches this provider; no screen needs to
@@ -82,6 +89,9 @@ final activeConnectionProvider =
         LoggingInterceptor(
           ref.read(loggerProvider),
           pathPrefix: entry.profile.pathPrefix,
+          kind: entry.profile.kind,
+          serverId: entry.profile.id,
+          announcedProxyServers: ref.read(announcedProxyServersProvider),
         ),
       );
       ref.onDispose(() => dio.close(force: true));

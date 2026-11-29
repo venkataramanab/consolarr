@@ -87,6 +87,11 @@ class ServicesCheckNotifier extends Notifier<ServicesCheckState> {
     try {
       final credentials = await repo.loadCredentials(s.profile);
       final outcome = await tester.test(s.profile, credentials);
+      if (ref.mounted) {
+        ref
+            .read(lastMajorsProvider.notifier)
+            .recordOutcome(s.profile.id, outcome);
+      }
       return ServerCheckResult(
         healthFromOutcome(outcome),
         majorVersion: outcome is ConnectionTestSuccess
@@ -104,13 +109,20 @@ final servicesCheckProvider =
       ServicesCheckNotifier.new,
     );
 
+/// The largest major version the bundle reports; anything above is "7+", so a
+/// version string can never stand in for an identifier (the closed set matches
+/// `MajorVersionParam`).
+const maxReportedMajor = 7;
+
 /// One entry per kind that has servers, from the stored list and the check
 /// state. Pure: it starts nothing. [known] holds health that was already
-/// resolved elsewhere (the server list), which counts as checked.
+/// resolved elsewhere (the server list), which counts as checked; [lastMajors]
+/// the major version of each server's last successful check.
 List<DiagnosticsServiceEntry> serviceEntries(
   List<ServerEntry> servers,
   ServicesCheckState check, {
   Map<String, ServerHealth> known = const {},
+  Map<String, int> lastMajors = const {},
 }) {
   final entries = <DiagnosticsServiceEntry>[];
   for (final kind in ServiceKind.values) {
@@ -133,8 +145,12 @@ List<DiagnosticsServiceEntry> serviceEntries(
                   : ServiceHealthBucket.notChecked)
             : _bucket(health),
       );
-      final m = r?.majorVersion;
-      if (m != null && (major == null || m > major)) major = m;
+      // A fresh check wins; otherwise the last successful one.
+      final m = r?.majorVersion ?? lastMajors[id];
+      if (m != null && m >= 1) {
+        final capped = m > maxReportedMajor ? maxReportedMajor : m;
+        if (major == null || capped > major) major = capped;
+      }
     }
     entries.add(
       DiagnosticsServiceEntry(

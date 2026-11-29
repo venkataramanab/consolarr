@@ -94,7 +94,7 @@ void main() {
         expect(items.first.link.target, DashboardTarget.detail);
         final art = items.first.artwork!;
         expect(art.host, 'x.example');
-        expect(art.path, '/MediaCover/1/poster.jpg');
+        expect(art.path, '/api/v3/mediacover/1/poster.jpg');
         expect(art.toString().toLowerCase(), isNot(contains('apikey')));
         final request = server.requests.single;
         expect(request.method, 'GET');
