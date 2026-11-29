@@ -123,6 +123,53 @@ void main() {
       expect(partial.single.health, ServiceHealthBucket.partial);
     });
 
+    test('a major version from the last successful check is used', () {
+      final e = serviceEntries(
+        [a, q],
+        const ServicesCheckState(),
+        lastMajors: const {'a': 5, 'q': 5},
+      );
+      expect(e.map((x) => x.line), [
+        'sonarr: servers=1, health=not checked, major=5, cleartext=no',
+        'qbittorrent: servers=1, health=not checked, major=5, cleartext=yes',
+      ]);
+    });
+
+    test('a fresh check result wins over the remembered major', () {
+      final e = serviceEntries(
+        [a],
+        const ServicesCheckState(
+          phase: ServicesCheckPhase.done,
+          results: {
+            'a': ServerCheckResult(ServerHealth.healthy, majorVersion: 4),
+          },
+        ),
+        lastMajors: const {'a': 3},
+      );
+      expect(e.single.majorVersion, 4);
+    });
+
+    test(
+      'the major is a capped closed set: 7 or later, never a raw number',
+      () {
+        final e = serviceEntries(
+          [a],
+          const ServicesCheckState(),
+          lastMajors: const {'a': 2026},
+        );
+        expect(e.single.majorVersion, 7);
+        expect(e.single.line, contains('major=7+'));
+        expect(
+          serviceEntries(
+            [a],
+            const ServicesCheckState(),
+            lastMajors: const {'a': 0},
+          ).single.majorVersion,
+          isNull,
+        );
+      },
+    );
+
     test('while checking, unresolved servers read as checking', () {
       final e = serviceEntries([
         a,
@@ -180,6 +227,61 @@ void main() {
       expect(bundle.text, contains('flavor: foss'));
       expect(bundle.text, contains('crash reports: off'));
       expect(bundle.text, contains('usage analytics: off'));
+    });
+
+    test('the major of a successful check reaches the bundle, with no new '
+        'probe, for a qBittorrent v5 server too', () async {
+      final h = ScreenHarness(
+        servers: [
+          entry('r', kind: ServiceKind.radarr, address: 'https://r.example'),
+          entry(
+            'q',
+            kind: ServiceKind.qbittorrent,
+            address: 'https://q.example',
+          ),
+        ],
+      );
+      h.ui.tester.outcomes
+        ..clear()
+        ..add(const ConnectionTestSuccess(version: 'v5.1.4', majorVersion: 5));
+      final c = ProviderContainer(overrides: h.overrides);
+      addTearDown(c.dispose);
+      for (final id in ['r', 'q']) {
+        final sub = c.listen(serverHealthProvider(id), (_, _) {});
+        addTearDown(sub.close);
+        await c.read(serverHealthProvider(id).future);
+      }
+      final probes = h.ui.tester.profiles.length;
+      final bundle = await _bundle(c);
+      expect(h.ui.tester.profiles.length, probes);
+      expect(
+        bundle.text,
+        contains('radarr: servers=1, health=healthy, major=5'),
+      );
+      expect(
+        bundle.text,
+        contains('qbittorrent: servers=1, health=healthy, major=5'),
+      );
+      expect(bundle.text, isNot(contains('major=unknown')));
+    });
+
+    test('a failed check keeps the major of the last successful one', () async {
+      final h = ScreenHarness(servers: [entry('a')]);
+      h.ui.tester.outcomes
+        ..clear()
+        ..addAll([
+          const ConnectionTestSuccess(version: '4.0.1', majorVersion: 4),
+          const ConnectionTestFailure(AppError(ErrorCategory.timeout)),
+        ]);
+      final c = ProviderContainer(overrides: h.overrides);
+      addTearDown(c.dispose);
+      final sub = c.listen(serverHealthProvider('a'), (_, _) {});
+      addTearDown(sub.close);
+      await c.read(serverHealthProvider('a').future);
+      c.invalidate(serverHealthProvider('a'));
+      await c.read(serverHealthProvider('a').future);
+      final bundle = await _bundle(c);
+      expect(bundle.text, contains('health=degraded, major=4'));
     });
 
     test(

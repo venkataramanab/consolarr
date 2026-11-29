@@ -23,8 +23,8 @@ const routeVocabulary = <String>{
   'calendar', 'episode', 'monitor', 'languageprofile', 'movie',
   'qualityprofile', 'queue', 'release', 'rootfolder', 'series', 'tag',
   'wanted', 'cutoff', 'missing', 'history',
-  // Artwork.
-  'MediaCover', 'MediaCoverProxy',
+  // Artwork: the UI routes and the API-key route `api/v3/mediacover`.
+  'MediaCover', 'MediaCoverProxy', 'mediacover',
   // qBittorrent.
   'app', 'version', 'auth', 'login', 'torrents', 'add', 'delete', 'info',
   'pause', 'properties', 'resume', 'start', 'stop', 'transfer',

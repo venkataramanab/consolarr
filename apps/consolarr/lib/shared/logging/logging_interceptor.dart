@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import 'package:consolarr/shared/logging/route_shape.dart';
+import 'package:core/core.dart';
 import 'package:dio/dio.dart';
 import 'package:observability/observability.dart';
 import 'package:security/security.dart';
@@ -33,14 +34,31 @@ class LoggingInterceptor extends Interceptor {
   LoggingInterceptor(
     this._logger, {
     this.pathPrefix = '',
+    this.kind,
+    this.serverId,
+    Set<String>? announcedProxyServers,
     int Function()? nowMs,
-  }) : _nowMs = nowMs ?? _stopwatchMs;
+  }) : _announcedProxyServers = announcedProxyServers ?? <String>{},
+       _nowMs = nowMs ?? _stopwatchMs;
 
   final AppLogger _logger;
 
   /// The server's path prefix, removed from logged routes.
   final String pathPrefix;
+
+  /// The service this connection talks to, for the one line about artwork the
+  /// server cannot serve to an API key. A closed enum, never a name or host.
+  final ServiceKind? kind;
+
+  /// The id of the server, only as a key for the once-per-session line below;
+  /// it is never logged.
+  final String? serverId;
+
+  /// The servers whose proxy line was already logged, held by the caller for
+  /// the whole app session so a rebuilt interceptor does not log it again.
+  final Set<String> _announcedProxyServers;
   final int Function() _nowMs;
+  bool _proxyAnnounced = false;
 
   static final Stopwatch _stopwatch = Stopwatch()..start();
   static int _stopwatchMs() => _stopwatch.elapsedMilliseconds;
@@ -66,8 +84,17 @@ class LoggingInterceptor extends Interceptor {
   /// logged, and a missing image (404) is only a debug line.
   static bool _isArtwork(String shape) {
     final root = shape.split(routeSeparator).first;
-    return root == 'MediaCover' || root == 'MediaCoverProxy';
+    return root == 'MediaCover' ||
+        root == 'MediaCoverProxy' ||
+        shape.startsWith(_apiCoverShape);
   }
+
+  /// The shape of the API-key route every cover request now goes through.
+  static final _apiCoverShape = [
+    'api',
+    'v3',
+    'mediacover',
+  ].join(routeSeparator);
 
   String _shape(RequestOptions o) =>
       routeShape(o.uri.path, pathPrefix: pathPrefix);
@@ -162,6 +189,20 @@ class LoggingInterceptor extends Interceptor {
     _logger.debug(
       'artwork GET ${routeShape(uri.path, pathPrefix: pathPrefix)} missing '
       'category=not_found status=404 tried=$tried',
+    );
+  }
+
+  /// An image that only the server's UI route serves (a lookup result that is
+  /// not added yet, a cast photo) was not requested: it cannot be loaded with
+  /// an API key. One info line per server and app session, from closed values.
+  void artworkProxyUnavailable() {
+    if (_proxyAnnounced) return;
+    _proxyAnnounced = true;
+    final id = serverId;
+    if (id != null && !_announcedProxyServers.add(id)) return;
+    final k = kind;
+    _logger.info(
+      'artwork_proxy_unavailable${k == null ? '' : ' kind=${k.name}'}',
     );
   }
 }

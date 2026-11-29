@@ -147,11 +147,12 @@ abstract class ArrClientBase implements ArrApi {
       final prefix = b.path.endsWith('/')
           ? b.path.substring(0, b.path.length - 1)
           : b.path;
-      final path =
+      final withPrefix =
           prefix.isNotEmpty &&
               (parsed.path == prefix || parsed.path.startsWith('$prefix/'))
           ? parsed.path
           : '$prefix${parsed.path}';
+      final path = _apiKeyCoverPath(withPrefix, prefix);
       final query = {
         for (final e in parsed.queryParameters.entries)
           if (!_isSecretParam(e.key)) e.key: e.value,
@@ -164,14 +165,54 @@ abstract class ArrClientBase implements ArrApi {
     return null;
   }
 
+  /// The last `MediaCover/{id}/{file}` tail of a UI route (the segment matched
+  /// case-insensitively, exactly two segments after it) as the API-key route
+  /// `api/v3/mediacover/{id}/{file}`, keeping everything before it.
+  ///
+  /// The server puts the UI route in the image `url`, and that route accepts
+  /// the login cookie only: an API-key request gets a redirect to the login
+  /// page. The `api/v3/mediacover` route takes `X-Api-Key`, serves the base
+  /// size when a resized file is missing and never redirects. Any other path
+  /// (`MediaCoverProxy`, a route already on the API) is returned unchanged.
+  static String _apiKeyCoverPath(String path, String prefix) {
+    final segments = path.split('/');
+    final i = segments.lastIndexWhere((s) => s.toLowerCase() == 'mediacover');
+    // Exactly `{id}/{file}` after the last MediaCover segment, both present.
+    if (i < 0 || segments.length - i != 3) return path;
+    if (segments[i + 1].isEmpty || segments[i + 2].isEmpty) return path;
+    // Only the server's own prefix may precede it, once or doubled: a
+    // lookalike path, or a route already on the API, is returned unchanged.
+    final before = segments.take(i).join('/');
+    final prefixed = prefix.isEmpty
+        ? before.isEmpty
+        : before.isEmpty ||
+              RegExp('^(${RegExp.escape(prefix)})+\$').hasMatch(before);
+    if (!prefixed) return path;
+    return [
+      ...segments.take(i),
+      'api',
+      'v3',
+      'mediacover',
+      segments[i + 1],
+      segments[i + 2],
+    ].join('/');
+  }
+
   static bool _isSecretParam(String name) {
     final n = name.toLowerCase().replaceAll(RegExp('[-_]'), '');
     return n.contains('key') || n.contains('token') || n.contains('auth');
   }
 }
 
+/// Whether [uri] is a `MediaCoverProxy` image: the UI-only route for lookup
+/// results that are not added yet and cast photos. It has no API-key
+/// equivalent, so with authentication enabled it cannot be loaded with an
+/// API key and must not be requested.
+bool isMediaCoverProxyUri(Uri uri) =>
+    uri.pathSegments.contains('MediaCoverProxy');
+
 /// The resized variant (`poster-500.jpg`, `poster-250.jpg`) next to a plain
-/// served poster `.../MediaCover/<id>/poster.jpg`, without the query, or
+/// served poster `.../api/v3/mediacover/<id>/poster.jpg`, without the query, or
 /// `null` for any other URL. Radarr writes these two heights for every poster
 /// (`MediaCoverService.EnsureResizedCovers`: 500 and 250 for posters); the
 /// loader tries one when the plain file answers 404.
@@ -180,7 +221,7 @@ Uri? posterSizeVariantUri(Uri poster, int height) {
   final segments = poster.pathSegments;
   if (segments.length < 3 ||
       segments[segments.length - 1] != 'poster.jpg' ||
-      segments[segments.length - 3] != 'MediaCover') {
+      segments[segments.length - 3] != 'mediacover') {
     return null;
   }
   return Uri(

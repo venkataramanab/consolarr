@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:consolarr/shared/logging/logging_interceptor.dart';
 import 'package:consolarr/shared/logging/route_shape.dart';
+import 'package:core/core.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:observability/observability.dart';
@@ -94,6 +95,13 @@ void main() {
       expect(
         routeShape('/api/v2/torrents/${'a' * 40}'),
         'api·v2·torrents·{seg}',
+      );
+      expect(
+        routeShape(
+          '/radarr/api/v3/mediacover/12/poster-500.jpg?h=x',
+          pathPrefix: '/radarr',
+        ),
+        'api·v3·mediacover·{id}·poster-500_jpg',
       );
       expect(
         routeShape('/MediaCover/12/poster-500.jpg'),
@@ -385,6 +393,30 @@ void main() {
       expect(out.lines.single.$1, LogLevel.warning);
       expect(out.all, isNot(contains(_host)));
       expect(out.all, isNot(contains(_title)));
+    });
+
+    test('the proxy line is logged once per server for the whole session', () {
+      final out = _Lines();
+      final session = <String>{};
+      LoggingInterceptor build(String id) => LoggingInterceptor(
+        out.logger(),
+        kind: ServiceKind.radarr,
+        serverId: id,
+        announcedProxyServers: session,
+      )..artworkProxyUnavailable();
+      // The same server again, as when the connection provider rebuilds.
+      build('a');
+      build('a')
+        ..artworkProxyUnavailable()
+        ..artworkProxyUnavailable();
+      expect(out.lines, hasLength(1));
+      // Another server has its own line.
+      build('b');
+      expect(out.lines, hasLength(2));
+      expect(out.all, isNot(contains('serverId')));
+      expect(out.lines.map((l) => l.$2).toSet(), {
+        'artwork_proxy_unavailable kind=radarr',
+      });
     });
   });
 }
