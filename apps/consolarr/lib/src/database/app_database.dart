@@ -2,6 +2,7 @@
 
 import 'dart:io';
 
+import 'package:consolarr/features/servers/data/profiles_migration.dart';
 import 'package:consolarr/src/database/migrations.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
@@ -37,6 +38,28 @@ class ServerRows extends Table {
 
   /// The server opened on launch (at most one).
   BoolColumn get isStartup => boolean().withDefault(const Constant(false))();
+
+  /// The connection profile this server belongs to (exactly one). Declared
+  /// last so that a database upgraded with `ALTER TABLE ... ADD COLUMN` has
+  /// the same schema text as a fresh one. The server id never changes when it
+  /// moves, so secrets, pins, markers, caches and prefs keyed by it follow.
+  TextColumn get connectionProfileId =>
+      text().withDefault(const Constant('default'))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Connection profiles: named groups of servers (SRV-16). The built-in profile
+/// has id `default` and an empty [name]; the UI shows the localized "Default"
+/// for an empty name, so no display text is stored here. Holds no secrets.
+class ConnectionProfileRows extends Table {
+  TextColumn get id => text()();
+
+  /// User-chosen name, trimmed, 1 to 40 characters; empty only for the
+  /// built-in profile. Never logged.
+  TextColumn get name => text()();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -78,7 +101,13 @@ class PinnedMarkerRows extends Table {
 }
 
 @DriftDatabase(
-  tables: [ServerRows, CachedPayloadRows, AppStateRows, PinnedMarkerRows],
+  tables: [
+    ServerRows,
+    CachedPayloadRows,
+    AppStateRows,
+    PinnedMarkerRows,
+    ConnectionProfileRows,
+  ],
   // One SQL file per feature, so features add tables without touching this
   // file (see migrations.dart for the schema version each one owns).
   include: {
@@ -111,7 +140,10 @@ class AppDatabase extends _$AppDatabase {
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-    onCreate: (m) => m.createAll(),
+    onCreate: (m) async {
+      await m.createAll();
+      await ensureDefaultProfile(this);
+    },
     onUpgrade: (m, from, to) => runMigrations(m, this, from, to),
   );
 }

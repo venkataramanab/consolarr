@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import 'package:consolarr/features/radarr/data/radarr_migration.dart';
+import 'package:consolarr/features/servers/data/profiles_migration.dart';
 import 'package:consolarr/features/settings/data/settings_migration.dart';
 import 'package:consolarr/features/sonarr/data/sonarr_migration.dart';
 import 'package:consolarr/features/torrents/data/torrents_migration.dart';
@@ -26,18 +27,20 @@ const baseSchemaVersion = 1;
 /// | 4       | torrents | `features/torrents/data/torrents_tables.drift` |
 /// | 5       | settings | `features/settings/data/settings_tables.drift` |
 /// | 6       | storage  | `pinned_marker_rows` (pinned-without-pin guard) |
+/// | 7       | servers  | `connection_profile_rows`, `server_rows.connection_profile_id` |
 ///
 /// A feature creates its tables in its own step (`m.createTable(db.<table>)`)
 /// and in nothing else. Versions are applied in order, so a database created
-/// at version 1 reaches the current schema by running steps 2..5. New
+/// at version 1 reaches the current schema by running steps 2..7. New
 /// installs run `createAll` and skip the steps. A change that needs a later
-/// version is a new, appended slot (6, ...), never an edit of an existing one.
+/// version is a new, appended slot (8, ...), never an edit of an existing one.
 final Map<int, MigrationStep> migrationSteps = {
   2: sonarrMigration,
   3: radarrMigration,
   4: torrentsMigration,
   5: settingsMigration,
   6: pinnedMarkerMigration,
+  7: profilesMigration,
 };
 
 /// The version of the last slot.
