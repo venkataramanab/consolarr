@@ -28,11 +28,20 @@ String _arguments(String source, int open) {
   return source.substring(open);
 }
 
+/// [source] without comments, so `value: /* c */ null` reads as `value: null`
+/// and a commented-out `value: 0.4` cannot hide an indeterminate indicator.
+String _withoutComments(String source) => source
+    .replaceAll(RegExp(r'/\*[\s\S]*?\*/'), ' ')
+    .replaceAll(RegExp(r'//[^\n]*'), '');
+
 /// Locations of raw indeterminate indicators in [source].
-List<int> rawIndeterminate(String source) => [
-  for (final m in _constructor.allMatches(source))
-    if (!_determinate.hasMatch(_arguments(source, m.end - 1))) m.start,
-];
+List<int> rawIndeterminate(String source) {
+  final code = _withoutComments(source);
+  return [
+    for (final m in _constructor.allMatches(code))
+      if (!_determinate.hasMatch(_arguments(code, m.end - 1))) m.start,
+  ];
+}
 
 void main() {
   test(
@@ -56,6 +65,14 @@ void main() {
         'LinearProgressIndicator(value : null, minHeight: 2)',
         'CircularProgressIndicator(value: (null))',
         'CircularProgressIndicator(value:\n  null,\n)',
+        // Comments between the name and the value do not hide the null.
+        'CircularProgressIndicator(value: /* c */ null)',
+        'CircularProgressIndicator(value: /* a */ /* b */ (null))',
+        'CircularProgressIndicator(value: // c\n    null)',
+        'CircularProgressIndicator(/* c */ value: null)',
+        // A commented-out determinate value does not count.
+        'CircularProgressIndicator(/* value: 0.4 */)',
+        'CircularProgressIndicator(// value: 0.4\n)',
       ]) {
         expect(rawIndeterminate(src), isNotEmpty, reason: src);
       }
@@ -64,6 +81,7 @@ void main() {
         'CircularProgressIndicator(value: progress)',
         'LinearProgressIndicator(value: nullable ?? 0)',
         'CircularProgressIndicator(value: nullCount)',
+        'CircularProgressIndicator(value: /* c */ progress)',
       ]) {
         expect(rawIndeterminate(src), isEmpty, reason: src);
       }
