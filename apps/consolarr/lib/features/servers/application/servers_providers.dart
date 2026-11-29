@@ -41,9 +41,6 @@ final connectionTesterProvider = Provider<ConnectionTester>(
   (ref) => TrackedConnectionTester(
     ref.watch(healthTesterProvider),
     ref.watch(eventTrackerProvider),
-    onOutcome: (profile, outcome) => ref
-        .read(lastMajorsProvider.notifier)
-        .recordOutcome(profile.id, outcome),
   ),
 );
 
