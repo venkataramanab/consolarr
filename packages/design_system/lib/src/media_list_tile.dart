@@ -65,45 +65,57 @@ class MediaListTile extends StatelessWidget {
             ),
             child: Padding(
               padding: const EdgeInsets.all(ConsolarrSpacing.sm),
-              child: Row(
-                children: [
-                  if (leading != null) ...[
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(ConsolarrRadii.sm),
-                      child: SizedBox(
-                        width: thumbWidth,
-                        height: thumbHeight,
-                        child: leading,
-                      ),
-                    ),
-                    const SizedBox(width: ConsolarrSpacing.md),
-                  ],
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleMedium,
+              // The trailing widget takes the room it needs (never more than
+              // half the row); the text gets all the rest. Two flexible
+              // children would split the row 50:50 whatever the trailing
+              // widget's real size, wrapping the text early and floating the
+              // action mid-row.
+              child: LayoutBuilder(
+                builder: (context, constraints) => Row(
+                  children: [
+                    if (leading != null) ...[
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(ConsolarrRadii.sm),
+                        child: SizedBox(
+                          width: thumbWidth,
+                          height: thumbHeight,
+                          child: leading,
                         ),
-                        if (meta.isNotEmpty)
+                      ),
+                      const SizedBox(width: ConsolarrSpacing.md),
+                    ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
                           Text(
-                            meta,
+                            title,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodyMedium,
+                            style: theme.textTheme.titleMedium,
                           ),
-                      ],
+                          if (meta.isNotEmpty)
+                            Text(
+                              meta,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodyMedium,
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                  if (trailing != null) ...[
-                    const SizedBox(width: ConsolarrSpacing.sm),
-                    Flexible(child: trailing!),
+                    if (trailing != null) ...[
+                      const SizedBox(width: ConsolarrSpacing.sm),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: constraints.maxWidth / 2,
+                        ),
+                        child: trailing,
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),
