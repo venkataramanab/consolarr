@@ -644,4 +644,134 @@ void main() {
       await expectTextContrastWhileScrolling(tester);
     });
   });
+
+  group('expectTextContrast(Text.rich)', () {
+    // Each span is judged by its own colour, not by the root style's. The
+    // strings are not user-facing text: they are named constants.
+    const lead = 'Name ';
+    const one = 'grey one ';
+    const two = 'grey two';
+    const murk = 'murky';
+    const plain = 'inherits ';
+
+    const grey = Color(0xFF999999);
+    const black = Color(0xFF000000);
+    const white = Color(0xFFFFFFFF);
+
+    Widget rich(
+      Color page,
+      Color root,
+      List<InlineSpan> spans, {
+      String? text,
+    }) {
+      return ColoredBox(
+        color: page,
+        child: Center(
+          child: Text.rich(
+            TextSpan(
+              text: text,
+              style: TextStyle(color: root, fontSize: 24),
+              children: spans,
+            ),
+          ),
+        ),
+      );
+    }
+
+    TextSpan span(String text, Color color) => TextSpan(
+      text: text,
+      style: TextStyle(color: color),
+    );
+
+    testWidgets('a black root with grey spans on grey fails', (tester) async {
+      await _pump(
+        tester,
+        rich(const Color(0xFF888888), black, [
+          span(one, grey),
+          span(two, grey),
+        ]),
+      );
+      await expectTestFailure(() => expectTextContrast(tester));
+    });
+
+    testWidgets('black root text does not vouch for grey spans on grey', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        rich(const Color(0xFF888888), black, [
+          span(one, grey),
+          span(two, grey),
+        ], text: lead),
+      );
+      await expectTestFailure(() => expectTextContrast(tester));
+    });
+
+    testWidgets('one low-contrast span among good ones fails', (tester) async {
+      await _pump(
+        tester,
+        rich(black, white, [
+          span(one, white),
+          span(murk, const Color(0xFF222222)),
+        ]),
+      );
+      await expectTestFailure(() => expectTextContrast(tester));
+    });
+
+    testWidgets('a good root with a low-contrast span override fails', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        rich(black, white, [
+          const TextSpan(text: plain),
+          span(murk, const Color(0xFF111111)),
+        ]),
+      );
+      await expectTestFailure(() => expectTextContrast(tester));
+    });
+
+    testWidgets('a low-contrast nested span fails', (tester) async {
+      await _pump(
+        tester,
+        rich(black, white, [
+          TextSpan(
+            style: const TextStyle(color: Color(0xFFEEEEEE)),
+            children: [
+              const TextSpan(text: plain),
+              span(murk, const Color(0xFF1C1C1C)),
+            ],
+          ),
+        ]),
+      );
+      await expectTestFailure(() => expectTextContrast(tester));
+    });
+
+    testWidgets('every span readable passes, whatever the root says', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        rich(black, black, [
+          span(one, white),
+          span(two, const Color(0xFFDDDDDD)),
+        ]),
+      );
+      await expectTextContrast(tester);
+    });
+
+    testWidgets('a plain readable Text.rich still passes', (tester) async {
+      await _pump(
+        tester,
+        rich(black, white, [
+          const TextSpan(text: plain),
+          const TextSpan(
+            text: two,
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+        ]),
+      );
+      await expectTextContrast(tester);
+    });
+  });
 }

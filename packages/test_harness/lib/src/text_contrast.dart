@@ -184,10 +184,26 @@ class TextContrastGuideline extends AccessibilityGuideline {
       return const Evaluation.pass();
     }
 
+    final widget = element.widget;
+    final rich = widget is Text ? widget.textSpan : null;
+    if (widget is Text &&
+        rich is TextSpan &&
+        (rich.children?.isNotEmpty ?? false)) {
+      final spans = _judgeSpans(
+        widget,
+        element,
+        box,
+        slice,
+        image,
+        bytes,
+        node,
+      );
+      if (spans != null) return spans;
+    }
+
     final double? fontSize;
     final bool bold;
     final Color? declared;
-    final widget = element.widget;
     if (widget is Text) {
       final style = widget.style;
       final effective = style == null || style.inherit
@@ -206,12 +222,35 @@ class TextContrastGuideline extends AccessibilityGuideline {
       throw StateError('Unexpected widget type: ${widget.runtimeType}');
     }
 
+    return _judge(
+      sample,
+      image,
+      bytes,
+      node,
+      skip: _caret(box, global),
+      declared: declared,
+      fontSize: fontSize,
+      bold: bold,
+    );
+  }
+
+  Evaluation _judge(
+    Rect sample,
+    ui.Image image,
+    ByteData bytes,
+    SemanticsNode node, {
+    required Rect? skip,
+    required Color? declared,
+    required double? fontSize,
+    required bool bold,
+    String? span,
+  }) {
     final pixels = _Pixels.sample(
       bytes,
       sample,
       image.width,
       image.height,
-      skip: _caret(box, global),
+      skip: skip,
       declared: declared,
     );
     if (pixels == null) return const Evaluation.pass(); // off screen
@@ -220,12 +259,95 @@ class TextContrastGuideline extends AccessibilityGuideline {
     if (ratio - target >= _tolerance) return const Evaluation.pass();
     return Evaluation.fail(
       '$node:\n'
+      '${span == null ? '' : 'The span "$span" is the one that fails.\n'}'
       'Expected contrast ratio of at least $target '
       'but found ${ratio.toStringAsFixed(2)} '
       'for a font size of $fontSize.\n'
       'The sampled colors were:\n'
       'page - ${pixels.page}, ink - ${pixels.ink}',
     );
+  }
+
+  /// Judges every span of a `Text.rich` by its own colour, size and weight,
+  /// over the boxes that span paints, so the root style (or a neighbouring
+  /// span that is readable) cannot vouch for it. Null when the paragraph
+  /// cannot be found, which leaves the whole text to the caller.
+  Evaluation? _judgeSpans(
+    Text widget,
+    Element element,
+    RenderBox box,
+    Rect? slice,
+    ui.Image image,
+    ByteData bytes,
+    SemanticsNode node,
+  ) {
+    RenderParagraph? paragraph;
+    void find(RenderObject o) {
+      if (paragraph != null) return;
+      if (o is RenderParagraph) {
+        paragraph = o;
+        return;
+      }
+      o.visitChildren(find);
+    }
+
+    find(box);
+    final p = paragraph;
+    final root = widget.textSpan;
+    if (p == null || root == null) return null;
+    final style = widget.style;
+    final base = style == null || style.inherit
+        ? DefaultTextStyle.of(element).style.merge(style)
+        : style;
+    final toScreen = p.getTransformTo(null);
+
+    var result = const Evaluation.pass();
+    var offset = 0;
+    void walk(InlineSpan span, TextStyle parent) {
+      final own = span.style;
+      final effective = own == null ? parent : parent.merge(own);
+      if (span is TextSpan) {
+        final text = span.text;
+        if (text != null) {
+          final start = offset;
+          offset += text.length;
+          if (text.trim().isNotEmpty) {
+            final boxes = p.getBoxesForSelection(
+              TextSelection(baseOffset: start, extentOffset: offset),
+            );
+            Rect? rect;
+            for (final b in boxes) {
+              final r = b.toRect();
+              rect = rect == null ? r : rect.expandToInclude(r);
+            }
+            if (rect != null) {
+              var sample = MatrixUtils.transformRect(toScreen, rect);
+              if (slice != null) sample = sample.intersect(slice);
+              result += _judge(
+                sample,
+                image,
+                bytes,
+                node,
+                skip: null,
+                declared: effective.color,
+                fontSize: effective.fontSize,
+                bold: effective.fontWeight == FontWeight.bold,
+                span: text.trim(),
+              );
+            }
+          }
+        }
+        for (final child in span.children ?? const <InlineSpan>[]) {
+          walk(child, effective);
+        }
+      } else {
+        // A placeholder takes one position in the paragraph's text.
+        offset += 1;
+      }
+    }
+
+    walk(root, base);
+    return result;
   }
 
   /// The caret of a focused field, in image pixels, or null. A cursor is
