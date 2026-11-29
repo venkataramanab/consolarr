@@ -356,9 +356,9 @@ class _Toolbar extends ConsumerWidget {
             for (final id in activeFilterIds(query.filter))
               ArrActiveFilter(
                 id: id,
-                label: filterChipText(l10n, id, names, tagNames),
+                label: filterChipText(l10n, id, query.filter, names, tagNames),
                 removeLabel: l10n.radarrFilterRemoveNamed(
-                  filterChipText(l10n, id, names, tagNames),
+                  filterChipText(l10n, id, query.filter, names, tagNames),
                 ),
               ),
           ],
@@ -545,6 +545,7 @@ class _Toolbar extends ConsumerWidget {
 String filterChipText(
   AppLocalizations l10n,
   String id,
+  MovieFilter filter,
   Map<int, String> profileNames,
   Map<int, String> tagNames,
 ) {
@@ -552,8 +553,15 @@ String filterChipText(
   final kind = colon < 0 ? id : id.substring(0, colon);
   final value = colon < 0 ? '' : id.substring(colon + 1);
   return switch (kind) {
-    'monitored' => l10n.radarrFilterMonitored,
-    'file' => l10n.radarrFilterFile,
+    // The chosen value ("Downloaded"), never the section name ("File").
+    'monitored' =>
+      filter.monitored == MonitoredFilter.unmonitored
+          ? l10n.radarrUnmonitored
+          : l10n.radarrMonitored,
+    'file' =>
+      filter.file == FileFilter.missing
+          ? l10n.radarrMissing
+          : l10n.radarrDownloaded,
     'availability' => minimumAvailabilityText(
       l10n,
       MinimumAvailability.values.firstWhere(

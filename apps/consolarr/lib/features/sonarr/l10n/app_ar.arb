@@ -1313,7 +1313,7 @@
   "@sonarrLibraryTypeAnime": {
     "description": "Series type option."
   },
-  "sonarrLibraryRemoveFilter": "إزالة المرشح: \u2068{name}\u2069",
+  "sonarrLibraryRemoveFilter": "المرشح: \u2068{name}\u2069، إزالة",
   "@sonarrLibraryRemoveFilter": {
     "description": "Accessible name of the remove button on an active filter chip.",
     "placeholders": {
