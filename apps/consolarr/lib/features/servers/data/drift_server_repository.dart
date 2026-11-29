@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'dart:async';
 import 'dart:math';
 
+import 'package:consolarr/features/servers/data/profile_scope.dart';
+import 'package:consolarr/features/servers/data/profile_state_keys.dart';
 import 'package:consolarr/features/servers/data/server_secret_keys.dart';
 import 'package:consolarr/features/servers/domain/server_models.dart';
 import 'package:consolarr/features/servers/domain/server_repository.dart';
@@ -26,17 +29,17 @@ class DriftServerRepository implements ServerRepository {
   }) : _db = db,
        _secrets = secrets,
        _cache = cache,
+       _scope = ProfileScope(db),
        _random = random ?? Random.secure();
 
   final AppDatabase _db;
   final SecretStore _secrets;
   final PayloadCache _cache;
+  final ProfileScope _scope;
   final Random _random;
 
   /// Called once for each newly created server (not for edits).
   final void Function(ServerProfile profile)? onServerAdded;
-
-  static String _activeKey(ServiceKind kind) => 'active/${kind.name}';
 
   String _newId() => [
     for (var i = 0; i < 16; i++)
@@ -47,6 +50,26 @@ class DriftServerRepository implements ServerRepository {
 
   @override
   Stream<List<ServerEntry>> watchAll() {
+    // Re-read when a server row changes (also the secure-storage reset, which
+    // touches the rows to refresh "credentials needed") or when the active
+    // profile changes; unrelated app-state writes do not trigger it.
+    final changes = _merge([
+      _db.customSelect('SELECT 1', readsFrom: {_db.serverRows}).watch(),
+      _scope.watchActiveId().skip(1),
+    ]);
+    return changes.asyncMap((_) async {
+      final profileId = await _scope.activeId();
+      final rows =
+          await (_db.select(_db.serverRows)
+                ..where((r) => r.connectionProfileId.equals(profileId))
+                ..orderBy([(r) => OrderingTerm.asc(r.sortOrder)]))
+              .get();
+      return _entries(rows);
+    });
+  }
+
+  @override
+  Stream<List<ServerEntry>> watchEverything() {
     final query = _db.select(_db.serverRows)
       ..orderBy([(r) => OrderingTerm.asc(r.sortOrder)]);
     return query.watch().asyncMap(_entries);
@@ -93,6 +116,7 @@ class DriftServerRepository implements ServerRepository {
       isStartup: row.isStartup,
       needsCredentials: await _needsCredentials(profile),
       hasApiKey: !await _missingAny([ServerSecretKeys.apiKey(profile.id)]),
+      connectionProfileId: row.connectionProfileId,
       proxyLogin:
           profile.kind.isArr &&
           !await _missingAny([
@@ -197,6 +221,7 @@ class DriftServerRepository implements ServerRepository {
       }
     }
     final sortOrder = existing?.sortOrder ?? await _nextSortOrder();
+    final profileId = existing?.connectionProfileId ?? await _scope.activeId();
 
     await _db
         .into(_db.serverRows)
@@ -213,6 +238,7 @@ class DriftServerRepository implements ServerRepository {
             allowCleartext: Value(profile.allowCleartext),
             sortOrder: Value(sortOrder),
             isStartup: Value(existing?.isStartup ?? false),
+            connectionProfileId: Value(profileId),
           ),
         );
 
@@ -361,20 +387,25 @@ class DriftServerRepository implements ServerRepository {
     await (_db.delete(
       _db.appStateRows,
     )..where((r) => r.key.isIn(serverScopedStateKeys(id)))).go();
-    for (final kind in ServiceKind.values) {
-      final key = _activeKey(kind);
-      await (_db.delete(
-        _db.appStateRows,
-      )..where((r) => r.key.equals(key) & r.value.equals(id))).go();
-    }
+    // The server is no longer the active one of its kind, in any profile (and
+    // in the key the pre-profile build wrote).
+    await (_db.delete(_db.appStateRows)..where(
+          (r) =>
+              r.value.equals(id) &
+              (r.key.like('profile.%.active.%') | r.key.like('active/%')),
+        ))
+        .go();
   }
 
   @override
   Future<void> reorder(List<String> idsInOrder) async {
     await _db.transaction(() async {
-      final rows = await (_db.select(
-        _db.serverRows,
-      )..orderBy([(r) => OrderingTerm.asc(r.sortOrder)])).get();
+      final profileId = await _scope.activeId();
+      final rows =
+          await (_db.select(_db.serverRows)
+                ..where((r) => r.connectionProfileId.equals(profileId))
+                ..orderBy([(r) => OrderingTerm.asc(r.sortOrder)]))
+              .get();
       final byId = {for (final r in rows) r.id: r};
       final ordered = <String>[...idsInOrder.where(byId.containsKey).toSet()];
       ordered.addAll(rows.map((r) => r.id).where((i) => !ordered.contains(i)));
@@ -389,23 +420,31 @@ class DriftServerRepository implements ServerRepository {
   @override
   Future<void> setStartup(String? id) async {
     await _db.transaction(() async {
-      await _db
-          .update(_db.serverRows)
+      final profileId = await _scope.activeId();
+      await (_db.update(_db.serverRows)
+            ..where((r) => r.connectionProfileId.equals(profileId)))
           .write(const ServerRowsCompanion(isStartup: Value(false)));
       if (id != null) {
-        await (_db.update(_db.serverRows)..where((r) => r.id.equals(id))).write(
-          const ServerRowsCompanion(isStartup: Value(true)),
-        );
+        await (_db.update(_db.serverRows)..where(
+              (r) => r.id.equals(id) & r.connectionProfileId.equals(profileId),
+            ))
+            .write(const ServerRowsCompanion(isStartup: Value(true)));
       }
     });
   }
 
   @override
-  Future<void> setActive(ServiceKind kind, String id) => _db
-      .into(_db.appStateRows)
-      .insertOnConflictUpdate(
-        AppStateRowsCompanion.insert(key: _activeKey(kind), value: id),
-      );
+  Future<void> setActive(ServiceKind kind, String id) async {
+    final profileId = await _scope.activeId();
+    await _db
+        .into(_db.appStateRows)
+        .insertOnConflictUpdate(
+          AppStateRowsCompanion.insert(
+            key: ProfileStateKeys.activeServer(profileId, kind),
+            value: id,
+          ),
+        );
+  }
 
   @override
   Stream<ConnectionKey> watchConnectionKey(ServiceKind kind) {
@@ -415,7 +454,14 @@ class DriftServerRepository implements ServerRepository {
     }
 
     return _db
-        .customSelect('SELECT 1', readsFrom: {_db.serverRows, _db.appStateRows})
+        .customSelect(
+          'SELECT 1',
+          readsFrom: {
+            _db.serverRows,
+            _db.appStateRows,
+            _db.connectionProfileRows,
+          },
+        )
         .watch()
         .asyncMap((_) => current())
         .distinct();
@@ -423,12 +469,20 @@ class DriftServerRepository implements ServerRepository {
 
   @override
   Future<String?> activeId(ServiceKind kind) async {
-    final state = await (_db.select(
-      _db.appStateRows,
-    )..where((r) => r.key.equals(_activeKey(kind)))).getSingleOrNull();
+    final profileId = await _scope.activeId();
+    final state =
+        await (_db.select(_db.appStateRows)..where(
+              (r) =>
+                  r.key.equals(ProfileStateKeys.activeServer(profileId, kind)),
+            ))
+            .getSingleOrNull();
     final rows =
         await (_db.select(_db.serverRows)
-              ..where((r) => r.kind.equals(kind.name))
+              ..where(
+                (r) =>
+                    r.kind.equals(kind.name) &
+                    r.connectionProfileId.equals(profileId),
+              )
               ..orderBy([(r) => OrderingTerm.asc(r.sortOrder)]))
             .get();
     if (state != null && rows.any((r) => r.id == state.value)) {
@@ -436,4 +490,41 @@ class DriftServerRepository implements ServerRepository {
     }
     return rows.isEmpty ? null : rows.first.id;
   }
+}
+
+/// Emits whenever any of [sources] emits (all are listened to together).
+Stream<void> _merge(List<Stream<void>> sources) {
+  late StreamController<void> controller;
+  final subs = <StreamSubscription<void>>[];
+  controller = StreamController<void>(
+    onListen: () {
+      var open = sources.length;
+      for (final source in sources) {
+        subs.add(
+          source.listen(
+            controller.add,
+            onError: controller.addError,
+            onDone: () {
+              if (--open == 0) controller.close();
+            },
+          ),
+        );
+      }
+    },
+    onPause: () {
+      for (final s in subs) {
+        s.pause();
+      }
+    },
+    onResume: () {
+      for (final s in subs) {
+        s.resume();
+      }
+    },
+    onCancel: () async {
+      await Future.wait([for (final s in subs) s.cancel()]);
+      subs.clear();
+    },
+  );
+  return controller.stream;
 }
