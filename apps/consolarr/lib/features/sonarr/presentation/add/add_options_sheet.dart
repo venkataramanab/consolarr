@@ -8,6 +8,7 @@ import 'package:consolarr/features/sonarr/application/add_series.dart';
 import 'package:consolarr/features/sonarr/sonarr_routes.dart';
 import 'package:consolarr/shared/errors/connection_error_message.dart';
 import 'package:consolarr/shared/widgets/inline_retry_row.dart';
+import 'package:consolarr/shared/l10n/raw_text.dart';
 import 'package:core/core.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -181,7 +182,8 @@ class _AddOptionsBodyState extends ConsumerState<AddOptionsBody> {
           label: l10n.sonarrAddOptionRootFolder,
           value: _rootPath,
           options: [
-            for (final f in data.rootFolders) ArrOption(f.path, f.path),
+            for (final f in data.rootFolders)
+              ArrOption(f.path, displayRaw(context, f.path)),
           ],
           onChanged: (v) => setState(() => _rootPath = v),
         ),

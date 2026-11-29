@@ -129,8 +129,14 @@ class _Visitor extends SimpleAstVisitor<void> {
     // `SemanticsService.announce(message, ...)` and
     // `SemanticsService.sendAnnouncement(view, message, ...)` speak the
     // message to the user.
+    // Also through an import prefix: `x.SemanticsService.announce(...)`.
     final target = node.target;
-    if (target is SimpleIdentifier && target.name == 'SemanticsService') {
+    final targetName = switch (target) {
+      SimpleIdentifier() => target.name,
+      PrefixedIdentifier() => target.identifier.name,
+      _ => null,
+    };
+    if (targetName == 'SemanticsService') {
       final index = switch (node.methodName.name) {
         'announce' || 'tooltip' => 0,
         'sendAnnouncement' => 1,

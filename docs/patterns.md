@@ -143,6 +143,16 @@ mechanical follow-up. Do not add further cross-feature imports.
   (`deleteAll`, markers cleared, every server's connection revision bumped).
   Servers then read "credentials needed". A failed clear is reported and keeps
   the markers. Nothing else may clear the store.
+  Some Keystore failures (for example `UnrecoverableKeyException` or
+  `ProviderException`) are not cleared by the plugin even with
+  `resetOnError: true`. The reset then fails closed ("reset failed") and the
+  only recovery is Android "Clear storage" for the app; the failed message
+  (`resetStorageFailed`, en and ar) says so. Never add a code path that tries
+  to get around this by deleting keys by hand.
+* **Every `FlutterSecureStorage(` construction passes `AndroidOptions` with an
+  explicit `resetOnError`** (the plugin default is true, also for a bare
+  `AndroidOptions()`); `reset_on_error_guard_test.dart` fails otherwise, and
+  only the reset path may pass `true`.
 * **Pinned marker.** Every pin write also writes a non-secret marker
   (`pinned_marker_rows`, schema version 6) through `MarkedPinStore`. A marker
   with no pin in the secret store reads as a fingerprint nothing can match, so
@@ -293,11 +303,20 @@ in `EmptyArrLists`.
   `bidi_isolation_test` checks every String placeholder from the English
   metadata. For text composed in Dart use `isolate()` from `package:l10n`.
   Isolates are display-only: never put them in analytics or log payloads.
-  (`about*` and `privacy*` keys are checked once their owner finishes.)
+  **Raw values shown from data** (a save path, root folder, trailer URL, host,
+  version) go through `displayRaw(context, value)` (`lib/shared/l10n/raw_text.dart`),
+  which wraps the value with `isolate()` in a right-to-left layout and returns
+  it unchanged otherwise. One approach for app code: not a per-widget
+  `textDirection`, which also flips the alignment. The only exceptions are
+  fixed-format blocks in `design_system` (which cannot import `l10n`) and the
+  English diagnostics bundle, which are wrapped in an explicit
+  `Directionality(textDirection: TextDirection.ltr)`. Clipboard copies, copied
+  semantics values, data, logs and analytics stay raw. Tests assert the
+  isolated text in `ar` and the raw clipboard value.
 * **One numeral system per locale.** `ar` keeps the locale default of the
   pinned intl data (Western digits; `ar_EG` would be Arabic-Indic), so counts,
-  sizes, speeds, dates and ids all match. Every `int`/`num` placeholder
-  declares a `format` (`placeholder_format_test`); values where grouping would
+  sizes, speeds, dates and ids all match. Every `int`/`num`/`double`/`DateTime`
+  placeholder declares a `format` (`placeholder_format_test`); values where grouping would
   change the meaning (resolution, ports, ids) are String placeholders filled
   with `plainInt`; years go through `plainInt`; design-system code formats
   through `MaterialLocalizations.formatDecimal`. Never `'$n'` for display.

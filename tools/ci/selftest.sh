@@ -32,10 +32,10 @@ echo "== apk size gate"
 apk="$scratch/app.apk"
 truncate -s 10M "$apk"
 out=$(bash tools/ci/check_apk_size.sh "$apk" 20 2>&1) || fail "10 MiB must pass a 20 MiB budget"
-echo "$out" | grep -q '::warning::' && fail "10 MiB must not warn"
+grep -q '::warning::' <<<"$out" && fail "10 MiB must not warn"
 truncate -s 19M "$apk"
 out=$(bash tools/ci/check_apk_size.sh "$apk" 20 2>&1) || fail "19 MiB must pass (with a warning)"
-echo "$out" | grep -q '::warning::' || fail "19 MiB must warn at 90% of the budget"
+grep -q '::warning::' <<<"$out" || fail "19 MiB must warn at 90% of the budget"
 truncate -s 21M "$apk"
 bash tools/ci/check_apk_size.sh "$apk" 20 >/dev/null 2>&1 && fail "21 MiB must fail"
 
@@ -99,6 +99,30 @@ bash "$s/tools/ci/check_suppressions.sh" "$s" >/dev/null 2>&1 && fail "nested te
 rm "$s/packages/test_harness/test/analysis_options.yaml"
 printf 'analyzer:\n  errors:\n    unused_import: error\n    # dead_code: ignore\n' > "$s/$ho"; git -C "$s" add -A
 bash "$s/tools/ci/check_suppressions.sh" "$s" >/dev/null 2>&1 || fail "test_harness analysis_options with stricter severities must pass"
+# ... nor through `include:` of another yaml, an `analyzer: exclude:`, or the
+# word written as a folded scalar.
+printf 'analyzer:\n  errors:\n    unused_import: ignore\n' > "$s/loose.yaml"
+printf 'include: ../../loose.yaml\n' > "$s/$ho"; git -C "$s" add -A
+bash "$s/tools/ci/check_suppressions.sh" "$s" >/dev/null 2>&1 && fail "test_harness include of a yaml with ignore must fail"
+printf 'include: "../../loose.yaml" # nope\n' > "$s/$ho"; git -C "$s" add -A
+bash "$s/tools/ci/check_suppressions.sh" "$s" >/dev/null 2>&1 && fail "test_harness quoted include of a yaml with ignore must fail"
+printf 'analyzer:\n  errors:\n    unused_import: error\n' > "$s/loose.yaml"
+printf 'include: ../../loose.yaml\n' > "$s/$ho"; git -C "$s" add -A
+bash "$s/tools/ci/check_suppressions.sh" "$s" >/dev/null 2>&1 || fail "test_harness include of a clean yaml must pass"
+printf 'include: package:evil/options.yaml\n' > "$s/$ho"; git -C "$s" add -A
+bash "$s/tools/ci/check_suppressions.sh" "$s" >/dev/null 2>&1 && fail "test_harness package include that cannot be read must fail"
+printf 'include: package:flutter_lints/flutter.yaml\n' > "$s/$ho"; git -C "$s" add -A
+bash "$s/tools/ci/check_suppressions.sh" "$s" >/dev/null 2>&1 || fail "test_harness flutter_lints include must pass"
+printf 'analyzer:\n  exclude:\n    - lib/src/**\n' > "$s/$ho"; git -C "$s" add -A
+bash "$s/tools/ci/check_suppressions.sh" "$s" >/dev/null 2>&1 && fail "test_harness analyzer exclude must fail"
+printf 'analyzer:\n  exclude: [lib/src/**]\n' > "$s/$ho"; git -C "$s" add -A
+bash "$s/tools/ci/check_suppressions.sh" "$s" >/dev/null 2>&1 && fail "test_harness flow analyzer exclude must fail"
+printf 'analyzer:\n  errors:\n    unused_import: >-\n      ignore\n' > "$s/$ho"; git -C "$s" add -A
+bash "$s/tools/ci/check_suppressions.sh" "$s" >/dev/null 2>&1 && fail "test_harness folded-scalar ignore must fail"
+printf 'analyzer:\n  errors:\n    unused_import: |\n\n      "Ignore" # no\n' > "$s/$ho"; git -C "$s" add -A
+bash "$s/tools/ci/check_suppressions.sh" "$s" >/dev/null 2>&1 && fail "test_harness literal-scalar ignore must fail"
+printf 'analyzer:\n  errors:\n    unused_import: error\n' > "$s/$ho"; rm "$s/loose.yaml"; git -C "$s" add -A
+bash "$s/tools/ci/check_suppressions.sh" "$s" >/dev/null 2>&1 || fail "test_harness clean options must pass again"
 rm -r "$s/packages" "$s/b.dart"; git -C "$s" add -A
 rm -f "$s/a.dart"
 printf 'analyzer:\n  errors:\n    consolarr_no_print: ignore\n' > "$s/analysis_options.yaml"; git -C "$s" add -A
@@ -107,12 +131,17 @@ bash "$s/tools/ci/check_suppressions.sh" "$s" >/dev/null 2>&1 && fail "analysis_
 echo "== repo guard"
 g="$scratch/guard"; new_repo "$g"
 (cd "$g" && bash tools/ci/repo_guard.sh >/dev/null) || fail "clean repo should pass"
-(cd "$g" && CLEANROOM_TERMS='' bash tools/ci/repo_guard.sh | grep -q skipped) || fail "empty terms must skip cleanly"
+# Capture first, then match: piping into `grep -q` lets grep exit on the first
+# hit and the producer die of SIGPIPE, which `pipefail` turns into a failure at
+# random. A here-string has no pipe, so the check is the same but deterministic.
+out=$(cd "$g" && CLEANROOM_TERMS='' bash tools/ci/repo_guard.sh 2>&1) || fail "empty terms must exit 0"
+grep -q skipped <<<"$out" || fail "empty terms must skip cleanly"
 echo "contains zz-protected-term here" > "$g/doc.txt"; git -C "$g" add -A
 out=$(cd "$g" && CLEANROOM_TERMS=$'zz-protected-term\n' bash tools/ci/repo_guard.sh 2>&1) && fail "term hit must fail"
-echo "$out" | grep -q 'doc.txt' && fail "term hit must not print the file path"
+grep -q 'doc.txt' <<<"$out" && fail "term hit must not print the file path"
 # (the ::add-mask:: workflow command is consumed by the runner, never shown)
-echo "$out" | grep -v '^::add-mask::' | grep -q 'zz-protected-term' && fail "term must not be printed"
+shown=$(grep -v '^::add-mask::' <<<"$out" || true)
+grep -q 'zz-protected-term' <<<"$shown" && fail "term must not be printed"
 git -C "$g" rm -qf doc.txt
 echo x > "$g/server.pem"; git -C "$g" add -A
 (cd "$g" && bash tools/ci/repo_guard.sh >/dev/null 2>&1) && fail "committed .pem must fail"
@@ -153,7 +182,7 @@ mkdir -p "$g/lib"
 { echo 'HttpClient()..badCertificateCallback = (_, __, ___) => true;'; python3 -I -c "print('// ' + 'x' * 1100000)"; } > "$g/lib/p.freezed.dart"
 git -C "$g" add -A
 out=$(cd "$g" && bash tools/ci/repo_guard.sh 2>&1) && fail "padded *.freezed.dart must fail"
-echo "$out" | grep -q 'larger than 512 KB' || fail "padded *.freezed.dart must trip the size rule"
+grep -q 'larger than 512 KB' <<<"$out" || fail "padded *.freezed.dart must trip the size rule"
 echo 'lib/p.freezed.dart' >> "$g/tools/ci/generated_files_allowlist.txt"
 (cd "$g" && bash tools/ci/repo_guard.sh >/dev/null 2>&1) && fail "allowlisting only the generated rule must not hide the size rule"
 git -C "$g" rm -qf lib/p.freezed.dart

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'package:l10n/l10n.dart';
+
 import 'dart:async';
 
 import 'package:arr_api/arr_api.dart';
@@ -67,6 +69,24 @@ void main() {
     FakeRadarrApi api() => FakeRadarrApi()
       ..lookupResult = Result.ok(results)
       ..rootFoldersResult = [const ArrRootFolder(id: 1, path: '/movies')];
+
+    testWidgets('ar: the root folder is isolated for display', (tester) async {
+      await pumpMatrix(
+        tester,
+        (v) => radarrApp(v, api(), const AddMovieScreen(initialTerm: 'movie')),
+        variants: harnessMatrix(
+          sizes: const [Size(360, 800)],
+          textScales: const [1],
+          locales: const [Locale('ar')],
+          brightnesses: const [Brightness.dark],
+        ),
+        verify: (v) async {
+          await tester.tap(find.text('New Movie'));
+          await tester.pumpAndSettle();
+          expect(find.text(isolate('/movies')), findsWidgets);
+        },
+      );
+    });
 
     testWidgets('lookup shows the in-library marker; add sends the options', (
       tester,

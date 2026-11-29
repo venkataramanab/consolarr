@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'package:l10n/l10n.dart';
+
 import 'dart:async';
 
 import 'package:arr_api/arr_api.dart';
@@ -79,6 +81,26 @@ void main() {
         },
       );
       await _pumpDetail(tester, api, variants: stress);
+    });
+
+    testWidgets('ar: the trailer link is isolated for display', (tester) async {
+      final api = FakeRadarrApi(moviesResult: Result.ok([_detailMovie()]));
+      await _pumpDetail(
+        tester,
+        api,
+        variants: harnessMatrix(
+          sizes: const [Size(360, 800)],
+          textScales: const [1],
+          locales: const [Locale('ar')],
+          brightnesses: const [Brightness.dark],
+        ),
+        verify: (v) async {
+          expect(
+            find.text(isolate('https://www.youtube.com/watch?v=abcDEF12345')),
+            findsOneWidget,
+          );
+        },
+      );
     });
 
     testWidgets('no file says so', (tester) async {

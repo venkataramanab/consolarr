@@ -53,14 +53,50 @@ while IFS= read -r hit; do
   status=1
 done <<< "$harness_hits"
 
-# ... and its analysis_options cannot switch a rule off (`errors: <rule>:
-# ignore`, block or flow style, any quoting or case). Stricter severities are
-# fine. Comment lines are skipped.
-option_hits=$(git grep -n -I -i -E '^[^#]*:[[:space:]]*["'"'"']?ignore["'"'"']?[[:space:]]*([,}#].*)?$' \
-  -- 'packages/test_harness/analysis_options.yaml' 'packages/test_harness/**/analysis_options.yaml' || true)
+# ... and its analysis_options cannot switch a rule off. Checked in each
+# analysis_options.yaml of the package, and in every yaml they `include:`
+# (followed through relative paths; a `package:` include cannot be read, so it
+# is refused unless it is one of the two lint sets that only add rules):
+#  * `errors: <rule>: ignore`, block or flow style, any quoting or case;
+#  * the same word as a folded or literal scalar (`rule: >-` and `ignore` on
+#    the next line);
+#  * `analyzer: exclude:` entries, which hide whole files from every rule.
+# Stricter severities are fine. Comment lines are skipped.
+harness_yaml_issues() { # <file> <depth>: prints "file:line: reason" lines
+  local f=$1 depth=$2
+  [ -f "$f" ] || return 0
+  if [ "$depth" -gt 8 ]; then echo "$f:1: include chain too deep"; return 0; fi
+  awk -v f="$f" '
+    function strip(v) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", v); gsub(/^["\047]|["\047]$/, "", v); return tolower(v) }
+    { line = $0; sub(/^[[:space:]]*#.*/, "", line) }
+    line ~ /^[^#]*:[[:space:]]*["\047]?[Ii][Gg][Nn][Oo][Rr][Ee]["\047]?[[:space:]]*([,}#].*)?$/ { print f ":" NR ": rule switched off" }
+    line ~ /^[[:space:]]*["\047]?exclude["\047]?[[:space:]]*:/ { print f ":" NR ": analyzer exclude hides files from every rule" }
+    folded && line ~ /[^[:space:]]/ {
+      v = line; sub(/[[:space:]]*#.*$/, "", v)
+      if (strip(v) == "ignore") print f ":" NR ": rule switched off (block scalar)"
+      folded = 0
+    }
+    line ~ /:[[:space:]]*[>|][+-]?[0-9]?[[:space:]]*$/ { folded = 1 }
+  ' "$f"
+  local inc
+  while IFS= read -r inc; do
+    [ -n "$inc" ] || continue
+    case "$inc" in
+      package:flutter_lints/*|package:lints/*) ;;
+      package:*|/*) echo "$f:1: include $inc cannot be verified" ;;
+      *) harness_yaml_issues "$(dirname "$f")/$inc" $((depth + 1)) ;;
+    esac
+  done < <(sed -n -E 's/^include[[:space:]]*:[[:space:]]*["'"'"']?([^"'"'"'#[:space:]]+).*$/\1/p' "$f")
+}
+
+option_hits=$(
+  while IFS= read -r f; do
+    harness_yaml_issues "$f" 0
+  done < <(git ls-files -- 'packages/test_harness/analysis_options.yaml' 'packages/test_harness/**/analysis_options.yaml')
+)
 while IFS= read -r hit; do
   [ -n "$hit" ] || continue
-  echo "::error file=${hit%%:*}::A rule is switched off in test_harness analysis_options. Fix the code instead; it cannot be allowlisted."
+  echo "::error file=${hit%%:*}::A rule is switched off or a file is excluded in test_harness analysis_options. Fix the code instead; it cannot be allowlisted."
   echo "  $hit"
   status=1
 done <<< "$option_hits"

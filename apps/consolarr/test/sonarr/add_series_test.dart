@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'package:l10n/l10n.dart';
+
 import 'dart:async';
 
 import 'package:arr_api/arr_api.dart';
@@ -288,6 +290,25 @@ void main() {
       expect(options.rootFolderPath, '/media/tv');
       expect(options.searchForMissing, isFalse);
       expect(refreshes.count, 1);
+    });
+
+    testWidgets('ar: the root folder is isolated for display', (tester) async {
+      final api = addApi(results: [fakeLookup(1)]);
+      const ar = HarnessVariant(
+        size: Size(360, 800),
+        textScale: 1,
+        locale: Locale('ar'),
+        brightness: Brightness.dark,
+      );
+      applyVariantView(tester, ar);
+      await tester.pumpWidget(addApp(ar, api));
+      await tester.enterText(find.byType(TextField), 'example');
+      await tester.pump(const Duration(milliseconds: 450));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Example Show 1'));
+      await tester.pumpAndSettle();
+      expect(find.text(isolate('/media/tv')), findsWidgets);
+      expect(find.text('/media/tv'), findsNothing);
     });
 
     testWidgets('add and search sets the search flag', (tester) async {

@@ -36,6 +36,7 @@ class DropdownMenuEntry { const DropdownMenuEntry({required String label}); }
 enum TextDirection { ltr, rtl }
 class FlutterView {}
 class SemanticsService {
+  static void tooltip(String message) {}
   static Future<void> announce(String message, TextDirection d) async {}
   static Future<void> sendAnnouncement(
     FlutterView view,
@@ -174,6 +175,23 @@ class NoUiStringTest extends AnalysisRuleTest {
     await assertDiagnostics(src, [
       lint(src.indexOf("'Saved now'"), 11),
       lint(src.indexOf("'Cleared now'"), 13),
+    ]);
+  }
+
+  Future<void> test_prefixed_semantics_announcements() async {
+    // `import '...' as x;` then `x.SemanticsService.announce(...)`.
+    newFile('$testPackageLibPath/widgets.dart', _widgets);
+    final src =
+        "import 'widgets.dart' as x;\n"
+        "void f(x.FlutterView v) { "
+        "x.SemanticsService.announce('Saved now', x.TextDirection.ltr); "
+        "x.SemanticsService.sendAnnouncement(v, 'Cleared now', x.TextDirection.ltr); "
+        "x.SemanticsService.tooltip('Tip now'); "
+        "x.SemanticsService.announce(v.toString(), x.TextDirection.ltr); }";
+    await assertDiagnostics(src, [
+      lint(src.indexOf("'Saved now'"), 11),
+      lint(src.indexOf("'Cleared now'"), 13),
+      lint(src.indexOf("'Tip now'"), 9),
     ]);
   }
 

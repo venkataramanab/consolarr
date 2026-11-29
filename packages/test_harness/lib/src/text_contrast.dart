@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -35,12 +36,30 @@ import 'package:flutter_test/flutter_test.dart';
 /// focused field is left out of the sample. Anti-aliasing blends are never
 /// farther from the page than the ink, so this cannot be fooled upwards by
 /// them either.
+///
+/// When the text's **declared colour** is known, the ink is judged only from
+/// pixels that lie between the page and that colour (the glyphs and their
+/// anti-aliasing blends, also under an opacity). A mark painted beyond the
+/// declared colour, such as a black underline or a bar under mid-grey text,
+/// is not the text and cannot raise the result, whatever share of the box it
+/// covers. When the text covers most of its box, the page colour is taken from
+/// the pixels that are not the declared colour, so the ink is never mistaken
+/// for the page. Without a declared colour, or when nothing painted is
+/// compatible with it (a shader or a colour filter), the percentile rule above
+/// applies.
 class TextContrastGuideline extends AccessibilityGuideline {
   /// Judges every text node except those whose label is in [skipLabels].
-  const TextContrastGuideline({this.skipLabels = const {}});
+  const TextContrastGuideline({
+    this.skipLabels = const {},
+    this.slices = const {},
+  });
 
   /// Exact semantics labels that are not judged.
   final Set<String> skipLabels;
+
+  /// For a label of text that is only partly visible: the part of its box (in
+  /// screen coordinates) to sample instead of the whole box.
+  final Map<String, Rect> slices;
 
   static const double _normalRatio = 4.5;
   static const double _largeRatio = 3.0;
@@ -104,7 +123,14 @@ class TextContrastGuideline extends AccessibilityGuideline {
       return result;
     }
     for (final element in find.text(text).hitTestable().evaluate()) {
-      result += _element(node, element, image, bytes, renderView);
+      result += _element(
+        node,
+        element,
+        image,
+        bytes,
+        renderView,
+        slice: slices[text],
+      );
     }
     return result;
   }
@@ -114,8 +140,9 @@ class TextContrastGuideline extends AccessibilityGuideline {
     Element element,
     ui.Image image,
     ByteData bytes,
-    RenderView renderView,
-  ) {
+    RenderView renderView, {
+    Rect? slice,
+  }) {
     final box = element.renderObject;
     if (box is! RenderBox) {
       throw StateError('Unexpected renderObject type: $box');
@@ -134,7 +161,8 @@ class TextContrastGuideline extends AccessibilityGuideline {
       break;
     }
     final global = box.getTransformTo(null);
-    final sample = MatrixUtils.transformRect(global, box.paintBounds);
+    var sample = MatrixUtils.transformRect(global, box.paintBounds);
+    if (slice != null) sample = sample.intersect(slice);
 
     // The semantics transform includes the root view's transform, which
     // `getTransformTo(null)` does not.
@@ -268,8 +296,30 @@ class _Pixels {
       }
     }
     if (all.isEmpty) return null;
-    final page = _color(_mode(all));
+
+    // The declared colour as painted over the page; only an opaque colour can
+    // be compared pixel by pixel.
+    var page = _color(_mode(all));
+    final declaredOpaque = declared != null && declared.a >= 0.999
+        ? declared
+        : null;
+    if (declaredOpaque != null && _distance(page, declaredOpaque) <= _same) {
+      // The text covers more of its box than the page does, so the commonest
+      // colour is the ink: the page is the commonest colour that is not.
+      final rest = <int, int>{
+        for (final e in all.entries)
+          if (_distance(_color(e.key), declaredOpaque) > _same) e.key: e.value,
+      };
+      if (rest.isNotEmpty) page = _color(_mode(rest));
+    }
     final pageLuminance = page.computeLuminance();
+    if (declared != null && declared.a < 0.999) {
+      declared = Color.alphaBlend(declared, page);
+    }
+    if (declared != null) {
+      final fromDeclared = _inkOnSegment(all, page, declared);
+      if (fromDeclared != null) return _Pixels(page, fromDeclared);
+    }
 
     // Pixels lighter than the page and pixels darker than it; the larger
     // side is the text.
@@ -317,6 +367,61 @@ class _Pixels {
   }
 
   static const double _percentile = 0.9;
+
+  /// Colours this close (RGB distance) are the same colour.
+  static const double _same = 6;
+
+  /// How far from the page-to-declared line a blend may sit, and how far past
+  /// the declared colour (as a share of the distance to it) still counts.
+  static const double _offLine = 28;
+  static const double _pastDeclared = 1.15;
+
+  static (double, double, double) _rgb(Color c) =>
+      (c.r * 255, c.g * 255, c.b * 255);
+
+  static double _distance(Color a, Color b) {
+    final (ar, ag, ab) = _rgb(a);
+    final (br, bg, bb) = _rgb(b);
+    final dr = ar - br, dg = ag - bg, db = ab - bb;
+    return _sqrt(dr * dr + dg * dg + db * db);
+  }
+
+  static double _sqrt(double v) => v <= 0 ? 0 : math.sqrt(v);
+
+  /// The ink among the pixels that are blends of [page] towards [declared]
+  /// (at the 90th percentile of their contrast with the page), or null when
+  /// nothing painted is one.
+  static Color? _inkOnSegment(Map<int, int> all, Color page, Color declared) {
+    final (pr, pg, pb) = _rgb(page);
+    final (dr, dg, db) = _rgb(declared);
+    final vr = dr - pr, vg = dg - pg, vb = db - pb;
+    final length2 = vr * vr + vg * vg + vb * vb;
+    if (length2 < _same * _same) return null;
+    final candidates = <_Weighted>[];
+    var total = 0;
+    for (final e in all.entries) {
+      final c = _color(e.key);
+      final (cr, cg, cb) = _rgb(c);
+      final ur = cr - pr, ug = cg - pg, ub = cb - pb;
+      final t = (ur * vr + ug * vg + ub * vb) / length2;
+      if (t <= 0 || t > _pastDeclared) continue;
+      final er = ur - t * vr, eg = ug - t * vg, eb = ub - t * vb;
+      if (_sqrt(er * er + eg * eg + eb * eb) > _offLine) continue;
+      final ratio = _ratio(c, page);
+      if (ratio < _visible) continue;
+      candidates.add(_Weighted(c, ratio, e.value));
+      total += e.value;
+    }
+    if (total == 0) return null;
+    candidates.sort((a, b) => a.ratio.compareTo(b.ratio));
+    final rank = ((total - 1) * _percentile).floor();
+    var seen = 0;
+    for (final w in candidates) {
+      seen += w.count;
+      if (seen > rank) return w.color;
+    }
+    return candidates.last.color;
+  }
 
   /// Below this ratio a pixel is indistinguishable from the page.
   static const double _visible = 1.1;

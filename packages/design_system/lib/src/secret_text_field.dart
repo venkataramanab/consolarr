@@ -91,7 +91,7 @@ class _SecretTextFieldState extends State<SecretTextField> {
         helperStyle: Theme.of(context).textTheme.bodyMedium,
         border: const OutlineInputBorder(borderRadius: ConsolarrRadii.card),
         helperMaxLines: 3,
-        errorMaxLines: 3,
+        errorMaxLines: 4,
         errorText: widget.errorText,
         suffixIcon: IconButton(
           tooltip: _revealed ? widget.hideTooltip : widget.showTooltip,

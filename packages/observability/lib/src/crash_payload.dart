@@ -76,7 +76,7 @@ final class CrashPayload implements Exception {
     r'package:([A-Za-z0-9_]+)/([A-Za-z0-9_/]+\.dart)(?:[: ](\d+))?',
   );
   static final _file = RegExp(
-    r'(?:file|dart|org-dartlang-[a-z]+):[^\s)]*?([A-Za-z0-9_]+\.dart)(?:[: ](\d+))?',
+    r'(file|dart|org-dartlang-[a-z]+):[^\s)]*?([A-Za-z0-9_]+\.dart)(?:[: ](\d+))?',
   );
 
   /// The only package names a frame may keep: this workspace's own packages,
@@ -121,9 +121,12 @@ final class CrashPayload implements Exception {
       } else {
         final f = _file.firstMatch(line);
         if (f != null) {
-          final isSdk = line.contains(RegExp(r'(?:^|[\s(])dart:'));
-          final at = f[2] == null ? '' : ':${f[2]}';
-          frame = isSdk ? '${f[1]}$at' : '$_other$at';
+          // The SDK decision comes from the matched scheme only, never from a
+          // `dart:` elsewhere in the line, and an SDK file name must still be
+          // a lower snake case Dart file name.
+          final isSdk = f[1] == 'dart' && _fileShape.hasMatch(f[2]!);
+          final at = f[3] == null ? '' : ':${f[3]}';
+          frame = isSdk ? '${f[2]}$at' : '$_other$at';
         }
       }
       if (frame == null) continue;

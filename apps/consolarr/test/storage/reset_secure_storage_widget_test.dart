@@ -121,6 +121,22 @@ void main() {
     expect(find.text(l10n.resetStorageBannerTitle), findsOneWidget);
   });
 
+  test(
+    'the failed state points to Android Clear storage (en and ar)',
+    () async {
+      for (final code in ['en', 'ar']) {
+        final l10n = await AppLocalizations.delegate.load(Locale(code));
+        // Some Keystore failures are not reset by the plugin even with
+        // resetOnError true, so the only way out is the system action.
+        expect(
+          l10n.resetStorageFailed,
+          contains(code == 'en' ? 'Clear storage' : 'مسح التخزين'),
+          reason: code,
+        );
+      }
+    },
+  );
+
   testWidgets('the banner and the dialog pass the accessibility matrix', (
     tester,
   ) async {

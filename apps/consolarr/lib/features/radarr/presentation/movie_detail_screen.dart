@@ -11,6 +11,7 @@ import 'package:consolarr/features/radarr/presentation/release_sheet.dart';
 import 'package:consolarr/features/radarr/presentation/screen_view.dart';
 import 'package:consolarr/shared/l10n/join_parts.dart';
 import 'package:consolarr/src/providers.dart';
+import 'package:consolarr/shared/l10n/raw_text.dart';
 import 'package:core/core.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter/services.dart';
@@ -301,7 +302,7 @@ class _Content extends ConsumerWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            trailer.toString(),
+                            displayRaw(context, trailer.toString()),
                             style: theme.textTheme.bodySmall,
                           ),
                         ),

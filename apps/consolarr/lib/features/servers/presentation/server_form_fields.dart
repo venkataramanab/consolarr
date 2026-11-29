@@ -108,6 +108,7 @@ class ServerFormFields extends StatelessWidget {
                 errorText: c.shows('name')
                     ? _issueText(l10n, issues.name)
                     : null,
+                errorMaxLines: 4,
                 border: const OutlineInputBorder(),
               ),
             ),
@@ -127,6 +128,7 @@ class ServerFormFields extends StatelessWidget {
                 errorText: c.shows('address')
                     ? _issueText(l10n, issues.address)
                     : null,
+                errorMaxLines: 4,
                 border: const OutlineInputBorder(),
               ),
             ),
@@ -140,7 +142,9 @@ class ServerFormFields extends StatelessWidget {
               decoration: InputDecoration(
                 helperStyle: _helperStyle(context),
                 errorStyle: _errorStyle(context),
-                labelText: l10n.serverFieldPathPrefix,
+                // A widget, not `labelText`, so a long label wraps at large
+                // text scales instead of ending in an ellipsis.
+                label: Text(l10n.serverFieldPathPrefix, softWrap: true),
                 helperText: l10n.serverPathPrefixHelper,
                 helperMaxLines: 4,
                 errorText: c.shows('prefix')

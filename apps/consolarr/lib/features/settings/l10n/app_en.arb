@@ -871,7 +871,7 @@
   "@resetStorageDone": {
     "description": "Message shown after secure storage was reset."
   },
-  "resetStorageFailed": "Secure storage could not be reset. Try again, or restart the app.",
+  "resetStorageFailed": "Secure storage could not be reset. Try again, or restart the app. If it keeps failing, open Android settings, then Apps, then Consolarr, then Storage, and choose Clear storage. This deletes all local data.",
   "@resetStorageFailed": {
     "description": "Message shown when resetting secure storage failed."
   },

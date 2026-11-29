@@ -6,11 +6,16 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// Indeterminate progress indicators loop forever and ignore reduce-motion.
 /// `BusyIndicator` (design_system) is the only place allowed to build one.
-/// A determinate indicator (one with `value:`) does not loop and is fine.
+/// A determinate indicator (one with a `value:` that is not the literal
+/// `null`) does not loop and is fine; `value: null` is indeterminate.
 final _constructor = RegExp(
   r'\b(CircularProgressIndicator|LinearProgressIndicator|'
   r'RefreshProgressIndicator|CupertinoActivityIndicator)\s*(\.\w+)?\s*\(',
 );
+
+/// A `value:` argument that is anything but a literal `null` (parenthesised or
+/// not).
+final _determinate = RegExp(r'\bvalue\s*:\s*(?![(\s]*null\b)\S');
 
 /// The call arguments starting at the `(` at [open], up to its match.
 String _arguments(String source, int open) {
@@ -26,8 +31,7 @@ String _arguments(String source, int open) {
 /// Locations of raw indeterminate indicators in [source].
 List<int> rawIndeterminate(String source) => [
   for (final m in _constructor.allMatches(source))
-    if (!RegExp(r'\bvalue\s*:').hasMatch(_arguments(source, m.end - 1)))
-      m.start,
+    if (!_determinate.hasMatch(_arguments(source, m.end - 1))) m.start,
 ];
 
 void main() {
@@ -45,6 +49,24 @@ void main() {
         isEmpty,
       );
       expect(rawIndeterminate('BusyIndicator(semanticLabel: null)'), isEmpty);
+      // A literal null is indeterminate, however it is written.
+      for (final src in [
+        'CircularProgressIndicator(value: null)',
+        'CircularProgressIndicator(value:null)',
+        'LinearProgressIndicator(value : null, minHeight: 2)',
+        'CircularProgressIndicator(value: (null))',
+        'CircularProgressIndicator(value:\n  null,\n)',
+      ]) {
+        expect(rawIndeterminate(src), isNotEmpty, reason: src);
+      }
+      // Anything else is a determinate value (a variable may be non-null).
+      for (final src in [
+        'CircularProgressIndicator(value: progress)',
+        'LinearProgressIndicator(value: nullable ?? 0)',
+        'CircularProgressIndicator(value: nullCount)',
+      ]) {
+        expect(rawIndeterminate(src), isEmpty, reason: src);
+      }
     },
   );
 

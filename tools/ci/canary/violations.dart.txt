@@ -3,9 +3,15 @@
 // Deliberate violations of the consolarr_lints rules. tools/ci/lint_canary.sh
 // copies this into a package, runs the analyzer and expects every rule to
 // fire; it proves the analyzer plugin is actually loaded in CI.
+//
+// The next line is the exact number of consolarr_no_ui_string reports this
+// file plants: the script expects that many, not just one. Change it when you
+// add or remove a planted string.
+// EXPECT consolarr_no_ui_string 9
 import 'dart:io';
 
 import 'package:flutter/semantics.dart';
+import 'package:flutter/semantics.dart' as sem;
 import 'package:material_ui/material_ui.dart';
 
 Widget canary(HttpClient client) {
@@ -17,5 +23,6 @@ Widget canary(HttpClient client) {
   const Semantics(value: 'Value', onTapHint: 'Tap', onLongPressHint: 'Hold');
   const DropdownMenuEntry<int>(value: 1, label: 'Entry');
   SemanticsService.announce('Announced', TextDirection.ltr);
+  sem.SemanticsService.announce('Prefixed', TextDirection.ltr);
   return const Text('Hardcoded');
 }
