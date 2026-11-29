@@ -196,8 +196,8 @@ class MissingPage extends ConsumerWidget {
         itemBuilder: (context, i) {
           if (i < head.length) return head[i];
           if (rows.isEmpty) {
-            return SizedBox(
-              height: 320,
+            return ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 320),
               child: EmptyState(
                 icon: Icons.task_alt,
                 headline: switch (scope) {
