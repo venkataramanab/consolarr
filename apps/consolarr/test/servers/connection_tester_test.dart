@@ -288,6 +288,22 @@ void main() {
       expect(ok.majorVersion, 4);
     });
 
+    test('a v5 version string maps to major 5', () async {
+      final r = await run(
+        StubAdapter((o) {
+          final isVersion = o.uri.path.endsWith('/app/version');
+          return isVersion
+              ? ResponseBody.fromString('v5.1.4', 200)
+              : handler(o);
+        }),
+        profile(ServiceKind.qbittorrent),
+        qbitCreds,
+      );
+      final ok = r as ConnectionTestSuccess;
+      expect(ok.version, contains('5.1.4'));
+      expect(ok.majorVersion, 5);
+    });
+
     test('wrong password -> auth_failed', () async {
       final r = await run(
         StubAdapter((o) => handler(o, login: 'Fails.')),

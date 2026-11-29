@@ -159,10 +159,14 @@ int? _major(String version) =>
 
 /// Reports `connection_test_result` (closed enums only) for each test.
 class TrackedConnectionTester implements ConnectionTester {
-  TrackedConnectionTester(this._inner, this._tracker);
+  TrackedConnectionTester(this._inner, this._tracker, {this.onOutcome});
 
   final ConnectionTester _inner;
   final EventTracker _tracker;
+
+  /// Called with every outcome (for example to remember the version).
+  final void Function(ServerProfile profile, ConnectionTestOutcome outcome)?
+  onOutcome;
 
   @override
   Future<ConnectionTestOutcome> test(
@@ -170,6 +174,7 @@ class TrackedConnectionTester implements ConnectionTester {
     ServerCredentials credentials,
   ) async {
     final outcome = await _inner.test(profile, credentials);
+    onOutcome?.call(profile, outcome);
     final kind = ServiceKindParam.fromCode(profile.kind.name);
     if (kind != null) {
       await _tracker.track(switch (outcome) {

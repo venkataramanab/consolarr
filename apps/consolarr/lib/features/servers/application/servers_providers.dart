@@ -41,6 +41,9 @@ final connectionTesterProvider = Provider<ConnectionTester>(
   (ref) => TrackedConnectionTester(
     ref.watch(healthTesterProvider),
     ref.watch(eventTrackerProvider),
+    onOutcome: (profile, outcome) => ref
+        .read(lastMajorsProvider.notifier)
+        .recordOutcome(profile.id, outcome),
   ),
 );
 
@@ -57,6 +60,28 @@ ServerHealth healthFromOutcome(ConnectionTestOutcome outcome) =>
       },
     };
 
+/// The major version each server reported on its last successful check, by
+/// server id. In memory only, never persisted or sent anywhere: the
+/// diagnostics services summary reads it so building the bundle needs no
+/// network call. A failed check leaves the earlier value in place.
+class LastMajors extends Notifier<Map<String, int>> {
+  @override
+  Map<String, int> build() => const {};
+
+  /// Remembers [major] for [serverId] when [outcome] is a success that
+  /// reported one.
+  void recordOutcome(String serverId, ConnectionTestOutcome outcome) {
+    if (outcome is! ConnectionTestSuccess) return;
+    final major = outcome.majorVersion;
+    if (major == null || major < 1 || state[serverId] == major) return;
+    state = {...state, serverId: major};
+  }
+}
+
+final lastMajorsProvider = NotifierProvider<LastMajors, Map<String, int>>(
+  LastMajors.new,
+);
+
 /// Health of one server. While loading it is "checking"; pull to recheck with
 /// `ref.invalidate(serverHealthProvider(id))`.
 final serverHealthProvider = FutureProvider.autoDispose
@@ -69,5 +94,8 @@ final serverHealthProvider = FutureProvider.autoDispose
       final outcome = await ref
           .watch(healthTesterProvider)
           .test(entry.profile, credentials);
+      if (ref.mounted) {
+        ref.read(lastMajorsProvider.notifier).recordOutcome(id, outcome);
+      }
       return healthFromOutcome(outcome);
     });
