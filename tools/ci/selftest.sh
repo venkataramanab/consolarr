@@ -87,42 +87,43 @@ printf '%s\n' '// ignore: unused_local_variable' 'var y = 1;' > "$s/packages/tes
 printf '%s\n' '// ignore: unused_local_variable' 'var y = 1;' > "$s/b.dart"
 git -C "$s" add -A
 bash "$s/tools/ci/check_suppressions.sh" "$s" >/dev/null 2>&1 || fail "harness test and other ignores must still pass"
-# The harness's own analysis_options cannot switch a rule off either.
+# The harness takes no analysis_options at all, whatever is in it: a clean
+# file, a stricter one, an include of the root options, a nested one, the
+# `.yml` spelling and another letter case all fail; none can be allowlisted.
 ho=packages/test_harness/analysis_options.yaml
-printf 'analyzer:\n  errors:\n    invalid_use_of_visible_for_testing_member: ignore\n' > "$s/$ho"; git -C "$s" add -A
-bash "$s/tools/ci/check_suppressions.sh" "$s" >/dev/null 2>&1 && fail "test_harness analysis_options ignore must fail"
-printf 'analyzer:\n  errors: {unused_import: "ignore"}\n' > "$s/$ho"; git -C "$s" add -A
-bash "$s/tools/ci/check_suppressions.sh" "$s" >/dev/null 2>&1 && fail "test_harness analysis_options flow-style ignore must fail"
-mkdir -p "$s/packages/test_harness/test"
-printf 'analyzer:\n  errors:\n    unused_import: Ignore # no\n' > "$s/packages/test_harness/test/analysis_options.yaml"; rm "$s/$ho"; git -C "$s" add -A
-bash "$s/tools/ci/check_suppressions.sh" "$s" >/dev/null 2>&1 && fail "nested test_harness analysis_options ignore must fail"
-rm "$s/packages/test_harness/test/analysis_options.yaml"
-printf 'analyzer:\n  errors:\n    unused_import: error\n    # dead_code: ignore\n' > "$s/$ho"; git -C "$s" add -A
-bash "$s/tools/ci/check_suppressions.sh" "$s" >/dev/null 2>&1 || fail "test_harness analysis_options with stricter severities must pass"
-# ... nor through `include:` of another yaml, an `analyzer: exclude:`, or the
-# word written as a folded scalar.
-printf 'analyzer:\n  errors:\n    unused_import: ignore\n' > "$s/loose.yaml"
-printf 'include: ../../loose.yaml\n' > "$s/$ho"; git -C "$s" add -A
-bash "$s/tools/ci/check_suppressions.sh" "$s" >/dev/null 2>&1 && fail "test_harness include of a yaml with ignore must fail"
-printf 'include: "../../loose.yaml" # nope\n' > "$s/$ho"; git -C "$s" add -A
-bash "$s/tools/ci/check_suppressions.sh" "$s" >/dev/null 2>&1 && fail "test_harness quoted include of a yaml with ignore must fail"
-printf 'analyzer:\n  errors:\n    unused_import: error\n' > "$s/loose.yaml"
-printf 'include: ../../loose.yaml\n' > "$s/$ho"; git -C "$s" add -A
-bash "$s/tools/ci/check_suppressions.sh" "$s" >/dev/null 2>&1 || fail "test_harness include of a clean yaml must pass"
-printf 'include: package:evil/options.yaml\n' > "$s/$ho"; git -C "$s" add -A
-bash "$s/tools/ci/check_suppressions.sh" "$s" >/dev/null 2>&1 && fail "test_harness package include that cannot be read must fail"
-printf 'include: package:flutter_lints/flutter.yaml\n' > "$s/$ho"; git -C "$s" add -A
-bash "$s/tools/ci/check_suppressions.sh" "$s" >/dev/null 2>&1 || fail "test_harness flutter_lints include must pass"
-printf 'analyzer:\n  exclude:\n    - lib/src/**\n' > "$s/$ho"; git -C "$s" add -A
-bash "$s/tools/ci/check_suppressions.sh" "$s" >/dev/null 2>&1 && fail "test_harness analyzer exclude must fail"
-printf 'analyzer:\n  exclude: [lib/src/**]\n' > "$s/$ho"; git -C "$s" add -A
-bash "$s/tools/ci/check_suppressions.sh" "$s" >/dev/null 2>&1 && fail "test_harness flow analyzer exclude must fail"
-printf 'analyzer:\n  errors:\n    unused_import: >-\n      ignore\n' > "$s/$ho"; git -C "$s" add -A
-bash "$s/tools/ci/check_suppressions.sh" "$s" >/dev/null 2>&1 && fail "test_harness folded-scalar ignore must fail"
-printf 'analyzer:\n  errors:\n    unused_import: |\n\n      "Ignore" # no\n' > "$s/$ho"; git -C "$s" add -A
-bash "$s/tools/ci/check_suppressions.sh" "$s" >/dev/null 2>&1 && fail "test_harness literal-scalar ignore must fail"
-printf 'analyzer:\n  errors:\n    unused_import: error\n' > "$s/$ho"; rm "$s/loose.yaml"; git -C "$s" add -A
-bash "$s/tools/ci/check_suppressions.sh" "$s" >/dev/null 2>&1 || fail "test_harness clean options must pass again"
+ban() { # <label> <relative path> <content>
+  mkdir -p "$(dirname "$s/$2")"
+  printf '%b' "$3" > "$s/$2"; git -C "$s" add -A
+  out=$(bash "$s/tools/ci/check_suppressions.sh" "$s" 2>&1) && fail "$1 must fail"
+  grep -q 'must not have an analysis_options file' <<<"$out" \
+    || fail "$1 must fail with the ban message"
+  rm "$s/$2"; git -C "$s" add -A
+}
+ban "test_harness analysis_options (rule switched off)" "$ho" \
+  'analyzer:\n  errors:\n    invalid_use_of_visible_for_testing_member: ignore\n'
+ban "test_harness analysis_options (empty)" "$ho" ''
+ban "test_harness analysis_options (stricter severities)" "$ho" \
+  'analyzer:\n  errors:\n    unused_import: error\n'
+ban "test_harness analysis_options (include of the root options)" "$ho" \
+  'include: ../../analysis_options.yaml\n'
+ban "test_harness analysis_options (flutter_lints include)" "$ho" \
+  'include: package:flutter_lints/flutter.yaml\n'
+ban "nested test_harness analysis_options" \
+  packages/test_harness/test/analysis_options.yaml 'linter:\n  rules: {}\n'
+ban "deeply nested test_harness analysis_options" \
+  packages/test_harness/lib/src/deep/er/analysis_options.yaml 'linter:\n  rules: {}\n'
+ban "test_harness analysis_options.yml" \
+  packages/test_harness/analysis_options.yml 'linter:\n  rules: {}\n'
+ban "test_harness Analysis_Options.YAML (case)" \
+  packages/test_harness/Analysis_Options.YAML 'linter:\n  rules: {}\n'
+# An untracked file counts too (a local run before `git add`).
+mkdir -p "$s/packages/test_harness"; printf 'linter:\n' > "$s/$ho"
+bash "$s/tools/ci/check_suppressions.sh" "$s" >/dev/null 2>&1 && fail "untracked test_harness analysis_options must fail"
+rm "$s/$ho"; git -C "$s" add -A
+# Other packages keep theirs, and the harness without one passes.
+mkdir -p "$s/packages/other"; printf 'include: ../../analysis_options.yaml\n' > "$s/packages/other/analysis_options.yaml"; git -C "$s" add -A
+bash "$s/tools/ci/check_suppressions.sh" "$s" >/dev/null 2>&1 || fail "other packages' analysis_options and a clean harness must pass"
+rm -r "$s/packages/other"; git -C "$s" add -A
 rm -r "$s/packages" "$s/b.dart"; git -C "$s" add -A
 rm -f "$s/a.dart"
 printf 'analyzer:\n  errors:\n    consolarr_no_print: ignore\n' > "$s/analysis_options.yaml"; git -C "$s" add -A
