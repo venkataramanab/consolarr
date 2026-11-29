@@ -5,6 +5,7 @@ import 'package:design_system/src/radii.dart';
 import 'package:design_system/src/roles_context.dart';
 import 'package:design_system/src/spacing.dart';
 import 'package:design_system/src/touch_targets.dart';
+import 'package:design_system/src/type_scale.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// One destination of a [FloatingNavBar].
@@ -40,9 +41,9 @@ class FloatingNavBar extends StatelessWidget {
     required this.selectedIndex,
     required this.onSelected,
     this.margin = const EdgeInsets.fromLTRB(
-      ConsolarrSpacing.lg,
+      ConsolarrSpacing.sm,
       0,
-      ConsolarrSpacing.lg,
+      ConsolarrSpacing.sm,
       ConsolarrSpacing.md,
     ),
     super.key,
@@ -66,17 +67,27 @@ class FloatingNavBar extends StatelessWidget {
             horizontal: ConsolarrSpacing.xs,
             vertical: ConsolarrSpacing.xs,
           ),
-          child: Row(
-            children: [
-              for (var i = 0; i < destinations.length; i++)
-                Expanded(
-                  child: _NavItem(
-                    destination: destinations[i],
-                    selected: i == selectedIndex,
-                    onTap: () => onSelected(i),
-                  ),
-                ),
-            ],
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final showLabels = _labelsFit(
+                context,
+                destinations,
+                constraints.maxWidth / destinations.length,
+              );
+              return Row(
+                children: [
+                  for (var i = 0; i < destinations.length; i++)
+                    Expanded(
+                      child: _NavItem(
+                        destination: destinations[i],
+                        selected: i == selectedIndex,
+                        showLabel: showLabels,
+                        onTap: () => onSelected(i),
+                      ),
+                    ),
+                ],
+              );
+            },
           ),
         ),
       ),
@@ -87,27 +98,74 @@ class FloatingNavBar extends StatelessWidget {
 /// Largest text scale the bar's labels follow.
 const double _maxLabelScale = 1.2;
 
+/// Horizontal padding inside one item, each side.
+const double _itemPadding = ConsolarrSpacing.xxs;
+
+TextStyle _labelStyle(BuildContext context) {
+  final theme = Theme.of(context);
+  return (theme.textTheme.labelLarge ?? const TextStyle()).copyWith(
+    // Always the strongest text colour and weight: at the caption size a
+    // secondary tint or a regular weight fails the 4.5:1 guideline. The
+    // selection shows in the filled icon and the indicator pill instead.
+    color: context.roles.textPrimary,
+    fontSize: ConsolarrTypeScale.caption.fontSize,
+    fontWeight: ConsolarrTypeScale.bold,
+  );
+}
+
+TextScaler _labelScaler(BuildContext context) =>
+    MediaQuery.textScalerOf(context).clamp(maxScaleFactor: _maxLabelScale);
+
+/// Whether every label fits its slot at full size. When one does not (five or
+/// six items on a 320dp phone with a long translation, the pseudo-locale), the
+/// whole bar drops to icons only, with the full names in the semantics and a
+/// tooltip: a half-cut or shrunk label is never shown.
+bool _labelsFit(
+  BuildContext context,
+  List<FloatingNavDestination> destinations,
+  double slotWidth,
+) {
+  final style = _labelStyle(context);
+  final scaler = _labelScaler(context);
+  final direction = Directionality.of(context);
+  final available = slotWidth - 2 * _itemPadding;
+  for (final d in destinations) {
+    final painter = TextPainter(
+      text: TextSpan(text: d.label, style: style),
+      textDirection: direction,
+      textScaler: scaler,
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    // A sub-pixel tolerance: the FittedBox below absorbs the difference.
+    if (width > available + 1) return false;
+  }
+  return true;
+}
+
 class _NavItem extends StatelessWidget {
   const _NavItem({
     required this.destination,
     required this.selected,
+    required this.showLabel,
     required this.onTap,
   });
 
   final FloatingNavDestination destination;
   final bool selected;
+  final bool showLabel;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final roles = context.roles;
-    final theme = Theme.of(context);
     final color = selected ? roles.textPrimary : roles.textSecondary;
     final icon = Icon(
       selected ? destination.selectedIcon : destination.icon,
       color: color,
     );
-    return Semantics(
+    final item = Semantics(
       button: true,
       selected: selected,
       label: destination.label,
@@ -124,7 +182,7 @@ class _NavItem extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(
               vertical: ConsolarrSpacing.xs,
-              horizontal: ConsolarrSpacing.xs,
+              horizontal: _itemPadding,
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -146,7 +204,7 @@ class _NavItem extends StatelessWidget {
                       ),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: ConsolarrSpacing.lg,
+                          horizontal: ConsolarrSpacing.md,
                           vertical: ConsolarrSpacing.xxs,
                         ),
                         child: icon,
@@ -160,25 +218,29 @@ class _NavItem extends StatelessWidget {
                       ),
                   ],
                 ),
-                Text(
-                  destination.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  // Four labels share a phone-wide bar; at the largest system
-                  // scale they would shrink to "S…". The semantics label
-                  // still carries the full text.
-                  textScaler: MediaQuery.textScalerOf(context)
-                      .clamp(maxScaleFactor: _maxLabelScale),
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: color,
-                    fontSize: 14,
+                if (showLabel)
+                  // Shown at its natural size (the bar checked that it fits).
+                  SizedBox(
+                    width: double.infinity,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        destination.label,
+                        maxLines: 1,
+                        softWrap: false,
+                        textScaler: _labelScaler(context),
+                        style: _labelStyle(context),
+                      ),
+                    ),
                   ),
-                ),
               ],
             ),
           ),
         ),
       ),
     );
+    // Icons only: the tooltip shows the name on long press; the semantics
+    // label (which excludes the tooltip's) already carries it.
+    return showLabel ? item : Tooltip(message: destination.label, child: item);
   }
 }

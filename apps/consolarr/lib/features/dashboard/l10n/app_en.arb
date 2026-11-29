@@ -1,8 +1,8 @@
 {
   "@@locale": "en",
-  "navDashboard": "Dashboard",
+  "navDashboard": "Home",
   "@navDashboard": {
-    "description": "Label of the first tab of the bottom bar: the dashboard home screen."
+    "description": "Label of the first tab of the bottom bar: the dashboard home screen. Kept short (one word) so all bottom bar labels fit on a narrow phone."
   },
   "dashboardTitle": "Dashboard",
   "@dashboardTitle": {
