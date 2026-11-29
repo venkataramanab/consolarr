@@ -96,14 +96,14 @@ void main() {
       expect(await _resolveError(source.poster(_movie)!), isNotNull);
     });
     // Only a 404 is retried with another variant.
-    expect(requests, ['/radarr/MediaCover/7/poster.jpg']);
+    expect(requests, ['/radarr/api/v3/mediacover/7/poster.jpg']);
     final lines = _lines(diagnostics);
     expect(lines, hasLength(1));
     expect(
       lines.single,
       matches(
         RegExp(
-          r'^GET MediaCover·\{id\}·poster_jpg failed '
+          r'^GET api·v3·mediacover·\{id\}·poster_jpg failed '
           r'category=redirect_refused reason=downgrade target=same_host '
           r'status=302, \d+ms$',
         ),

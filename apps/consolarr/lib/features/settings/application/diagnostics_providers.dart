@@ -159,7 +159,12 @@ class DiagnosticsBundleNotifier extends AsyncNotifier<DiagnosticsBundle> {
       analyticsConsent: consent.analytics,
     );
     List<DiagnosticsServiceEntry> servicesFor(ServicesCheckState check) =>
-        serviceEntries(servers, check, known: resolved);
+        serviceEntries(
+          servers,
+          check,
+          known: resolved,
+          lastMajors: ref.read(lastMajorsProvider),
+        );
 
     final bundle = DiagnosticsBundle.build(
       info: info,

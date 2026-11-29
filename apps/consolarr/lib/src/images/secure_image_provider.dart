@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:arr_api/arr_api.dart' show isMediaCoverProxyUri;
 import 'package:consolarr/shared/logging/logging_interceptor.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/painting.dart';
@@ -84,7 +85,16 @@ class SecureNetworkImage extends ImageProvider<SecureNetworkImage> {
         extra: {maxResponseBytesKey: key.maxBytes, artworkChainKey: true},
       ),
     );
-    final candidates = [key.uri, ...key.fallbackUris];
+    // The proxy route is UI-only (cookie login): with authentication on it
+    // would only redirect to the login page, so it is never requested.
+    final candidates = [
+      for (final u in [key.uri, ...key.fallbackUris])
+        if (!isMediaCoverProxyUri(u)) u,
+    ];
+    if (candidates.isEmpty) {
+      LoggingInterceptor.of(key.dio)?.artworkProxyUnavailable();
+      throw const FormatException('artwork unavailable');
+    }
     Response<List<int>>? fetched;
     for (var i = 0; fetched == null; i++) {
       try {
@@ -95,7 +105,7 @@ class SecureNetworkImage extends ImageProvider<SecureNetworkImage> {
           // The interceptor skips the 404 of a chained attempt: say once that
           // the image is missing everywhere.
           LoggingInterceptor.of(key.dio)
-              ?.artworkMissing(key.uri, tried: candidates.length);
+              ?.artworkMissing(candidates.first, tried: candidates.length);
           rethrow;
         }
       }

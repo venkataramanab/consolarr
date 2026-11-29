@@ -329,7 +329,7 @@ void main() {
       final c = _client(FakeAdapter.fixed(''));
       final u = c.artworkUri(series, SonarrImageType.poster)!;
       expect(u.host, 'sonarr.example');
-      expect(u.path, '/MediaCover/1/poster.jpg');
+      expect(u.path, '/api/v3/mediacover/1/poster.jpg');
       expect(u.query, 'lastWrite=637000000000000000');
       expect(u.toString().toLowerCase(), isNot(contains('apikey')));
     });
@@ -341,7 +341,7 @@ void main() {
       );
       expect(
         c.artworkUri(series, SonarrImageType.poster)!.path,
-        '/tv/MediaCover/1/poster.jpg',
+        '/tv/api/v3/mediacover/1/poster.jpg',
       );
       final already = SonarrSeries.fromJson({
         'id': 1,
@@ -352,7 +352,7 @@ void main() {
       });
       expect(
         c.artworkUri(already, SonarrImageType.poster)!.path,
-        '/tv/MediaCover/1/poster.jpg',
+        '/tv/api/v3/mediacover/1/poster.jpg',
       );
     });
 
