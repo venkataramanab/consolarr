@@ -35,8 +35,11 @@ class LoggingInterceptor extends Interceptor {
     this._logger, {
     this.pathPrefix = '',
     this.kind,
+    this.serverId,
+    Set<String>? announcedProxyServers,
     int Function()? nowMs,
-  }) : _nowMs = nowMs ?? _stopwatchMs;
+  }) : _announcedProxyServers = announcedProxyServers ?? <String>{},
+       _nowMs = nowMs ?? _stopwatchMs;
 
   final AppLogger _logger;
 
@@ -46,6 +49,14 @@ class LoggingInterceptor extends Interceptor {
   /// The service this connection talks to, for the one line about artwork the
   /// server cannot serve to an API key. A closed enum, never a name or host.
   final ServiceKind? kind;
+
+  /// The id of the server, only as a key for the once-per-session line below;
+  /// it is never logged.
+  final String? serverId;
+
+  /// The servers whose proxy line was already logged, held by the caller for
+  /// the whole app session so a rebuilt interceptor does not log it again.
+  final Set<String> _announcedProxyServers;
   final int Function() _nowMs;
   bool _proxyAnnounced = false;
 
@@ -183,10 +194,12 @@ class LoggingInterceptor extends Interceptor {
 
   /// An image that only the server's UI route serves (a lookup result that is
   /// not added yet, a cast photo) was not requested: it cannot be loaded with
-  /// an API key. One info line per connection, from closed values.
+  /// an API key. One info line per server and app session, from closed values.
   void artworkProxyUnavailable() {
     if (_proxyAnnounced) return;
     _proxyAnnounced = true;
+    final id = serverId;
+    if (id != null && !_announcedProxyServers.add(id)) return;
     final k = kind;
     _logger.info(
       'artwork_proxy_unavailable${k == null ? '' : ' kind=${k.name}'}',
