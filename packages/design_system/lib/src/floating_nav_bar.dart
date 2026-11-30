@@ -34,72 +34,212 @@ class FloatingNavDestination {
   final String? semanticsHint;
 }
 
+/// A button of a [FloatingNavBar] that does something instead of going
+/// somewhere: the bar's primary "Add" action, or one entry of an action-only
+/// bar.
+@immutable
+class FloatingNavAction {
+  const FloatingNavAction({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.primary = false,
+    this.semanticsHint,
+  });
+
+  final IconData icon;
+
+  /// Localized name. It is the screen-reader label, the long-press tooltip
+  /// of an icon-only button and the visible text of an action-only bar.
+  final String label;
+
+  final VoidCallback onPressed;
+
+  /// In an action-only bar: draw this action as the filled, primary one.
+  /// Ignored for the `primaryAction` of a bar with destinations, which is
+  /// always filled.
+  final bool primary;
+
+  /// Optional localized extra description.
+  final String? semanticsHint;
+}
+
+/// The widest the bar gets, in dp; on a wider screen it stays centred.
+const double floatingNavBarMaxWidth = 560;
+
 /// The floating pill navigation bar. The selected destination is shown by a
 /// filled icon, an indicator pill and a bold label (never colour alone) and
 /// is announced as selected.
+///
+/// A bar's destinations may be followed by a
+/// [primaryAction]: a filled, icon-only button at the end of the bar,
+/// announced as a button (never as a tab, never selected). An action-only bar
+/// (see [FloatingNavBar.actions]) holds just [actions], for screens that have
+/// no sections of their own.
 class FloatingNavBar extends StatelessWidget {
   const FloatingNavBar({
     required this.destinations,
     required this.selectedIndex,
     required this.onSelected,
-    this.margin = const EdgeInsets.fromLTRB(
-      ConsolarrSpacing.xs,
-      0,
-      ConsolarrSpacing.xs,
-      ConsolarrSpacing.md,
-    ),
+    this.primaryAction,
+    this.groupLabel,
+    this.margin = _defaultMargin,
     super.key,
-  });
+  }) : actions = const [];
+
+  /// A bar of actions only: each shows its icon and label, none is ever
+  /// selected, and one may be [FloatingNavAction.primary].
+  const FloatingNavBar.actions({
+    required this.actions,
+    this.groupLabel,
+    this.margin = _defaultMargin,
+    super.key,
+  }) : destinations = const [],
+       selectedIndex = -1,
+       onSelected = _ignoreSelection,
+       primaryAction = null;
+
+  static const EdgeInsetsGeometry _defaultMargin = EdgeInsets.fromLTRB(
+    ConsolarrSpacing.xs,
+    0,
+    ConsolarrSpacing.xs,
+    ConsolarrSpacing.md,
+  );
+
+  static void _ignoreSelection(int _) {}
 
   final List<FloatingNavDestination> destinations;
+
+  /// The selected destination, or -1 when there is none.
   final int selectedIndex;
   final ValueChanged<int> onSelected;
+
+  /// The filled trailing button, for example "Add".
+  final FloatingNavAction? primaryAction;
+
+  /// The entries of an action-only bar; empty otherwise.
+  final List<FloatingNavAction> actions;
+
+  /// Optional localized name of the whole bar (for example "Series
+  /// sections"), announced when a screen reader enters it.
+  final String? groupLabel;
 
   /// Gap to the screen edges; the bar floats detached from them.
   final EdgeInsetsGeometry margin;
 
   @override
   Widget build(BuildContext context) {
+    final items = <_BarItemData>[
+      for (var i = 0; i < destinations.length; i++)
+        _BarItemData(
+          icon: destinations[i].icon,
+          selectedIcon: destinations[i].selectedIcon,
+          label: destinations[i].label,
+          badge: destinations[i].badge,
+          hint: destinations[i].semanticsHint,
+          selected: i == selectedIndex,
+          onTap: () => onSelected(i),
+        ),
+      for (final a in actions)
+        _BarItemData(
+          icon: a.icon,
+          selectedIcon: a.icon,
+          label: a.label,
+          hint: a.semanticsHint,
+          primary: a.primary,
+          onTap: a.onPressed,
+        ),
+    ];
+    final touch = TouchTargets.of(context).minimum;
+    // The primary action keeps its own fixed width, and the labels fit in
+    // what is left of the bar.
+    final reserved = primaryAction == null ? 0.0 : touch + _actionGap;
     return SafeArea(
       top: false,
       child: Padding(
         padding: margin,
-        child: GlassBar(
-          padding: const EdgeInsets.symmetric(
-            horizontal: ConsolarrSpacing.xxs,
-            vertical: ConsolarrSpacing.xs,
-          ),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final fit = _fitLabels(
-                context,
-                destinations,
-                constraints.maxWidth,
-              );
-              final showLabels = fit != null;
-              return Row(
-                children: [
-                  for (var i = 0; i < destinations.length; i++)
-                    Expanded(
-                      // Slots are as wide as their label needs (never under
-                      // the touch target), so a long name gets room from the
-                      // short ones: "Dashboard" beside "Series".
-                      flex: showLabels ? (fit.slots[i] * 100).round() : 1,
-                      child: _NavItem(
-                        destination: destinations[i],
-                        selected: i == selectedIndex,
-                        shrink: showLabels ? fit.shrink : null,
-                        onTap: () => onSelected(i),
-                      ),
-                    ),
-                ],
-              );
-            },
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: floatingNavBarMaxWidth),
+            child: GlassBar(
+              padding: const EdgeInsets.symmetric(
+                horizontal: ConsolarrSpacing.xxs,
+                vertical: ConsolarrSpacing.xs,
+              ),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final fit = _fitLabels(context, [
+                    for (final item in items) item.label,
+                  ], constraints.maxWidth - reserved);
+                  final showLabels = fit != null;
+                  final row = Row(
+                    children: [
+                      for (var i = 0; i < items.length; i++)
+                        Expanded(
+                          // Slots are as wide as their label needs (never
+                          // under the touch target), so a long name gets room
+                          // from the short ones: "Dashboard" beside "Series".
+                          flex: showLabels ? (fit.slots[i] * 100).round() : 1,
+                          child: _NavItem(
+                            data: items[i],
+                            shrink: showLabels ? fit.shrink : null,
+                          ),
+                        ),
+                      if (primaryAction != null) ...[
+                        const SizedBox(width: _actionGap),
+                        _PrimaryActionButton(
+                          action: primaryAction!,
+                          size: touch,
+                        ),
+                      ],
+                    ],
+                  );
+                  if (groupLabel == null) return row;
+                  return Semantics(
+                    container: true,
+                    explicitChildNodes: true,
+                    label: groupLabel,
+                    child: row,
+                  );
+                },
+              ),
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+/// Gap between the last section and the primary action.
+const double _actionGap = ConsolarrSpacing.xs;
+
+/// What one slot of the bar shows: a destination or an action.
+class _BarItemData {
+  const _BarItemData({
+    required this.icon,
+    required this.selectedIcon,
+    required this.label,
+    required this.onTap,
+    this.badge,
+    this.hint,
+    this.selected,
+    this.primary = false,
+  });
+
+  final IconData icon;
+  final IconData selectedIcon;
+  final String label;
+  final Widget? badge;
+  final String? hint;
+
+  /// Null for an action: it has no selected state at all.
+  final bool? selected;
+
+  /// Drawn as a filled pill (an action only).
+  final bool primary;
+  final VoidCallback onTap;
 }
 
 /// Largest text scale the bar's labels follow.
@@ -142,18 +282,14 @@ typedef _Fit = ({List<double> slots, double shrink});
 /// pseudo-locale at a large text scale) the whole bar drops to icons only,
 /// with the full names in the semantics and a tooltip: a half-cut label is
 /// never shown. Labels first keep their size, then shrink down to the floor.
-_Fit? _fitLabels(
-  BuildContext context,
-  List<FloatingNavDestination> destinations,
-  double maxWidth,
-) {
+_Fit? _fitLabels(BuildContext context, List<String> labels, double maxWidth) {
   final style = _labelStyle(context);
   final scaler = _labelScaler(context);
   final direction = Directionality.of(context);
   final natural = <double>[];
-  for (final d in destinations) {
+  for (final label in labels) {
     final painter = TextPainter(
-      text: TextSpan(text: d.label, style: style),
+      text: TextSpan(text: label, style: style),
       textDirection: direction,
       textScaler: scaler,
       maxLines: 1,
@@ -186,37 +322,32 @@ _Fit? _fitLabels(
 }
 
 class _NavItem extends StatelessWidget {
-  const _NavItem({
-    required this.destination,
-    required this.selected,
-    required this.shrink,
-    required this.onTap,
-  });
+  const _NavItem({required this.data, required this.shrink});
 
-  final FloatingNavDestination destination;
-  final bool selected;
+  final _BarItemData data;
 
   /// The factor the label size is multiplied by, or null for icons only.
   final double? shrink;
-  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final roles = context.roles;
-    final color = selected ? roles.textPrimary : roles.textSecondary;
-    final icon = Icon(
-      selected ? destination.selectedIcon : destination.icon,
-      color: color,
-    );
+    final selected = data.selected ?? false;
+    final filled = data.primary;
+    final color = filled
+        ? roles.onAccent
+        : (selected ? roles.textPrimary : roles.textSecondary);
+    final icon = Icon(selected ? data.selectedIcon : data.icon, color: color);
     final item = Semantics(
       button: true,
-      selected: selected,
-      label: destination.label,
-      hint: destination.semanticsHint,
+      // An action has no selected state: it is a button, not a tab.
+      selected: data.selected,
+      label: data.label,
+      hint: data.hint,
       excludeSemantics: true,
-      onTap: onTap,
+      onTap: data.onTap,
       child: InkWell(
-        onTap: onTap,
+        onTap: data.onTap,
         borderRadius: ConsolarrRadii.bar,
         child: ConstrainedBox(
           constraints: BoxConstraints(
@@ -237,6 +368,7 @@ class _NavItem extends StatelessWidget {
                   children: [
                     DecoratedBox(
                       decoration: BoxDecoration(
+                        color: filled ? roles.accent : null,
                         borderRadius: ConsolarrRadii.chip,
                         border: Border.all(
                           color: selected
@@ -253,11 +385,11 @@ class _NavItem extends StatelessWidget {
                         child: icon,
                       ),
                     ),
-                    if (destination.badge != null)
+                    if (data.badge != null)
                       PositionedDirectional(
                         end: 0,
                         top: -ConsolarrSpacing.xs,
-                        child: destination.badge!,
+                        child: data.badge!,
                       ),
                   ],
                 ),
@@ -268,7 +400,7 @@ class _NavItem extends StatelessWidget {
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(
-                        destination.label,
+                        data.label,
                         maxLines: 1,
                         softWrap: false,
                         textScaler: TextScaler.linear(
@@ -291,10 +423,44 @@ class _NavItem extends StatelessWidget {
     // second node would make TalkBack read it twice.
     return shrink != null
         ? item
-        : Tooltip(
-            message: destination.label,
-            excludeFromSemantics: true,
-            child: item,
-          );
+        : Tooltip(message: data.label, excludeFromSemantics: true, child: item);
+  }
+}
+
+/// The filled, icon-only button at the end of a bar. A button for screen
+/// readers (never a tab, never selected); sighted users get the name from the
+/// long-press tooltip.
+class _PrimaryActionButton extends StatelessWidget {
+  const _PrimaryActionButton({required this.action, required this.size});
+
+  final FloatingNavAction action;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final roles = context.roles;
+    return Tooltip(
+      message: action.label,
+      excludeFromSemantics: true,
+      child: Semantics(
+        button: true,
+        label: action.label,
+        hint: action.semanticsHint,
+        excludeSemantics: true,
+        onTap: action.onPressed,
+        child: SizedBox.square(
+          dimension: size,
+          child: Material(
+            color: roles.accent,
+            shape: const CircleBorder(),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: action.onPressed,
+              child: Icon(action.icon, color: roles.onAccent),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
