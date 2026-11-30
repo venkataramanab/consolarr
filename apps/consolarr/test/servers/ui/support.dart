@@ -85,6 +85,9 @@ class FakeServerRepository implements ServerRepository {
   }
 
   @override
+  Stream<List<ServerEntry>> watchEverything() => watchAll();
+
+  @override
   Future<ServerEntry?> find(String id) async {
     for (final e in entries) {
       if (e.profile.id == id) return e;
