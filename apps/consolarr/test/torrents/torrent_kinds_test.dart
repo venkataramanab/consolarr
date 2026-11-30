@@ -140,6 +140,10 @@ class _KindAdapter implements HttpClientAdapter {
 }
 
 class _Factory implements SecureHttpClientFactory {
+  @override
+  Dio createPublic(PublicHost host) =>
+      throw UnsupportedError('no public hosts in this test');
+
   final adapters = <String, _KindAdapter>{};
 
   @override

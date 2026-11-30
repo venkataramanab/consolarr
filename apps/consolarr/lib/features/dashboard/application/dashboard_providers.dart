@@ -87,7 +87,12 @@ final dashboardCredentialLoaderProvider =
 /// for tests). Used to drop cache rows of servers that are gone.
 final dashboardServerIdsProvider = Provider<Future<Set<String>?> Function()>(
   (ref) => () async {
-    final entries = await ref.read(serverRepositoryProvider).watchAll().first;
+    // Every profile's servers: an inactive profile's cache rows stay and its
+    // servers are not "deleted".
+    final entries = await ref
+        .read(serverRepositoryProvider)
+        .watchEverything()
+        .first;
     return {for (final e in entries) e.profile.id};
   },
 );

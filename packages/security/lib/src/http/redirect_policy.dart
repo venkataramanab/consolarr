@@ -51,7 +51,11 @@ enum RedirectRefusalReason {
 
   /// A login or session handshake was answered by another origin than the
   /// server's own (after a redirect), so nothing from it may be kept.
-  answeredElsewhere('answered_elsewhere');
+  answeredElsewhere('answered_elsewhere'),
+
+  /// A public metadata client was redirected to another origin (host, port
+  /// or scheme): public clients never leave their one host.
+  offHost('off_host');
 
   const RedirectRefusalReason(this.code);
 
