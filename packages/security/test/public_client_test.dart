@@ -23,31 +23,32 @@ Future<AppError> _failure(Future<Object?> call) async {
   fail('expected a failure');
 }
 
-/// One request of the production public client (no test connect) to
-/// `image.tmdb.org`, through a local tunnel to [s], in a child process (see
-/// `production_path_probe.dart`). Returns the failure category code, or
-/// `ok <status>`.
-Future<String> _production(
-  TestServer s, {
-  List<int>? publicRoots,
-  List<int>? serverRoots,
-  List<String>? requested,
-}) async {
-  final proxy = await ConnectProxy.start(s.port);
+/// One production-path case: the server to reach and the roots handed to the
+/// factory (see `production_path_probe.dart`).
+typedef _Case = ({TestServer server, List<int>? public, List<int>? servers});
+
+/// The requests of the production public client (no test connect) to
+/// `image.tmdb.org`, one per case, in a single child process through a local
+/// tunnel to each case's server. Returns each failure category code, or
+/// `ok <status>`, in case order.
+Future<List<String>> _production(List<_Case> cases) async {
+  final proxy = await ConnectProxy.start([
+    for (final c in cases) c.server.port,
+  ]);
   final dir = Directory.systemTemp.createTempSync('probe');
   try {
-    String path(List<int>? pem, String name) {
+    var n = 0;
+    String path(List<int>? pem) {
       if (pem == null) return '-';
-      return (File('${dir.path}/$name')..writeAsBytesSync(pem)).path;
+      return (File('${dir.path}/${n++}.pem')..writeAsBytesSync(pem)).path;
     }
 
     final tunnel = 'http://127.0.0.1:${proxy.port}';
     final r = await Process.run(
       Platform.resolvedExecutable,
       [
-        _probeDill,
-        path(publicRoots, 'public.pem'),
-        path(serverRoots, 'server.pem'),
+        'test/support/production_path_probe.dart',
+        for (final c in cases) '${path(c.public)},${path(c.servers)}',
       ],
       environment: {
         'https_proxy': tunnel,
@@ -57,30 +58,13 @@ Future<String> _production(
       },
     );
     expect(r.exitCode, 0, reason: '${r.stderr}');
-    requested?.addAll(proxy.requested);
-    return (r.stdout as String).trim();
+    expect(proxy.requested, everyElement('${MetadataHosts.tmdbImages}:443'));
+    expect(proxy.requested, hasLength(cases.length));
+    return (r.stdout as String).trim().split('\n');
   } finally {
     dir.deleteSync(recursive: true);
     await proxy.close();
   }
-}
-
-/// The probe, compiled once (kernel) so each run starts fast even when the
-/// whole workspace's tests run in parallel.
-late String _probeDill;
-
-Future<void> _compileProbe() async {
-  final dir = Directory.systemTemp.createTempSync('probe_build');
-  addTearDown(() => dir.deleteSync(recursive: true));
-  _probeDill = '${dir.path}/probe.dill';
-  final r = await Process.run(Platform.resolvedExecutable, [
-    'compile',
-    'kernel',
-    'test/support/production_path_probe.dart',
-    '-o',
-    _probeDill,
-  ]);
-  expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
 }
 
 void main() {
@@ -525,59 +509,43 @@ void main() {
   });
 
   group('trust, production TLS path (no test connect)', () {
-    setUpAll(_compileProbe);
-
     // The client is the production one, exactly as the app builds it. Only
-    // the route to the local server is the harness's tunnel.
-    final tls = ErrorCategory.tlsUntrusted.code;
-
-    test('a CA trusted for servers is not trusted for a public host', () async {
-      final s = await serve();
-      expect(
-        await _production(s, serverRoots: ca.pemBytes),
-        ErrorCategory.tlsUntrusted.code,
-      );
-      expect(s.seen, isEmpty);
-    });
-
+    // the route to the local servers is the harness's tunnel. One child
+    // process runs every case (a process start under a loaded machine is slow).
     test(
-      'a certificate from a CA the system does not know fails closed',
+      'untrusted, self-signed, wrong-name and server-only roots fail closed',
       () async {
-        final s = await serve();
-        expect(await _production(s), tls);
-        expect(s.seen, isEmpty);
-      },
-    );
-
-    test('a self-signed certificate for the host fails closed', () async {
-      final s = await serve(
-        cert: certs.selfSigned(san: 'DNS:${MetadataHosts.tmdbImages}'),
-      );
-      expect(await _production(s), tls);
-      expect(s.seen, isEmpty);
-    });
-
-    test('a trusted certificate for another name fails closed', () async {
-      final s = await serve(cert: ca.issue(san: 'DNS:example.invalid'));
-      expect(await _production(s, publicRoots: ca.pemBytes), tls);
-      expect(s.seen, isEmpty);
-    });
-
-    test(
-      'the harness can succeed: a trusted certificate for the host',
-      () async {
-        // Without this the tests above could pass because the tunnel is broken.
-        final s = await serve();
-        final requested = <String>[];
-        expect(
-          await _production(s, publicRoots: ca.pemBytes, requested: requested),
-          'ok 200',
+        final tls = ErrorCategory.tlsUntrusted.code;
+        final unknownCa = await serve();
+        final serverRootsOnly = await serve();
+        final selfSigned = await serve(
+          cert: certs.selfSigned(san: 'DNS:${MetadataHosts.tmdbImages}'),
         );
-        expect(requested, ['${MetadataHosts.tmdbImages}:443']);
-        expect(s.seen, hasLength(1));
+        final wrongName = await serve(
+          cert: ca.issue(san: 'DNS:example.invalid'),
+        );
+        final good = await serve();
+
+        final out = await _production([
+          (server: unknownCa, public: null, servers: null),
+          // The roots of a self-hosted server never apply to a public host.
+          (server: serverRootsOnly, public: null, servers: ca.pemBytes),
+          (server: selfSigned, public: null, servers: null),
+          (server: wrongName, public: ca.pemBytes, servers: null),
+          // The harness can succeed: without this the cases above could pass
+          // because the tunnel is broken.
+          (server: good, public: ca.pemBytes, servers: null),
+        ]);
+
+        expect(out, [tls, tls, tls, tls, 'ok 200']);
+        for (final s in [unknownCa, serverRootsOnly, selfSigned, wrongName]) {
+          expect(s.seen, isEmpty);
+        }
+        expect(good.seen, hasLength(1));
       },
+      timeout: const Timeout(Duration(minutes: 5)),
     );
-  }, timeout: const Timeout(Duration(minutes: 5)));
+  });
 
   group('limits', () {
     test('a body over the cap fails with response_too_large', () async {

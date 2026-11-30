@@ -4,7 +4,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-/// A local HTTP `CONNECT` proxy that tunnels every request to one local port.
+/// A local HTTP `CONNECT` proxy that tunnels its Nth connection to the Nth
+/// local port of [targets] (the last one repeats).
 ///
 /// A test-only way to put a local TLS server behind a real host name without
 /// touching the production client: the `HttpClient` under test still builds
@@ -12,18 +13,19 @@ import 'dart:io';
 /// included) over the tunnel. A client finds it through the standard
 /// `https_proxy` environment variable (see `production_path_probe.dart`).
 class ConnectProxy {
-  ConnectProxy._(this._server, this.targetPort);
+  ConnectProxy._(this._server, this.targets);
 
   final ServerSocket _server;
-  final int targetPort;
+  final List<int> targets;
+  var _connections = 0;
 
   /// Every `CONNECT` target (`host:port`) the client asked for.
   final List<String> requested = [];
   final List<Socket> _open = [];
 
-  static Future<ConnectProxy> start(int targetPort) async {
+  static Future<ConnectProxy> start(List<int> targets) async {
     final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
-    final proxy = ConnectProxy._(server, targetPort);
+    final proxy = ConnectProxy._(server, targets);
     server.listen(proxy._onClient);
     return proxy;
   }
@@ -46,9 +48,12 @@ class ConnectProxy {
         if (!text.contains('\r\n\r\n')) return;
         sub.pause();
         requested.add(text.split(' ')[1]);
+        final index = _connections++ < targets.length
+            ? _connections - 1
+            : targets.length - 1;
         final up = await Socket.connect(
           InternetAddress.loopbackIPv4,
-          targetPort,
+          targets[index],
         );
         upstream = up;
         _open.add(up);
