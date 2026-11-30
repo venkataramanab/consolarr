@@ -98,7 +98,8 @@ Future<T?> showGlassSheet<T>({
     useSafeArea: true,
     showDragHandle: false,
     // The sheet's own DraggableScrollableSheet moves and closes it; the route's
-    // drag would pop it behind the "Discard changes?" guard's back.
+    // drag would pop it behind the "Discard changes?" guard's back. The
+    // handle's own drag runs the guard (see `_releaseHandle`).
     enableDrag: false,
     backgroundColor: const Color(0x00000000),
     elevation: 0,
@@ -194,8 +195,12 @@ class GlassSheetScope extends InheritedWidget {
 /// The bottom inset a sheet's last control must clear: the system bar or the
 /// gesture zone, whichever is taller. Sheets are not wrapped in a bottom
 /// `SafeArea` (they reach the screen edge), so content adds this itself.
+///
+/// While the keyboard is up the sheet already sits above it (it adds the
+/// keyboard's height itself), so the inset is 0 then.
 double glassSheetBottomInset(BuildContext context) {
   final media = MediaQuery.of(context);
+  if (media.viewInsets.bottom > 0) return 0;
   return [
     media.viewPadding.bottom,
     media.padding.bottom,
@@ -278,6 +283,9 @@ class _GlassSheetState extends State<GlassSheet> {
   final GlassSheetGuard _guard = GlassSheetGuard();
   bool _asking = false;
 
+  /// The sheet is on its way out: nothing may snap it back any more.
+  bool _closing = false;
+
   @override
   void initState() {
     super.initState();
@@ -304,6 +312,7 @@ class _GlassSheetState extends State<GlassSheet> {
         .then((close) async {
           if (!mounted) return;
           if (close) {
+            _closing = true;
             Navigator.of(context).pop();
           } else if (_controller.isAttached) {
             final target = widget.detents.initialFull
@@ -323,22 +332,66 @@ class _GlassSheetState extends State<GlassSheet> {
         .whenComplete(() => _asking = false);
   }
 
-  /// A fling on the handle: down closes (through the guard, like Back), up
-  /// opens the sheet fully.
-  void _flingHandle(DragEndDetails details) {
+  /// The handle follows the finger: the sheet moves with a slow drag too.
+  void _dragHandle(DragUpdateDetails details) {
+    if (!_controller.isAttached || _closing) return;
+    final size = _controller.size - _controller.pixelsToSize(details.delta.dy);
+    _controller.jumpTo(
+      size.clamp(widget.detents.peekFraction / 2, widget.detents.fullFraction),
+    );
+  }
+
+  /// A drag or fling on the handle ends: a fling down closes (through the
+  /// guard, like Back), a fling up opens the sheet fully, and a slow release
+  /// closes when the sheet was pulled well below its lowest detent, else it
+  /// snaps to the nearest detent.
+  Future<void> _releaseHandle(DragEndDetails details) async {
+    if (!_controller.isAttached || _closing) return;
     final velocity = details.primaryVelocity ?? 0;
-    if (velocity > 300) {
-      Navigator.of(context).maybePop();
-    } else if (velocity < -300 &&
-        _controller.isAttached &&
-        !widget.detents.isSingle) {
-      _controller.animateTo(
-        widget.detents.fullFraction,
-        duration: ConsolarrEffects.of(context).animate
-            ? ConsolarrMotion.standard
-            : Duration.zero,
+    final detents = widget.detents;
+    if (velocity > 300 || _controller.size < detents.peekFraction * 0.75) {
+      await _dismiss();
+    } else if (velocity < -300 && !detents.isSingle) {
+      await _moveTo(detents.fullFraction);
+    } else {
+      await _snap();
+    }
+  }
+
+  /// Closes like Back: at once without edits, else after the confirmation,
+  /// and back to a detent when the user keeps editing.
+  Future<void> _dismiss() async {
+    if (!_guard.dirty) {
+      _closing = true;
+      Navigator.of(context).pop();
+      return;
+    }
+    if (_asking) return; // the drag itself already reached the prompt
+    await _closeAsked(false, null);
+    if (mounted && !_closing) await _snap();
+  }
+
+  /// The detent nearest to the current size.
+  Future<void> _snap() {
+    final detents = widget.detents;
+    final middle = (detents.peekFraction + detents.fullFraction) / 2;
+    return _moveTo(
+      detents.isSingle || _controller.size < middle
+          ? detents.peekFraction
+          : detents.fullFraction,
+    );
+  }
+
+  Future<void> _moveTo(double target) async {
+    if (!_controller.isAttached) return;
+    if (ConsolarrEffects.of(context).animate) {
+      await _controller.animateTo(
+        target,
+        duration: ConsolarrMotion.standard,
         curve: ConsolarrMotion.standardCurve,
       );
+    } else {
+      _controller.jumpTo(target);
     }
   }
 
@@ -348,7 +401,10 @@ class _GlassSheetState extends State<GlassSheet> {
     _asking = true;
     try {
       final close = await _guard.confirm();
-      if (close && mounted) Navigator.of(context).pop();
+      if (close && mounted) {
+        _closing = true;
+        Navigator.of(context).pop();
+      }
     } finally {
       _asking = false;
     }
@@ -395,7 +451,8 @@ class _GlassSheetState extends State<GlassSheet> {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: detents.isSingle ? null : _toggle,
-        onVerticalDragEnd: _flingHandle,
+        onVerticalDragUpdate: _dragHandle,
+        onVerticalDragEnd: _releaseHandle,
         child: SizedBox(
           // A 48dp target around the 4dp visual handle.
           height: 48,
