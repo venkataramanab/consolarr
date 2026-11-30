@@ -8,6 +8,7 @@ import 'package:security/security.dart';
 import 'package:test/test.dart';
 
 import 'support/certs.dart';
+import 'support/connect_proxy.dart';
 import 'support/test_server.dart';
 
 /// A value that only looks like a credential at runtime.
@@ -64,7 +65,7 @@ void main() {
   }) => DefaultSecureHttpClientFactory(
     pins: InMemoryPinStore(),
     limits: limits,
-    additionalTrustedRootsPem: trustCa ? ca.pemBytes : null,
+    publicTestRootsPem: trustCa ? ca.pemBytes : null,
     publicConnect: (h) {
       connects?.add(h.code);
       return Socket.connect('127.0.0.1', s.port);
@@ -308,6 +309,48 @@ void main() {
       },
     );
 
+    for (final (name, location) in [
+      ('api_key', '/t/p/w500/b.jpg?api_key=x'),
+      ('a token', '/t/p/w500/b.jpg?access-token=x'),
+      ('an auth value', '/t/p/w500/b.jpg?auth=x'),
+      (
+        'an absolute same-origin URL',
+        'https://${MetadataHosts.tmdbImages}/t/p/w500/b.jpg?Api_Key=x',
+      ),
+    ]) {
+      test('a same-origin redirect to a URL with $name is refused', () async {
+        final s = await serve(
+          handler: (r) {
+            if (r.uri.path.endsWith('/a.jpg')) redirect(r, 302, location);
+          },
+        );
+        final dio = factory(s).createPublic(PublicHost.tmdbImages);
+        final err = await _failure(dio.getUri<Object>(imageUri()));
+        expect(err.category, ErrorCategory.parseError);
+        // Only the first hop was requested; the target never was.
+        expect(s.seen.map((e) => e.uri.path), ['/t/p/w500/a.jpg']);
+      });
+    }
+
+    test('a secret query on a later hop is refused too', () async {
+      final s = await serve(
+        handler: (r) {
+          if (r.uri.path.endsWith('/a.jpg'))
+            redirect(r, 302, '/t/p/w500/b.jpg');
+          if (r.uri.path.endsWith('/b.jpg')) {
+            redirect(r, 302, '/t/p/w500/c.jpg?apikey=x');
+          }
+        },
+      );
+      final dio = factory(s).createPublic(PublicHost.tmdbImages);
+      final err = await _failure(dio.getUri<Object>(imageUri()));
+      expect(err.category, ErrorCategory.parseError);
+      expect(s.seen.map((e) => e.uri.path), [
+        '/t/p/w500/a.jpg',
+        '/t/p/w500/b.jpg',
+      ]);
+    });
+
     test('a redirect loop ends at the hop limit', () async {
       final s = await serve(
         handler: (r) => redirect(r, 302, '/t/p/w500/loop.jpg'),
@@ -354,6 +397,49 @@ void main() {
       expect(s.seen, isEmpty);
     });
 
+    for (final viaTunnel in [false, true]) {
+      test('a CA trusted for servers is not trusted for a public host '
+          '(${viaTunnel ? 'production TLS path' : 'test connect'})', () async {
+        // The server-side extra roots exist only for unpinned servers.
+        final s = await serve();
+        final proxy = await ConnectProxy.start(s.port);
+        addTearDown(proxy.close);
+        final f = DefaultSecureHttpClientFactory(
+          pins: InMemoryPinStore(),
+          additionalTrustedRootsPem: ca.pemBytes,
+          publicConnect: viaTunnel
+              ? null
+              : (_) => Socket.connect('127.0.0.1', s.port),
+        );
+        Future<Object?> call() =>
+            f.createPublic(PublicHost.tmdbImages).getUri<Object>(imageUri());
+        final err = await _failure(
+          viaTunnel ? runWithProxy(proxy, call) : call(),
+        );
+        expect(err.category, ErrorCategory.tlsUntrusted);
+        expect(s.seen, isEmpty);
+      });
+    }
+
+    test('the same CA still works for a server profile', () async {
+      // Guards the test above: the roots are real, only public ignores them.
+      final s = await serve(cert: ca.issue(san: 'DNS:localhost'));
+      final f = DefaultSecureHttpClientFactory(
+        pins: InMemoryPinStore(),
+        additionalTrustedRootsPem: ca.pemBytes,
+      );
+      final profile = ServerProfile.parse(
+        id: 'p1',
+        name: 'Test',
+        kind: ServiceKind.sonarr,
+        address: 'https://localhost:${s.port}',
+        allowCleartext: false,
+        authMode: AuthMode.apiKey,
+      ).valueOrNull!;
+      final r = await f.create(profile).get<Object>('/x');
+      expect(r.statusCode, 200);
+    });
+
     test(
       'a stored pin or server trust never applies to a public host',
       () async {
@@ -383,6 +469,64 @@ void main() {
         ).createPublic(PublicHost.tmdbImages);
         final err = await _failure(dio.getUri<Object>(imageUri()));
         expect(err.category, ErrorCategory.tlsUntrusted);
+      },
+    );
+  });
+
+  group('trust, production TLS path (no test connect)', () {
+    /// The factory exactly as the app builds it (no `publicConnect`): the
+    /// `HttpClient`, its `SecurityContext` and its handshake are production
+    /// code. Only the route to the local server is the harness's tunnel.
+    Future<AppError?> viaTunnel(TestServer s, {List<int>? trustedRoots}) async {
+      final proxy = await ConnectProxy.start(s.port);
+      addTearDown(proxy.close);
+      final dio = DefaultSecureHttpClientFactory(
+        pins: InMemoryPinStore(),
+        publicTestRootsPem: trustedRoots,
+      ).createPublic(PublicHost.tmdbImages);
+      try {
+        await runWithProxy(proxy, () => dio.getUri<Object>(imageUri()));
+      } on DioException catch (e) {
+        expect(proxy.requested, ['${MetadataHosts.tmdbImages}:443']);
+        return appErrorFromDio(e);
+      }
+      return null;
+    }
+
+    test(
+      'a certificate from a CA the system does not know fails closed',
+      () async {
+        final s = await serve();
+        final err = await viaTunnel(s);
+        expect(err?.category, ErrorCategory.tlsUntrusted);
+        expect(s.seen, isEmpty);
+      },
+    );
+
+    test('a self-signed certificate for the host fails closed', () async {
+      final s = await serve(
+        cert: certs.selfSigned(san: 'DNS:${MetadataHosts.tmdbImages}'),
+      );
+      final err = await viaTunnel(s);
+      expect(err?.category, ErrorCategory.tlsUntrusted);
+      expect(s.seen, isEmpty);
+    });
+
+    test('a trusted certificate for another name fails closed', () async {
+      final s = await serve(cert: ca.issue(san: 'DNS:example.invalid'));
+      final err = await viaTunnel(s, trustedRoots: ca.pemBytes);
+      expect(err?.category, ErrorCategory.tlsUntrusted);
+      expect(s.seen, isEmpty);
+    });
+
+    test(
+      'the harness can succeed: a trusted certificate for the host',
+      () async {
+        // Without this the tests above could pass because the tunnel is broken.
+        final s = await serve();
+        final err = await viaTunnel(s, trustedRoots: ca.pemBytes);
+        expect(err, isNull);
+        expect(s.seen, hasLength(1));
       },
     );
   });

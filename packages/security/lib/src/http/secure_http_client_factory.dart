@@ -88,6 +88,7 @@ class DefaultSecureHttpClientFactory implements SecureHttpClientFactory {
     this.limits = const HttpLimits(),
     this.additionalTrustedRootsPem,
     this.publicConnect,
+    this.publicTestRootsPem,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
 
@@ -95,7 +96,9 @@ class DefaultSecureHttpClientFactory implements SecureHttpClientFactory {
   final HttpLimits limits;
 
   /// PEM bytes of extra trust anchors for *unpinned* servers. The app passes
-  /// nothing; tests use it for a local CA.
+  /// nothing; tests use it for a local CA. **Never applied to a public
+  /// client**: a CA imported for a self-hosted server must not become a trust
+  /// anchor for the public metadata hosts (see [publicTestRootsPem]).
   final List<int>? additionalTrustedRootsPem;
 
   /// Opens the TCP connection of a public client. **Tests only** (the app
@@ -103,6 +106,11 @@ class DefaultSecureHttpClientFactory implements SecureHttpClientFactory {
   /// while the TLS name and the certificate check stay those of the real
   /// host. It replaces the socket, never the trust decision.
   final Future<Socket> Function(PublicHost host)? publicConnect;
+
+  /// PEM bytes of extra trust anchors for **public** clients. **Tests only**
+  /// (the app passes nothing, so public hosts get the platform roots and
+  /// nothing else). Deliberately separate from [additionalTrustedRootsPem].
+  final List<int>? publicTestRootsPem;
   final DateTime Function() _clock;
 
   @override
@@ -138,7 +146,7 @@ class DefaultSecureHttpClientFactory implements SecureHttpClientFactory {
     dio.httpClientAdapter = _PublicAdapter(
       host: host,
       limits: limits,
-      roots: additionalTrustedRootsPem,
+      roots: publicTestRootsPem,
       connect: publicConnect,
     );
     return dio;
@@ -572,6 +580,20 @@ class _PublicAdapter implements HttpClientAdapter {
     return n.contains('key') || n.contains('token') || n.contains('auth');
   }
 
+  /// Checked on **every** hop, before it is requested: a credential never
+  /// travels in a URL, so a redirect to one is refused like a first request.
+  void _checkQuery(RequestOptions options, Uri uri) {
+    if (uri.queryParametersAll.keys.any(_secretParam)) {
+      throw _fail(
+        options,
+        const AppError(
+          ErrorCategory.parseError,
+          debugDetail: 'credential in the URL',
+        ),
+      );
+    }
+  }
+
   void _checkFirstHop(RequestOptions options, Uri uri) {
     final method = options.method.toUpperCase();
     if (method != 'GET' && method != 'HEAD') {
@@ -598,15 +620,6 @@ class _PublicAdapter implements HttpClientAdapter {
         ),
       );
     }
-    if (uri.queryParametersAll.keys.any(_secretParam)) {
-      throw _fail(
-        options,
-        const AppError(
-          ErrorCategory.parseError,
-          debugDetail: 'credential in the URL',
-        ),
-      );
-    }
   }
 
   @override
@@ -627,6 +640,7 @@ class _PublicAdapter implements HttpClientAdapter {
     while (true) {
       final uri = current.uri;
       if (hops == 0) _checkFirstHop(current, uri);
+      _checkQuery(current, uri);
 
       final ResponseBody response;
       try {
