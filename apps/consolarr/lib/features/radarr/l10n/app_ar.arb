@@ -275,9 +275,9 @@
       }
     }
   },
-  "radarrFilterRemoveNamed": "إزالة عامل التصفية \u2068{label}\u2069",
+  "radarrFilterRemoveNamed": "عامل التصفية: \u2068{label}\u2069، إزالة",
   "@radarrFilterRemoveNamed": {
-    "description": "Accessible name of the remove button of an active filter chip.",
+    "description": "Accessible name and tooltip of the remove button of an active filter chip: the chosen value, then the action (for example Filter: Downloaded, remove).",
     "placeholders": {
       "label": {
         "type": "String",

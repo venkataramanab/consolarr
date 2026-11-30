@@ -107,12 +107,19 @@ class SeriesPosterTile extends StatelessWidget {
       semanticsLabel: semanticsLabel(l10n, series),
       imageBuilder: (context, cacheWidth) =>
           seriesArtwork(source, series, cacheWidth),
+      // A thin strip: the status in words, unmonitored as an icon (its name
+      // is in the tile's semantics label).
       badges: [
-        ?statusChip(l10n, series.status),
+        if (statusText(l10n, series.status) case final text?)
+          PosterBadge(
+            label: text,
+            icon: _statusStyle(series.status).$1,
+            tone: _statusStyle(series.status).$2,
+          ),
         if (!series.monitored)
-          StatusChip(
-            label: l10n.sonarrUnmonitored,
+          PosterBadge(
             icon: Icons.bookmark_border,
+            semanticsLabel: l10n.sonarrUnmonitored,
           ),
       ],
     );

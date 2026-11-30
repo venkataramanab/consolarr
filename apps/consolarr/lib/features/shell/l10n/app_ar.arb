@@ -16,10 +16,6 @@
   "@navServers": {
     "description": "Label of the Servers destination in the bottom navigation bar."
   },
-  "navSelectedHint": "محدد",
-  "@navSelectedHint": {
-    "description": "Accessibility hint announced for the currently selected navigation destination."
-  },
   "switcherTitle": "تبديل الخادم",
   "@switcherTitle": {
     "description": "Title of the sheet that lets the user pick the active server for a service."

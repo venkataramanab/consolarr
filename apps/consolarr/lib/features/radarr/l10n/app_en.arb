@@ -275,9 +275,9 @@
       }
     }
   },
-  "radarrFilterRemoveNamed": "Remove filter {label}",
+  "radarrFilterRemoveNamed": "Filter: {label}, remove",
   "@radarrFilterRemoveNamed": {
-    "description": "Accessible name of the remove button of an active filter chip.",
+    "description": "Accessible name and tooltip of the remove button of an active filter chip: the chosen value, then the action (for example Filter: Downloaded, remove).",
     "placeholders": {
       "label": {
         "type": "String",

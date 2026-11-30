@@ -53,53 +53,21 @@ while IFS= read -r hit; do
   status=1
 done <<< "$harness_hits"
 
-# ... and its analysis_options cannot switch a rule off. Checked in each
-# analysis_options.yaml of the package, and in every yaml they `include:`
-# (followed through relative paths; a `package:` include cannot be read, so it
-# is refused unless it is one of the two lint sets that only add rules):
-#  * `errors: <rule>: ignore`, block or flow style, any quoting or case;
-#  * the same word as a folded or literal scalar (`rule: >-` and `ignore` on
-#    the next line);
-#  * `analyzer: exclude:` entries, which hide whole files from every rule.
-# Stricter severities are fine. Comment lines are skipped.
-harness_yaml_issues() { # <file> <depth>: prints "file:line: reason" lines
-  local f=$1 depth=$2
-  [ -f "$f" ] || return 0
-  if [ "$depth" -gt 8 ]; then echo "$f:1: include chain too deep"; return 0; fi
-  awk -v f="$f" '
-    function strip(v) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", v); gsub(/^["\047]|["\047]$/, "", v); return tolower(v) }
-    { line = $0; sub(/^[[:space:]]*#.*/, "", line) }
-    line ~ /^[^#]*:[[:space:]]*["\047]?[Ii][Gg][Nn][Oo][Rr][Ee]["\047]?[[:space:]]*([,}#].*)?$/ { print f ":" NR ": rule switched off" }
-    line ~ /^[[:space:]]*["\047]?exclude["\047]?[[:space:]]*:/ { print f ":" NR ": analyzer exclude hides files from every rule" }
-    folded && line ~ /[^[:space:]]/ {
-      v = line; sub(/[[:space:]]*#.*$/, "", v)
-      if (strip(v) == "ignore") print f ":" NR ": rule switched off (block scalar)"
-      folded = 0
-    }
-    line ~ /:[[:space:]]*[>|][+-]?[0-9]?[[:space:]]*$/ { folded = 1 }
-  ' "$f"
-  local inc
-  while IFS= read -r inc; do
-    [ -n "$inc" ] || continue
-    case "$inc" in
-      package:flutter_lints/*|package:lints/*) ;;
-      package:*|/*) echo "$f:1: include $inc cannot be verified" ;;
-      *) harness_yaml_issues "$(dirname "$f")/$inc" $((depth + 1)) ;;
-    esac
-  done < <(sed -n -E 's/^include[[:space:]]*:[[:space:]]*["'"'"']?([^"'"'"'#[:space:]]+).*$/\1/p' "$f")
-}
-
-option_hits=$(
-  while IFS= read -r f; do
-    harness_yaml_issues "$f" 0
-  done < <(git ls-files -- 'packages/test_harness/analysis_options.yaml' 'packages/test_harness/**/analysis_options.yaml')
-)
-while IFS= read -r hit; do
-  [ -n "$hit" ] || continue
-  echo "::error file=${hit%%:*}::A rule is switched off or a file is excluded in test_harness analysis_options. Fix the code instead; it cannot be allowlisted."
-  echo "  $hit"
+# ... and it has no analysis_options at all. The package inherits the root
+# options (which turn the project rules on); a file of its own could switch a
+# rule off through `errors:`, `exclude:`, an `include:` chain or a YAML scalar
+# trick, and reading all of those reliably is a losing game. So any
+# analysis_options file anywhere under packages/test_harness is refused
+# outright (tracked or not, any case, `.yaml` or `.yml`). Not allowlistable.
+banned_options=$(git ls-files --cached --others --exclude-standard -- \
+  ':(glob,icase)packages/test_harness/**/analysis_options.yaml' \
+  ':(glob,icase)packages/test_harness/**/analysis_options.yml' | sort -u)
+while IFS= read -r f; do
+  [ -n "$f" ] || continue
+  echo "::error file=$f::test_harness must not have an analysis_options file (it inherits the root options). Remove it; it cannot be allowlisted."
+  echo "  $f"
   status=1
-done <<< "$option_hits"
+done <<< "$banned_options"
 
 while IFS= read -r hit; do
   [ -n "$hit" ] || continue

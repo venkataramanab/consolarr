@@ -293,8 +293,8 @@ class _CalendarPageState extends ConsumerState<CalendarPage>
                 i -= 1;
                 if (i < head.length) return head[i];
                 if (entries.isEmpty) {
-                  return SizedBox(
-                    height: 320,
+                  return ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 320),
                     child: EmptyState(
                       icon: Icons.event_busy_outlined,
                       headline: l10n.radarrCalendarEmptyHeadline,

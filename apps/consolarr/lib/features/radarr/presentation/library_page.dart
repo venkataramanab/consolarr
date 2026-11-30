@@ -9,6 +9,8 @@ import 'package:consolarr/features/radarr/domain/library_query.dart';
 import 'package:consolarr/features/radarr/presentation/common.dart';
 import 'package:consolarr/features/radarr/presentation/movie_views.dart';
 import 'package:consolarr/features/radarr/presentation/navigation.dart';
+import 'package:consolarr/shared/l10n/discard_prompt.dart';
+import 'package:consolarr/shared/presentation/empty_sliver.dart';
 import 'package:consolarr/src/providers.dart';
 import 'package:core/core.dart';
 import 'package:design_system/design_system.dart';
@@ -219,7 +221,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                 ),
               ),
               if (empty != null)
-                SliverFillRemaining(child: empty)
+                emptySliver(padding: padding, child: empty)
               else
                 SliverPadding(
                   padding: EdgeInsets.only(
@@ -355,9 +357,9 @@ class _Toolbar extends ConsumerWidget {
             for (final id in activeFilterIds(query.filter))
               ArrActiveFilter(
                 id: id,
-                label: filterChipText(l10n, id, names, tagNames),
+                label: filterChipText(l10n, id, query.filter, names, tagNames),
                 removeLabel: l10n.radarrFilterRemoveNamed(
-                  filterChipText(l10n, id, names, tagNames),
+                  filterChipText(l10n, id, query.filter, names, tagNames),
                 ),
               ),
           ],
@@ -415,7 +417,9 @@ class _Toolbar extends ConsumerWidget {
       title: l10n.radarrSortSheetTitle,
       closeLabel: l10n.radarrClose,
       detents: GlassSheetDetents.full,
-      builder: (sheet) => SortSheet<MovieSortKey>(
+      scrollBuilder: (sheet, scrollController) => SortSheet<MovieSortKey>(
+        scrollController: scrollController,
+        discardPrompt: discardPromptFor(l10n),
         title: l10n.radarrSortSheetTitle,
         options: [
           for (final k in MovieSortKey.values)
@@ -453,7 +457,9 @@ class _Toolbar extends ConsumerWidget {
       title: l10n.radarrFilterSheetTitle,
       closeLabel: l10n.radarrClose,
       detents: GlassSheetDetents.full,
-      builder: (sheet) => FilterSheet(
+      scrollBuilder: (sheet, scrollController) => FilterSheet(
+        scrollController: scrollController,
+        discardPrompt: discardPromptFor(l10n),
         title: l10n.radarrFilterSheetTitle,
         activeCount: f.activeCount,
         activeCountLabel: l10n.radarrFilterChip(f.activeCount),
@@ -540,6 +546,7 @@ class _Toolbar extends ConsumerWidget {
 String filterChipText(
   AppLocalizations l10n,
   String id,
+  MovieFilter filter,
   Map<int, String> profileNames,
   Map<int, String> tagNames,
 ) {
@@ -547,8 +554,15 @@ String filterChipText(
   final kind = colon < 0 ? id : id.substring(0, colon);
   final value = colon < 0 ? '' : id.substring(colon + 1);
   return switch (kind) {
-    'monitored' => l10n.radarrFilterMonitored,
-    'file' => l10n.radarrFilterFile,
+    // The chosen value ("Downloaded"), never the section name ("File").
+    'monitored' =>
+      filter.monitored == MonitoredFilter.unmonitored
+          ? l10n.radarrUnmonitored
+          : l10n.radarrMonitored,
+    'file' =>
+      filter.file == FileFilter.missing
+          ? l10n.radarrMissing
+          : l10n.radarrDownloaded,
     'availability' => minimumAvailabilityText(
       l10n,
       MinimumAvailability.values.firstWhere(

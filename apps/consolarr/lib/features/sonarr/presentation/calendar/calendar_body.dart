@@ -8,6 +8,7 @@ import 'package:consolarr/features/sonarr/presentation/calendar/calendar_episode
 import 'package:consolarr/features/sonarr/presentation/formatters.dart';
 import 'package:consolarr/features/sonarr/presentation/sonarr_error_view.dart';
 import 'package:consolarr/features/sonarr/sonarr_routes.dart';
+import 'package:consolarr/shared/presentation/empty_sliver.dart';
 import 'package:consolarr/src/providers.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -197,7 +198,8 @@ class _Content extends ConsumerWidget {
         );
     } else if (groups.isEmpty) {
       slivers.add(
-        SliverFillRemaining(
+        emptySliver(
+          padding: padding,
           child: EmptyState(
             icon: Icons.event_busy_outlined,
             headline: l10n.sonarrCalendarEmptyRangeHeadline,
@@ -226,7 +228,9 @@ class _Content extends ConsumerWidget {
         ),
       );
     }
-    slivers.add(SliverToBoxAdapter(child: SizedBox(height: padding.bottom)));
+    if (isMonth || groups.isNotEmpty) {
+      slivers.add(SliverToBoxAdapter(child: SizedBox(height: padding.bottom)));
+    }
     return CustomScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: slivers,

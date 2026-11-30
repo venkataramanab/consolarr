@@ -332,8 +332,8 @@ class _ReleaseSheetBodyState extends ConsumerState<ReleaseSheetBody> {
       itemBuilder: (context, index) {
         if (index == 0) return header;
         if (shown.isEmpty) {
-          return SizedBox(
-            height: 320,
+          return ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 320),
             child: EmptyState(
               icon: Icons.filter_alt_off_outlined,
               headline: l10n.radarrNoReleaseMatchHeadline,

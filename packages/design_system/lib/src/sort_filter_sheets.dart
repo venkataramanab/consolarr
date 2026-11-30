@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'package:design_system/src/glass_sheet.dart';
 import 'package:design_system/src/roles_context.dart';
 import 'package:design_system/src/settings_rows.dart';
 import 'package:design_system/src/spacing.dart';
@@ -51,6 +52,8 @@ class SortSheet<K> extends StatefulWidget {
     required this.onApply,
     this.showTitle = false,
     this.saveAsDefault = false,
+    this.scrollController,
+    this.discardPrompt,
     super.key,
   });
 
@@ -70,97 +73,215 @@ class SortSheet<K> extends StatefulWidget {
   /// Initial state of the "save as default" switch.
   final bool saveAsDefault;
 
+  /// The sheet's scroll controller (from [showGlassSheet]'s `scrollBuilder`).
+  /// Given, the options scroll and Apply stays pinned below them; omitted,
+  /// everything is one plain column.
+  final ScrollController? scrollController;
+
+  /// When set, closing the sheet with unapplied choices first asks this
+  /// "Discard changes?" question.
+  final DiscardPrompt? discardPrompt;
+
   @override
   State<SortSheet<K>> createState() => _SortSheetState<K>();
 }
 
-class _SortSheetState<K> extends State<SortSheet<K>> {
+class _SortSheetState<K> extends State<SortSheet<K>> with _DiscardGuard {
   late K _key = widget.selected;
   late bool _ascending = widget.ascending;
   late bool _save = widget.saveAsDefault;
+
+  @override
+  DiscardPrompt? get _prompt => widget.discardPrompt;
+
+  @override
+  bool get _isDirty =>
+      _key != widget.selected ||
+      _ascending != widget.ascending ||
+      _save != widget.saveAsDefault;
+
+  void _edit(VoidCallback change) {
+    setState(change);
+    _reportDirty();
+  }
 
   @override
   Widget build(BuildContext context) {
     final roles = context.roles;
     final theme = Theme.of(context);
     final touch = TouchTargets.of(context).minimum;
-    return Semantics(
-      container: true,
-      explicitChildNodes: true,
-      label: widget.title,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (widget.showTitle)
-            Semantics(
-              header: true,
-              child: Text(widget.title, style: theme.textTheme.titleMedium),
-            ),
-          for (final o in widget.options)
-            Semantics(
-              inMutuallyExclusiveGroup: true,
-              checked: o.key == _key,
-              button: true,
-              label: o.label,
-              excludeSemantics: true,
-              onTap: () => setState(() => _key = o.key),
-              child: InkWell(
-                onTap: () => setState(() => _key = o.key),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: touch),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(o.label, style: theme.textTheme.bodyLarge),
-                      ),
-                      const SizedBox(width: ConsolarrSpacing.md),
-                      Icon(
-                        o.key == _key
-                            ? Icons.radio_button_checked
-                            : Icons.radio_button_unchecked,
-                        color: o.key == _key
-                            ? roles.accent
-                            : roles.textSecondary,
-                      ),
-                    ],
-                  ),
+    return _SheetFrame(
+      title: widget.title,
+      controller: widget.scrollController,
+      footer: FilledButton(
+        style: FilledButton.styleFrom(minimumSize: Size(0, touch)),
+        onPressed: () => widget.onApply(_key, _ascending, _save),
+        child: Text(widget.applyLabel),
+      ),
+      children: [
+        if (widget.showTitle)
+          Semantics(
+            header: true,
+            child: Text(widget.title, style: theme.textTheme.titleMedium),
+          ),
+        for (final o in widget.options)
+          Semantics(
+            inMutuallyExclusiveGroup: true,
+            checked: o.key == _key,
+            button: true,
+            label: o.label,
+            excludeSemantics: true,
+            onTap: () => _edit(() => _key = o.key),
+            child: InkWell(
+              onTap: () => _edit(() => _key = o.key),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: touch),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(o.label, style: theme.textTheme.bodyLarge),
+                    ),
+                    const SizedBox(width: ConsolarrSpacing.md),
+                    Icon(
+                      o.key == _key
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_unchecked,
+                      color: o.key == _key ? roles.accent : roles.textSecondary,
+                    ),
+                  ],
                 ),
               ),
             ),
-          const SizedBox(height: ConsolarrSpacing.md),
-          SegmentedButton<bool>(
-            showSelectedIcon: true,
-            style: SegmentedButton.styleFrom(minimumSize: Size(0, touch)),
-            segments: [
-              ButtonSegment(
-                value: true,
-                label: Text(widget.ascendingLabel),
-                icon: const Icon(Icons.arrow_upward),
-              ),
-              ButtonSegment(
-                value: false,
-                label: Text(widget.descendingLabel),
-                icon: const Icon(Icons.arrow_downward),
-              ),
-            ],
-            selected: {_ascending},
-            onSelectionChanged: (s) => setState(() => _ascending = s.first),
           ),
-          const SizedBox(height: ConsolarrSpacing.sm),
-          SwitchRow(
-            title: widget.saveAsDefaultLabel,
-            value: _save,
-            onChanged: (v) => setState(() => _save = v),
-          ),
-          const SizedBox(height: ConsolarrSpacing.md),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: Size(0, touch)),
-            onPressed: () => widget.onApply(_key, _ascending, _save),
-            child: Text(widget.applyLabel),
-          ),
-        ],
-      ),
+        const SizedBox(height: ConsolarrSpacing.md),
+        SegmentedButton<bool>(
+          showSelectedIcon: true,
+          style: SegmentedButton.styleFrom(minimumSize: Size(0, touch)),
+          segments: [
+            ButtonSegment(
+              value: true,
+              label: Text(widget.ascendingLabel),
+              icon: const Icon(Icons.arrow_upward),
+            ),
+            ButtonSegment(
+              value: false,
+              label: Text(widget.descendingLabel),
+              icon: const Icon(Icons.arrow_downward),
+            ),
+          ],
+          selected: {_ascending},
+          onSelectionChanged: (s) => _edit(() => _ascending = s.first),
+        ),
+        const SizedBox(height: ConsolarrSpacing.sm),
+        SwitchRow(
+          title: widget.saveAsDefaultLabel,
+          value: _save,
+          onChanged: (v) => _edit(() => _save = v),
+        ),
+      ],
     );
+  }
+}
+
+/// Lays out sheet content. Inline (no [controller]) it is one plain column;
+/// inside a [showGlassSheet] `scrollBuilder` it scrolls on the sheet's
+/// controller with [footer] pinned below it, so the primary action never
+/// leaves the screen and clears the system bar and gesture zone.
+class _SheetFrame extends StatelessWidget {
+  const _SheetFrame({
+    required this.title,
+    required this.controller,
+    required this.children,
+    required this.footer,
+  });
+
+  final String title;
+  final ScrollController? controller;
+  final List<Widget> children;
+  final Widget footer;
+
+  @override
+  Widget build(BuildContext context) {
+    final roles = context.roles;
+    final scrolling = controller;
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: title,
+      child: scrolling == null
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ...children,
+                const SizedBox(height: ConsolarrSpacing.md),
+                footer,
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    controller: scrolling,
+                    padding: const EdgeInsets.fromLTRB(
+                      ConsolarrSpacing.lg,
+                      ConsolarrSpacing.sm,
+                      ConsolarrSpacing.lg,
+                      ConsolarrSpacing.md,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: children,
+                    ),
+                  ),
+                ),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    border: Border(top: BorderSide(color: roles.track)),
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      ConsolarrSpacing.lg,
+                      ConsolarrSpacing.md,
+                      ConsolarrSpacing.lg,
+                      ConsolarrSpacing.md + glassSheetBottomInset(context),
+                    ),
+                    child: footer,
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+/// Reports a sheet's unapplied edits to the enclosing [GlassSheet].
+mixin _DiscardGuard<T extends StatefulWidget> on State<T> {
+  GlassSheetGuard? _sheetGuard;
+
+  DiscardPrompt? get _prompt;
+  bool get _isDirty;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sheetGuard = GlassSheetScope.maybeOf(context);
+  }
+
+  /// Call after every edit (inside or right after `setState`).
+  void _reportDirty() {
+    final prompt = _prompt;
+    if (prompt == null) return;
+    _sheetGuard?.update(
+      dirty: _isDirty,
+      confirm: () => confirmDiscard(context, prompt),
+    );
+  }
+
+  @override
+  void dispose() {
+    _sheetGuard?.clear();
+    super.dispose();
   }
 }
 
@@ -296,6 +417,8 @@ class FilterSheet extends StatefulWidget {
     this.selection = FilterSelection.empty,
     this.activeCountLabel,
     this.saveAsDefault = false,
+    this.scrollController,
+    this.discardPrompt,
     super.key,
   });
 
@@ -316,13 +439,31 @@ class FilterSheet extends StatefulWidget {
   final String? activeCountLabel;
   final bool saveAsDefault;
 
+  /// The sheet's scroll controller (see [SortSheet.scrollController]).
+  final ScrollController? scrollController;
+
+  /// When set, closing with unapplied choices asks this question first.
+  final DiscardPrompt? discardPrompt;
+
   @override
   State<FilterSheet> createState() => _FilterSheetState();
 }
 
-class _FilterSheetState extends State<FilterSheet> {
+class _FilterSheetState extends State<FilterSheet> with _DiscardGuard {
   late FilterSelection _draft = widget.selection;
   late bool _save = widget.saveAsDefault;
+
+  @override
+  DiscardPrompt? get _prompt => widget.discardPrompt;
+
+  @override
+  bool get _isDirty =>
+      _draft != widget.selection || _save != widget.saveAsDefault;
+
+  void _edit(VoidCallback change) {
+    setState(change);
+    _reportDirty();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -332,107 +473,101 @@ class _FilterSheetState extends State<FilterSheet> {
     final countText =
         widget.activeCountLabel ??
         MaterialLocalizations.of(context).formatDecimal(widget.activeCount);
-    return Semantics(
-      container: true,
-      explicitChildNodes: true,
-      label: widget.title,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Semantics(
-                  liveRegion: true,
-                  label: countText,
-                  excludeSemantics: true,
-                  child: Row(
-                    children: [
-                      if (widget.activeCount > 0)
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: roles.accent,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: ConsolarrSpacing.sm,
-                              vertical: ConsolarrSpacing.xxs,
-                            ),
-                            child: Text(
-                              MaterialLocalizations.of(context)
-                                  .formatDecimal(widget.activeCount),
-                              style: theme.textTheme.labelLarge?.copyWith(
-                                color: roles.onAccent,
-                              ),
-                            ),
-                          ),
+    return _SheetFrame(
+      title: widget.title,
+      controller: widget.scrollController,
+      footer: FilledButton(
+        style: FilledButton.styleFrom(minimumSize: Size(0, touch)),
+        onPressed: () => widget.onApply(_draft, _save),
+        child: Text(widget.applyLabel),
+      ),
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                liveRegion: true,
+                label: countText,
+                excludeSemantics: true,
+                child: Row(
+                  children: [
+                    if (widget.activeCount > 0)
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: roles.accent,
+                          borderRadius: BorderRadius.circular(999),
                         ),
-                      if (widget.activeCount > 0 &&
-                          widget.activeCountLabel != null) ...[
-                        const SizedBox(width: ConsolarrSpacing.sm),
-                        Flexible(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: ConsolarrSpacing.sm,
+                            vertical: ConsolarrSpacing.xxs,
+                          ),
                           child: Text(
-                            widget.activeCountLabel!,
-                            style: theme.textTheme.bodyMedium,
+                            MaterialLocalizations.of(context)
+                                .formatDecimal(widget.activeCount),
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: roles.onAccent,
+                            ),
                           ),
                         ),
-                      ],
+                      ),
+                    if (widget.activeCount > 0 &&
+                        widget.activeCountLabel != null) ...[
+                      const SizedBox(width: ConsolarrSpacing.sm),
+                      Flexible(
+                        child: Text(
+                          widget.activeCountLabel!,
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                      ),
                     ],
-                  ),
+                  ],
                 ),
               ),
-              TextButton(
-                style: TextButton.styleFrom(minimumSize: Size(touch, touch)),
-                onPressed: () {
-                  setState(() => _draft = FilterSelection.empty);
-                  widget.onClear();
-                },
-                child: Text(widget.clearAllLabel),
-              ),
-            ],
-          ),
-          for (final section in widget.sections) ...[
-            const SizedBox(height: ConsolarrSpacing.md),
-            Semantics(
-              header: true,
-              child: Text(section.label, style: theme.textTheme.labelLarge),
             ),
-            const SizedBox(height: ConsolarrSpacing.sm),
-            Wrap(
-              spacing: ConsolarrSpacing.sm,
-              runSpacing: ConsolarrSpacing.sm,
-              children: [
-                for (final chip in section.chips)
-                  ConstrainedBox(
-                    constraints: BoxConstraints(minHeight: touch),
-                    child: FilterChip(
-                      label: Text(chip.label),
-                      selected: _draft.of(section.id).contains(chip.id),
-                      showCheckmark: true,
-                      materialTapTargetSize: MaterialTapTargetSize.padded,
-                      onSelected: (_) => setState(
-                        () => _draft = _draft.toggled(section, chip.id),
-                      ),
-                    ),
-                  ),
-              ],
+            TextButton(
+              style: TextButton.styleFrom(minimumSize: Size(touch, touch)),
+              onPressed: () {
+                _edit(() => _draft = FilterSelection.empty);
+                widget.onClear();
+              },
+              child: Text(widget.clearAllLabel),
             ),
           ],
+        ),
+        for (final section in widget.sections) ...[
           const SizedBox(height: ConsolarrSpacing.md),
-          SwitchRow(
-            title: widget.saveAsDefaultLabel,
-            value: _save,
-            onChanged: (v) => setState(() => _save = v),
+          Semantics(
+            header: true,
+            child: Text(section.label, style: theme.textTheme.labelLarge),
           ),
-          const SizedBox(height: ConsolarrSpacing.md),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: Size(0, touch)),
-            onPressed: () => widget.onApply(_draft, _save),
-            child: Text(widget.applyLabel),
+          const SizedBox(height: ConsolarrSpacing.sm),
+          Wrap(
+            spacing: ConsolarrSpacing.sm,
+            runSpacing: ConsolarrSpacing.sm,
+            children: [
+              for (final chip in section.chips)
+                ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: touch),
+                  child: FilterChip(
+                    label: Text(chip.label),
+                    selected: _draft.of(section.id).contains(chip.id),
+                    showCheckmark: true,
+                    materialTapTargetSize: MaterialTapTargetSize.padded,
+                    onSelected: (_) =>
+                        _edit(() => _draft = _draft.toggled(section, chip.id)),
+                  ),
+                ),
+            ],
           ),
         ],
-      ),
+        const SizedBox(height: ConsolarrSpacing.md),
+        SwitchRow(
+          title: widget.saveAsDefaultLabel,
+          value: _save,
+          onChanged: (v) => _edit(() => _save = v),
+        ),
+      ],
     );
   }
 }

@@ -69,7 +69,7 @@ List<String> implicitResetDefaults(String source) {
       m[1]!,
   };
   for (final m in RegExp(
-    r'(?<![\w.])FlutterSecureStorage\s*\(',
+    r'(?<![\w.])FlutterSecureStorage\s*(?:\.\s*new\s*)?\(',
   ).allMatches(code)) {
     final args = _balanced(code, m.end - 1) ?? '';
     final value = _aOptionsValue(args);
@@ -135,6 +135,22 @@ void main() {
       isEmpty,
     );
     expect(implicitResetDefaults('// FlutterSecureStorage()\nfoo()'), isEmpty);
+    // The constructor spelled `.new(` is the same construction.
+    expect(implicitResetDefaults('FlutterSecureStorage.new()'), hasLength(1));
+    expect(
+      implicitResetDefaults('const FlutterSecureStorage . new ()'),
+      hasLength(1),
+    );
+    expect(
+      implicitResetDefaults('FlutterSecureStorage.new(aOptions: x)'),
+      hasLength(1),
+    );
+    expect(
+      implicitResetDefaults(
+        'FlutterSecureStorage.new(aOptions: AndroidOptions(resetOnError: false))',
+      ),
+      isEmpty,
+    );
   });
 
   test('every FlutterSecureStorage in lib sets resetOnError explicitly', () {
