@@ -43,6 +43,7 @@ Set<String> _literalHosts() {
             path.contains('/generated/') ||
             path.endsWith('.g.dart') ||
             path.endsWith('external_hosts.dart') ||
+            path.endsWith('metadata_hosts.dart') ||
             path.contains('/packages/test_harness/')) {
           continue;
         }
@@ -120,6 +121,7 @@ void main() {
               path.contains('/generated/') ||
               path.endsWith('.g.dart') ||
               path.endsWith('external_hosts.dart') ||
+              path.endsWith('metadata_hosts.dart') ||
               path.contains('/packages/test_harness/')) {
             continue;
           }
@@ -152,6 +154,33 @@ void main() {
     }
   });
 
+  // E2 writes the About statement for Enhanced metadata. Until then the
+  // statement and README do not name the public metadata hosts, and nothing
+  // in the app contacts them (the setting is off and has no UI).
+  test(
+    'en, ar and README name every public metadata host',
+    () {
+      final readme = File('$_root/README.md').readAsStringSync();
+      final en = _arb('en');
+      final ar = _arb('ar');
+      for (final host in MetadataHosts.all) {
+        expect(en, contains(host), reason: 'en statement misses $host');
+        expect(ar, contains(host), reason: 'ar statement misses $host');
+        expect(readme, contains(host), reason: 'README misses $host');
+      }
+    },
+    skip:
+        'TODO(E2): enable with the Enhanced metadata About statement. E1 has '
+        'no UI and the setting is off, so no host is contacted.',
+  );
+
+  test('the public metadata hosts are not tap-only hosts', () {
+    expect(
+      MetadataHosts.all.toSet().intersection(ExternalHosts.all.toSet()),
+      isEmpty,
+    );
+  });
+
   test('the Arabic statement isolates Latin hosts (FSI..PDI)', () {
     final ar = _arb('ar');
     for (final host in ExternalHosts.all) {
@@ -161,7 +190,9 @@ void main() {
 
   test('source scan: literal hosts in lib/ are all in the list', () {
     final literals = _literalHosts();
-    final known = ExternalHosts.all.toSet();
+    // The tap-only hosts and the public metadata hosts (the latter are only
+    // ever built by `metadata_hosts.dart`, which this scan skips).
+    final known = {...ExternalHosts.all, ...MetadataHosts.all};
     final unknown = literals.difference(known);
     expect(
       unknown,
