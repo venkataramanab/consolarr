@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import 'package:design_system/design_system.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:test_harness/test_harness.dart';
@@ -66,10 +67,10 @@ void main() {
   });
 
   testWidgets('a wide trailing badge is capped so the title keeps at least '
-      'half the row', (tester) async {
+      'half the row at x1.0', (tester) async {
     const v = HarnessVariant(
       size: Size(320, 568),
-      textScale: 2,
+      textScale: 1,
       locale: Locale('en'),
       brightness: Brightness.dark,
     );
@@ -92,6 +93,87 @@ void main() {
       tester.getRect(find.byType(StatusChip)).width,
       lessThanOrEqualTo(tile.width / 2 + 1),
     );
+  });
+
+  for (final width in [320.0, 360.0]) {
+    testWidgets('${width.toInt()}dp x2.0: the title keeps its room and the '
+        'chip never breaks a word', (tester) async {
+      final v = HarnessVariant(
+        size: Size(width, 800),
+        textScale: 2,
+        locale: const Locale('en'),
+        brightness: Brightness.dark,
+      );
+      applyVariantView(tester, v);
+      await tester.pumpWidget(
+        hostApp(
+          v,
+          _tile(
+            leading: const ArtworkPlaceholder(),
+            trailing: const StatusChip(
+              label: 'Downloading',
+              icon: Icons.info_outline,
+              tone: StatusTone.info,
+            ),
+          ),
+        ),
+      );
+      expectNoFrameworkExceptions(tester);
+      final title = tester.renderObject<RenderParagraph>(find.text(_title));
+      // Visible characters on the first line, ellipsis aside.
+      final firstLineChars = title
+          .getPositionForOffset(Offset(title.size.width, 4))
+          .offset;
+      expect(firstLineChars, greaterThanOrEqualTo(10), reason: 'title');
+      // The chip is below the metadata and its word is on one line.
+      final chipText = tester.renderObject<RenderParagraph>(
+        find.descendant(
+          of: find.byType(StatusChip),
+          matching: find.text('Downloading'),
+        ),
+      );
+      expect(
+        chipText
+            .getBoxesForSelection(
+              const TextSelection(baseOffset: 0, extentOffset: 11),
+            )
+            .length,
+        1,
+        reason: 'chip word is on one line',
+      );
+      expect(chipText.didExceedMaxLines, isFalse);
+      expect(
+        tester.getTopLeft(find.byType(StatusChip)).dy,
+        greaterThan(tester.getBottomLeft(find.text('2021 · Released')).dy - 1),
+      );
+    });
+  }
+
+  testWidgets('x1.0: the trailing widget stays beside the text', (
+    tester,
+  ) async {
+    const v = HarnessVariant(
+      size: Size(360, 800),
+      textScale: 1,
+      locale: Locale('en'),
+      brightness: Brightness.dark,
+    );
+    applyVariantView(tester, v);
+    await tester.pumpWidget(
+      hostApp(
+        v,
+        _tile(
+          leading: const ArtworkPlaceholder(),
+          trailing: const StatusChip(label: 'Missing', icon: Icons.warning),
+        ),
+      ),
+    );
+    final chip = tester.getRect(find.byType(StatusChip));
+    final text = tester.getRect(find.text(_title));
+    expect(chip.left, greaterThan(text.right - 1));
+    final remaining =
+        tester.getRect(find.byType(MediaListTile)).width - 16 - 60;
+    expect(chip.width, lessThanOrEqualTo(remaining * 0.4 + 1));
   });
 
   testWidgets('every variant: no overflow, accessible, with and without a '

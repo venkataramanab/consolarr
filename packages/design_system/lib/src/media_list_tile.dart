@@ -38,6 +38,13 @@ class MediaListTile extends StatelessWidget {
   static const double thumbWidth = 48;
   static const double thumbHeight = 72;
 
+  /// The text scale from which the trailing widget moves below the metadata.
+  static const double stackTrailingScale = 1.5;
+
+  /// The largest share of the width after the thumbnail the trailing widget
+  /// takes beside the text.
+  static const double trailingShare = 0.4;
+
   @override
   Widget build(BuildContext context) {
     final roles = context.roles;
@@ -65,57 +72,82 @@ class MediaListTile extends StatelessWidget {
             ),
             child: Padding(
               padding: const EdgeInsets.all(ConsolarrSpacing.sm),
-              // The trailing widget takes the room it needs (never more than
-              // half the row); the text gets all the rest. Two flexible
-              // children would split the row 50:50 whatever the trailing
-              // widget's real size, wrapping the text early and floating the
-              // action mid-row.
+              // The trailing widget takes the room it needs, never more than
+              // 40% of what the thumbnail leaves; the text gets the rest.
+              // Two flexible children would split the row 50:50 whatever the
+              // trailing widget's real size, wrapping the text early and
+              // floating the action mid-row. At a large text scale the
+              // trailing widget moves below the metadata instead, so neither
+              // the title nor the trailing widget's words are squeezed.
               child: LayoutBuilder(
-                builder: (context, constraints) => Row(
-                  children: [
-                    if (leading != null) ...[
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(ConsolarrRadii.sm),
-                        child: SizedBox(
-                          width: thumbWidth,
-                          height: thumbHeight,
-                          child: leading,
-                        ),
+                builder: (context, constraints) {
+                  final stacked =
+                      MediaQuery.textScalerOf(context).scale(1) >=
+                      stackTrailingScale;
+                  final leadingWidth = leading == null
+                      ? 0.0
+                      : thumbWidth + ConsolarrSpacing.md;
+                  final remaining = constraints.maxWidth - leadingWidth;
+                  final textColumn = Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium,
                       ),
-                      const SizedBox(width: ConsolarrSpacing.md),
-                    ],
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleMedium,
+                      if (meta.isNotEmpty)
+                        Text(
+                          meta,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                      if (stacked && trailing != null)
+                        Padding(
+                          padding: const EdgeInsets.only(
+                            top: ConsolarrSpacing.xs,
                           ),
-                          if (meta.isNotEmpty)
-                            Text(
-                              meta,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodyMedium,
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(maxWidth: remaining),
+                              child: trailing,
                             ),
-                        ],
-                      ),
-                    ),
-                    if (trailing != null) ...[
-                      const SizedBox(width: ConsolarrSpacing.sm),
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: constraints.maxWidth / 2,
+                          ),
                         ),
-                        child: trailing,
-                      ),
                     ],
-                  ],
-                ),
+                  );
+                  return Row(
+                    children: [
+                      if (leading != null) ...[
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(
+                            ConsolarrRadii.sm,
+                          ),
+                          child: SizedBox(
+                            width: thumbWidth,
+                            height: thumbHeight,
+                            child: leading,
+                          ),
+                        ),
+                        const SizedBox(width: ConsolarrSpacing.md),
+                      ],
+                      Expanded(child: textColumn),
+                      if (!stacked && trailing != null) ...[
+                        const SizedBox(width: ConsolarrSpacing.sm),
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: remaining * trailingShare,
+                          ),
+                          child: trailing,
+                        ),
+                      ],
+                    ],
+                  );
+                },
               ),
             ),
           ),
