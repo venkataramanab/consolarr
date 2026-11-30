@@ -45,7 +45,7 @@ Future<String> _production(
     final r = await Process.run(
       Platform.resolvedExecutable,
       [
-        'test/support/production_path_probe.dart',
+        _probeDill,
         path(publicRoots, 'public.pem'),
         path(serverRoots, 'server.pem'),
       ],
@@ -63,6 +63,24 @@ Future<String> _production(
     dir.deleteSync(recursive: true);
     await proxy.close();
   }
+}
+
+/// The probe, compiled once (kernel) so each run starts fast even when the
+/// whole workspace's tests run in parallel.
+late String _probeDill;
+
+Future<void> _compileProbe() async {
+  final dir = Directory.systemTemp.createTempSync('probe_build');
+  addTearDown(() => dir.deleteSync(recursive: true));
+  _probeDill = '${dir.path}/probe.dill';
+  final r = await Process.run(Platform.resolvedExecutable, [
+    'compile',
+    'kernel',
+    'test/support/production_path_probe.dart',
+    '-o',
+    _probeDill,
+  ]);
+  expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
 }
 
 void main() {
@@ -454,15 +472,6 @@ void main() {
       expect(s.seen, isEmpty);
     });
 
-    test('the same holds on the production TLS path', () async {
-      final s = await serve();
-      expect(
-        await _production(s, serverRoots: ca.pemBytes),
-        ErrorCategory.tlsUntrusted.code,
-      );
-      expect(s.seen, isEmpty);
-    });
-
     test('the same CA still works for a server profile', () async {
       // Guards the test above: the roots are real, only public ignores them.
       final s = await serve(cert: ca.issue(san: 'DNS:localhost'));
@@ -516,9 +525,20 @@ void main() {
   });
 
   group('trust, production TLS path (no test connect)', () {
+    setUpAll(_compileProbe);
+
     // The client is the production one, exactly as the app builds it. Only
     // the route to the local server is the harness's tunnel.
     final tls = ErrorCategory.tlsUntrusted.code;
+
+    test('a CA trusted for servers is not trusted for a public host', () async {
+      final s = await serve();
+      expect(
+        await _production(s, serverRoots: ca.pemBytes),
+        ErrorCategory.tlsUntrusted.code,
+      );
+      expect(s.seen, isEmpty);
+    });
 
     test(
       'a certificate from a CA the system does not know fails closed',
@@ -557,7 +577,7 @@ void main() {
         expect(s.seen, hasLength(1));
       },
     );
-  });
+  }, timeout: const Timeout(Duration(minutes: 5)));
 
   group('limits', () {
     test('a body over the cap fails with response_too_large', () async {
