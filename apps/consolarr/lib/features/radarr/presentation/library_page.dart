@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import 'package:consolarr/shared/presentation/empty_sliver.dart';
-
 import 'dart:async';
 
 import 'package:arr_api/arr_api.dart';
@@ -11,9 +9,10 @@ import 'package:consolarr/features/radarr/domain/library_query.dart';
 import 'package:consolarr/features/radarr/presentation/common.dart';
 import 'package:consolarr/features/radarr/presentation/movie_views.dart';
 import 'package:consolarr/features/radarr/presentation/navigation.dart';
+import 'package:consolarr/shared/l10n/discard_prompt.dart';
+import 'package:consolarr/shared/presentation/empty_sliver.dart';
 import 'package:consolarr/src/providers.dart';
 import 'package:core/core.dart';
-import 'package:consolarr/shared/l10n/discard_prompt.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:l10n/l10n.dart';

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import 'package:consolarr/shared/presentation/empty_sliver.dart';
 import 'package:arr_api/arr_api.dart';
 import 'package:consolarr/features/arr_common/presentation/calendar_month_grid.dart';
 import 'package:consolarr/features/sonarr/application/calendar_providers.dart';
@@ -9,6 +8,7 @@ import 'package:consolarr/features/sonarr/presentation/calendar/calendar_episode
 import 'package:consolarr/features/sonarr/presentation/formatters.dart';
 import 'package:consolarr/features/sonarr/presentation/sonarr_error_view.dart';
 import 'package:consolarr/features/sonarr/sonarr_routes.dart';
+import 'package:consolarr/shared/presentation/empty_sliver.dart';
 import 'package:consolarr/src/providers.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

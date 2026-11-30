@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import 'package:consolarr/shared/presentation/empty_sliver.dart';
 import 'package:consolarr/features/arr_common/presentation/sort_filter_chip_bar.dart';
 import 'package:consolarr/features/sonarr/application/library_providers.dart';
 import 'package:consolarr/features/sonarr/application/library_query.dart';
@@ -10,10 +9,11 @@ import 'package:consolarr/features/sonarr/presentation/formatters.dart';
 import 'package:consolarr/features/sonarr/presentation/library/library_filters.dart';
 import 'package:consolarr/features/sonarr/presentation/series_views.dart';
 import 'package:consolarr/features/sonarr/sonarr_routes.dart';
-import 'package:consolarr/src/providers.dart';
-import 'package:consolarr/shared/widgets/inline_retry_row.dart';
-import 'package:core/core.dart';
 import 'package:consolarr/shared/l10n/discard_prompt.dart';
+import 'package:consolarr/shared/presentation/empty_sliver.dart';
+import 'package:consolarr/shared/widgets/inline_retry_row.dart';
+import 'package:consolarr/src/providers.dart';
+import 'package:core/core.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';

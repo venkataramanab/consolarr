@@ -20,9 +20,9 @@ import 'package:consolarr/features/torrents/presentation/speed_limits_sheet.dart
 import 'package:consolarr/features/torrents/presentation/status_tabs.dart';
 import 'package:consolarr/features/torrents/presentation/torrent_detail_sheet.dart';
 import 'package:consolarr/features/torrents/presentation/torrent_row.dart';
+import 'package:consolarr/shared/l10n/discard_prompt.dart';
 import 'package:consolarr/src/providers.dart';
 import 'package:core/core.dart';
-import 'package:consolarr/shared/l10n/discard_prompt.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:l10n/l10n.dart';
