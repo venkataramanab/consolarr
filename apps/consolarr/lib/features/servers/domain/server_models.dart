@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'package:consolarr/features/servers/domain/connection_profile.dart';
 import 'package:core/core.dart';
 
 /// Sonarr and Radarr authenticate their API with the API key only. A username
@@ -18,6 +19,7 @@ class ServerEntry {
     this.needsCredentials = false,
     this.hasApiKey = true,
     this.proxyLogin = false,
+    this.connectionProfileId = defaultProfileId,
   });
 
   final ServerProfile profile;
@@ -40,6 +42,9 @@ class ServerEntry {
   /// so no profile column is needed; profiles saved in the old arr `basic`
   /// mode count when their username and password are still stored.
   final bool proxyLogin;
+
+  /// The connection profile this server belongs to.
+  final String connectionProfileId;
 
   /// A Sonarr or Radarr profile saved before the API key became mandatory
   /// (auth mode `basic` or `none`). The editor opens it with the key required.

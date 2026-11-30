@@ -13,6 +13,10 @@ import 'package:consolarr/features/servers/domain/server_models.dart';
 ///    deleted.
 ///  * `delete` removes the row, its secrets, its pins and its cached payloads;
 ///    it always completes, even for a row that no longer parses.
+///  * Servers belong to exactly one connection profile. `watchAll`, `reorder`,
+///    `setStartup`, `setActive`, `activeId` and `watchConnectionKey` act on
+///    the active profile only; new servers join it. `watchEverything` and
+///    `find` span every profile. Server ids are unique across profiles.
 ///  * A missing or unreadable secret never throws: the entry reports
 ///    `needsCredentials`.
 ///  * Editing a server's identity (kind, address, path prefix) clears its
@@ -20,7 +24,13 @@ import 'package:consolarr/features/servers/domain/server_models.dart';
 ///    port) also drops every stored secret that the draft does not re-supply,
 ///    so credentials are never sent to a changed origin.
 abstract interface class ServerRepository {
+  /// The servers of the active profile, in order. With one profile this is
+  /// every server.
   Stream<List<ServerEntry>> watchAll();
+
+  /// The servers of every profile (diagnostics scrub, cache prune, secure
+  /// storage reset).
+  Stream<List<ServerEntry>> watchEverything();
 
   Future<ServerEntry?> find(String id);
 
@@ -28,17 +38,20 @@ abstract interface class ServerRepository {
 
   Future<void> delete(String id);
 
-  /// Persists the given order (ids not listed keep their relative order after).
+  /// Persists the given order of the active profile's servers (ids not listed
+  /// keep their relative order after; ids of other profiles are ignored).
   Future<void> reorder(List<String> idsInOrder);
 
-  /// `null` clears the startup server.
+  /// The server opened on launch in the active profile (at most one per
+  /// profile); `null` clears it. A server of another profile is ignored.
   Future<void> setStartup(String? id);
 
-  /// The server used by default for [kind] (SRV-01 "set active").
+  /// The server used by default for [kind] in the active profile (SRV-01 "set
+  /// active").
   Future<void> setActive(ServiceKind kind, String id);
 
-  /// The active server id for [kind]; falls back to the first server of that
-  /// kind, or `null` when none exists.
+  /// The active server id for [kind] in the active profile; falls back to the
+  /// first server of that kind there, or `null` when none exists.
   Future<String?> activeId(ServiceKind kind);
 
   /// The active server of [kind] plus a revision bumped by every `save`.
