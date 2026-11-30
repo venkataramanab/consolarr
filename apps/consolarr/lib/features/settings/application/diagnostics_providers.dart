@@ -93,6 +93,13 @@ List<String> errorCategoriesFrom(Breadcrumbs crumbs) {
   return seen;
 }
 
+/// Every stored server, whatever its profile: the known-value scrub list must
+/// cover servers of inactive profiles too, whose names, hosts and secrets can
+/// still appear in the log.
+final _everyServerProvider = StreamProvider<List<ServerEntry>>(
+  (ref) => ref.watch(serverRepositoryProvider).watchEverything(),
+);
+
 /// The redacted bundle shown in the preview and shared byte for byte. Built
 /// on demand; known values (server names, hosts, user names) are scrubbed on
 /// top of the pattern rules.
@@ -110,9 +117,10 @@ class DiagnosticsBundleNotifier extends AsyncNotifier<DiagnosticsBundle> {
     // the list loads this waits, and if it fails the bundle fails (the screen
     // shows the error state) instead of being built unscrubbed.
     final servers = await ref.watch(serversProvider.future);
+    final everyServer = await ref.watch(_everyServerProvider.future);
     final repo = ref.watch(serverRepositoryProvider);
     final known = <String>[];
-    for (final s in servers) {
+    for (final s in everyServer) {
       known
         ..add(s.profile.name)
         ..add(s.profile.address.host);
