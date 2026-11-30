@@ -11,6 +11,7 @@
 # the tag no longer points at the verified commit.
 set -euo pipefail
 
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 dir="${1:?usage: publish_release.sh <release-dir>}"
 : "${TAG:?}" "${SHA:?}" "${GH_REPO:?}" "${RECORDED_SUMS_SHA256:?}" "${RECORDED_CERT_SHA256:?}"
 summary="${GITHUB_STEP_SUMMARY:-/dev/null}"
@@ -54,8 +55,9 @@ fi
 
 # The tag could have been moved after the verify job: re-check right before
 # publishing.
-current="$(gh api "repos/${GH_REPO}/commits/${TAG}" --jq .sha)"
-if [ "$current" != "$SHA" ]; then
+# The tag must still be an annotated tag on the verified commit (read from the
+# tag namespace, so a branch named like the tag cannot stand in for it).
+if ! bash "$here/require_tag_commit.sh" "$TAG" "$SHA"; then
   echo "::error::Tag moved after verification."
   exit 1
 fi
