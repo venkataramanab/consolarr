@@ -5,7 +5,8 @@ import 'package:consolarr/features/servers/application/server_connection.dart';
 import 'package:consolarr/features/sonarr/data/sonarr_repository.dart';
 import 'package:consolarr/features/sonarr/data/view_mode_store.dart';
 import 'package:consolarr/shared/logging/log_events.dart';
-import 'package:consolarr/src/images/secure_image_provider.dart';
+import 'package:consolarr/src/images/public_artwork.dart';
+import 'package:consolarr/src/images/public_artwork_providers.dart';
 import 'package:consolarr/src/providers.dart';
 import 'package:core/core.dart';
 import 'package:dio/dio.dart';
@@ -174,16 +175,29 @@ class ViewModeNotifier extends Notifier<LibraryViewMode> {
 ///
 /// Override with a fake in tests. `null` (no server) shows placeholders.
 class ArtworkSource {
-  ArtworkSource({required this.dio, required SonarrApi api}) : _api = api;
+  ArtworkSource({
+    required this.dio,
+    required SonarrApi api,
+    PublicArtworkSource? publicSource,
+  }) : _api = api,
+       _public = publicSource;
 
   final Dio dio;
   final SonarrApi _api;
+
+  /// Only while Enhanced metadata is on (otherwise null).
+  final PublicArtworkSource? _public;
 
   /// The poster of [series] as an image loaded through the secure client, or
   /// null when it has none. Wrap in `ResizeImage` to decode at display size.
   ImageProvider? poster(SonarrSeries series) {
     final uri = _api.artworkUri(series, SonarrImageType.poster);
-    return uri == null ? null : SecureNetworkImage(dio: dio, uri: uri);
+    if (uri == null) return null;
+    return artworkImage(
+      dio: dio,
+      uri: uri,
+      publicArtwork: _public?.forImages(series.images, ArrImageType.poster),
+    );
   }
 }
 
@@ -196,5 +210,6 @@ final artworkSourceProvider = Provider<ArtworkSource?>((ref) {
   return ArtworkSource(
     dio: connection.dio,
     api: SonarrClient(dio: connection.dio),
+    publicSource: ref.watch(publicArtworkSourceProvider),
   );
 });
