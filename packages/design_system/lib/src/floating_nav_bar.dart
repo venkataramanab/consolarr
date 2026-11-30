@@ -111,8 +111,9 @@ const double _minLabelSize = 10.5;
 
 final double _labelFontSize = ConsolarrTypeScale.caption.fontSize!;
 
-/// Horizontal padding inside one item, each side.
-const double _itemPadding = 1;
+/// Horizontal padding inside one item, each side: neighbouring labels keep at
+/// least twice this between them.
+const double _itemPadding = 2;
 
 TextStyle _labelStyle(BuildContext context) {
   final theme = Theme.of(context);

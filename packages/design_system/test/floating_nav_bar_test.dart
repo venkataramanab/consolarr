@@ -61,8 +61,9 @@ Widget _bar(HarnessVariant v, {List<String> labels = _labels, int sel = 0}) =>
       ),
     );
 
-/// The on-screen font size of a label: its style size times the scale the
-/// bar's FittedBox applied to fit the text into its slot.
+/// The on-screen font size of a label: the style size, times the text scaler
+/// the bar gave the label (the user's scale, capped, and shrunk to fit), times
+/// the scale the bar's FittedBox applied.
 double _paintedFontSize(WidgetTester tester, String label) {
   final text = tester.widget<Text>(find.text(label));
   final fitted = find.ancestor(
@@ -75,7 +76,25 @@ double _paintedFontSize(WidgetTester tester, String label) {
     final natural = tester.getSize(find.text(label));
     if (natural.width > slot.width) scale = slot.width / natural.width;
   }
-  return (text.style?.fontSize ?? 14) * scale;
+  final base = text.style?.fontSize ?? 14;
+  final scaler = text.textScaler ?? TextScaler.noScaling;
+  return scaler.scale(base) * scale;
+}
+
+/// The painted horizontal extent of a label, centred in its slot.
+Rect _paintedRect(WidgetTester tester, String label) {
+  final fitted = find.ancestor(
+    of: find.text(label),
+    matching: find.byType(FittedBox),
+  );
+  final slot = tester.getRect(fitted.first);
+  final natural = tester.getSize(find.text(label));
+  final width = natural.width > slot.width ? slot.width : natural.width;
+  return Rect.fromCenter(
+    center: slot.center,
+    width: width,
+    height: natural.height,
+  );
 }
 
 void main() {
@@ -117,6 +136,16 @@ void main() {
         _paintedFontSize(tester, label),
         greaterThanOrEqualTo(10.4),
         reason: '$label is squeezed below the floor',
+      );
+    }
+    // Neighbouring labels keep a gap, so they do not run into each other.
+    final rects = [for (final l in labels) _paintedRect(tester, l)]
+      ..sort((a, b) => a.left.compareTo(b.left));
+    for (var i = 1; i < rects.length; i++) {
+      expect(
+        rects[i].left - rects[i - 1].right,
+        greaterThanOrEqualTo(4 - 0.01),
+        reason: 'labels ${i - 1} and $i are closer than 4dp',
       );
     }
   }
