@@ -13,6 +13,11 @@ import 'package:security/security.dart';
 void logServerSwitch(AppLogger logger, ServiceKind kind) =>
     logger.info('server_switch kind=${kind.name}');
 
+/// The user switched the connection profile. Only the number of profiles: no
+/// profile name, id or host is ever logged.
+void logProfileSwitch(AppLogger logger, {required int profiles}) =>
+    logger.info('profile_switch profiles=$profiles');
+
 /// The active server of [kind] has no usable stored credentials.
 void logNeedsCredentials(AppLogger logger, ServiceKind kind) =>
     logger.warning('needs_credentials kind=${kind.name}');
