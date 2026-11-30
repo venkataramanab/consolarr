@@ -47,7 +47,11 @@ final Map<int, MigrationStep> migrationSteps = {
 int get currentSchemaVersion =>
     migrationSteps.keys.reduce((a, b) => a > b ? a : b);
 
-/// Runs every step in `(from, to]` in order.
+/// Runs every step in `(from, to]` in order, in one transaction: drift does
+/// not wrap `onUpgrade`, and SQLite DDL is transactional, so a step that fails
+/// leaves the schema and the data as they were (the schema version only moves
+/// once the whole upgrade has succeeded). No slot uses a statement SQLite
+/// refuses inside a transaction (no PRAGMA that changes settings, no VACUUM).
 Future<void> runMigrations(
   Migrator m,
   AppDatabase db,
@@ -56,13 +60,15 @@ Future<void> runMigrations(
   Map<int, MigrationStep>? steps,
 }) async {
   final all = steps ?? migrationSteps;
-  for (var version = from + 1; version <= to; version++) {
-    final step = all[version];
-    if (step == null) {
-      throw StateError(
-        'No migration step allocated for schema version $version',
-      );
+  await db.transaction(() async {
+    for (var version = from + 1; version <= to; version++) {
+      final step = all[version];
+      if (step == null) {
+        throw StateError(
+          'No migration step allocated for schema version $version',
+        );
+      }
+      await step(m, db);
     }
-    await step(m, db);
-  }
+  });
 }

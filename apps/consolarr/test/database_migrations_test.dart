@@ -93,6 +93,58 @@ void main() {
     expect(ran, [2, 3, 4]);
   });
 
+  test('an upgrade that fails part-way leaves the schema and data unchanged '
+      '(the runner is one transaction)', () async {
+    final dir = await Directory.systemTemp.createTemp('consolarr_atomic');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/db.sqlite');
+    NativeDatabase seeded() => NativeDatabase(
+      file,
+      setup: (raw) {
+        if (raw.select('PRAGMA user_version').first.values.first != 0) return;
+        for (final sql in [..._schemaAt(6), ..._seed(6)]) {
+          raw.execute(sql);
+        }
+        raw.execute('PRAGMA user_version = 6');
+      },
+    );
+
+    // Slot 7 does all of its work, then something later in the same upgrade
+    // fails.
+    final failing = _FailingUpgradeDatabase(seeded());
+    await expectLater(
+      failing.select(failing.serverRows).get(),
+      throwsA(anything),
+    );
+    await failing.close();
+
+    final inspect = _InspectDatabase(seeded());
+    addTearDown(inspect.close);
+    expect(
+      await inspect.customSelect('SELECT id FROM server_rows').get(),
+      hasLength(3),
+    );
+    expect(inspect.versionBefore, 6, reason: 'the version did not move');
+    expect(
+      await inspect
+          .customSelect(
+            "SELECT 1 FROM sqlite_master WHERE name = 'connection_profile_rows'",
+          )
+          .get(),
+      isEmpty,
+      reason: 'the new table was rolled back',
+    );
+    final columns = [
+      for (final r
+          in await inspect
+              .customSelect('PRAGMA table_info("server_rows")')
+              .get())
+        r.read<String>('name'),
+    ];
+    expect(columns, isNot(contains('connection_profile_id')));
+    expect(await _state(inspect), containsPair('active/sonarr', 's1'));
+  });
+
   group('slot 7: connection profiles', () {
     for (var from = baseSchemaVersion; from < currentSchemaVersion; from++) {
       test('from version $from: servers move to default, state is kept, '
@@ -327,3 +379,38 @@ Future<List<List<Object?>>> _schema(AppDatabase db) async => [
           .get())
     [r.data['type'], r.data['name'], r.data['tbl_name'], r.data['sql']],
 ];
+
+/// Runs the real slots, then fails after slot 7 has done everything.
+class _FailingUpgradeDatabase extends AppDatabase {
+  _FailingUpgradeDatabase(super.e);
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onUpgrade: (m, from, to) => runMigrations(
+      m,
+      this,
+      from,
+      to,
+      steps: {
+        ...migrationSteps,
+        7: (m, db) async {
+          await profilesMigration(m, db);
+          throw StateError('injected failure');
+        },
+      },
+    ),
+  );
+}
+
+/// Opens without upgrading, to look at what a failed upgrade left.
+class _InspectDatabase extends AppDatabase {
+  _InspectDatabase(super.e);
+
+  int? versionBefore;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onUpgrade: (m, from, to) async {},
+    beforeOpen: (details) async => versionBefore = details.versionBefore,
+  );
+}
