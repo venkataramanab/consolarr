@@ -18,6 +18,24 @@ const _labels = [
   'Servers',
 ];
 
+const _arLabels = [
+  'الرئيسية',
+  'المسلسلات',
+  'الأفلام',
+  'التورنت',
+  'الإعدادات',
+  'الخوادم',
+];
+
+const _xaLabels = [
+  '[Ðàšĥƀöàŕð~~~~]',
+  '[Šéŕîéš~~]',
+  '[Mövîéš~~]',
+  '[Ţöŕŕéñţš~~~]',
+  '[Šéţţîñğš~~~]',
+  '[Šéŕvéŕš~~]',
+];
+
 Widget _bar(HarnessVariant v, {List<String> labels = _labels, int sel = 0}) =>
     harnessApp(
       v,
@@ -90,6 +108,71 @@ void main() {
     expectNoFrameworkExceptions(tester);
   });
 
+  void expectAllLabelsWhole(WidgetTester tester, List<String> labels) {
+    for (final label in labels) {
+      expect(find.text(label), findsOneWidget, reason: '$label is hidden');
+      final paragraph = tester.renderObject<RenderParagraph>(find.text(label));
+      expect(paragraph.didExceedMaxLines, isFalse, reason: '$label cut');
+      expect(
+        _paintedFontSize(tester, label),
+        greaterThanOrEqualTo(10.4),
+        reason: '$label is squeezed below the floor',
+      );
+    }
+  }
+
+  for (final c in [
+    (const Size(360, 800), 1.0, 'en', _labels),
+    (const Size(360, 800), 1.15, 'en', _labels),
+    (const Size(360, 800), 1.0, 'ar', _arLabels),
+    (const Size(320, 568), 1.0, 'en', _labels),
+    (const Size(411, 800), 1.3, 'en', _labels),
+  ]) {
+    testWidgets('${c.$1.width.toInt()}dp ${c.$3} x${c.$2}: six labels, whole', (
+      tester,
+    ) async {
+      final v = HarnessVariant(
+        size: c.$1,
+        textScale: c.$2,
+        locale: Locale(c.$3),
+        brightness: Brightness.dark,
+      );
+      applyVariantView(tester, v);
+      await tester.pumpWidget(_bar(v, labels: c.$4));
+      await tester.pump();
+      expectAllLabelsWhole(tester, c.$4);
+      expectNoFrameworkExceptions(tester);
+    });
+  }
+
+  for (final c in [('ar', _arLabels), ('en_XA', _xaLabels)]) {
+    testWidgets('320dp ${c.$1} x2.0: whole labels or icons only, no error', (
+      tester,
+    ) async {
+      final v = HarnessVariant(
+        size: const Size(320, 568),
+        textScale: 2,
+        locale: Locale(
+          c.$1 == 'en_XA' ? 'en' : c.$1,
+          c.$1 == 'en_XA' ? 'XA' : null,
+        ),
+        brightness: Brightness.dark,
+      );
+      applyVariantView(tester, v);
+      await tester.pumpWidget(_bar(v, labels: c.$2));
+      await tester.pump();
+      final shown = c.$2.where((l) => find.text(l).evaluate().isNotEmpty);
+      expect(shown.length, anyOf(0, c.$2.length));
+      for (final l in shown) {
+        expect(
+          tester.renderObject<RenderParagraph>(find.text(l)).didExceedMaxLines,
+          isFalse,
+        );
+      }
+      expectNoFrameworkExceptions(tester);
+    });
+  }
+
   testWidgets('every variant: no overflow, no ellipsis, accessible', (
     tester,
   ) async {
@@ -160,13 +243,22 @@ void main() {
       brightness: Brightness.dark,
     );
     applyVariantView(tester, v);
-    const long = ['Dashboard overview', 'Series', 'Movies', 'Torrents', 'Set'];
+    const long = [
+      'Dashboard overview of everything',
+      'Series and shows',
+      'Movies and films',
+      'Torrents',
+      'Set',
+    ];
     await tester.pumpWidget(_bar(v, labels: long));
     await tester.pump();
     for (final label in long) {
       expect(find.text(label), findsNothing);
       final node = tester.getSemantics(find.bySemanticsLabel(label));
       expect(node.label, label);
+      // The tooltip stays out of the semantics: TalkBack would read the name
+      // twice.
+      expect(node.tooltip, isEmpty, reason: label);
     }
     expect(find.byType(Tooltip), findsNWidgets(long.length));
     await expectAccessible(tester);

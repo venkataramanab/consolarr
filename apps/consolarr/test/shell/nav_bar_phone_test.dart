@@ -101,6 +101,40 @@ void main() {
     expectNoFrameworkExceptions(tester);
   });
 
+  for (final c in [
+    (const Size(360, 800), 1.15, 'en'),
+    (const Size(360, 800), 1.0, 'ar'),
+    (const Size(320, 568), 1.0, 'en'),
+  ]) {
+    testWidgets('${c.$1.width.toInt()}dp ${c.$3} x${c.$2}: every real label '
+        'is shown whole', (tester) async {
+      final v = HarnessVariant(
+        size: c.$1,
+        textScale: c.$2,
+        locale: Locale(c.$3),
+        brightness: Brightness.dark,
+      );
+      applyVariantView(tester, v);
+      await tester.pumpWidget(_app(v, location: '/radarr'));
+      await tester.pumpAndSettle();
+      final bar = tester.widget<FloatingNavBar>(find.byType(FloatingNavBar));
+      expect(bar.destinations.length, 6);
+      for (final d in bar.destinations) {
+        final finder = find.descendant(
+          of: find.byType(FloatingNavBar),
+          matching: find.text(d.label),
+        );
+        expect(finder, findsOneWidget, reason: '${d.label} not shown');
+        expect(
+          tester.renderObject<RenderParagraph>(finder).didExceedMaxLines,
+          isFalse,
+          reason: d.label,
+        );
+      }
+      expectNoFrameworkExceptions(tester);
+    });
+  }
+
   testWidgets('semantics: only the open tab is selected, none carries a '
       '"Selected" hint', (tester) async {
     final handle = tester.ensureSemantics();
@@ -126,9 +160,7 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('full matrix: five tabs, no overflow, accessible', (
-    tester,
-  ) async {
+  testWidgets('full matrix: six tabs, no overflow, accessible', (tester) async {
     await pumpMatrix(
       tester,
       (v) => _app(v, location: '/radarr'),

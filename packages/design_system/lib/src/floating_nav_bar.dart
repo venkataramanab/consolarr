@@ -43,9 +43,9 @@ class FloatingNavBar extends StatelessWidget {
     required this.selectedIndex,
     required this.onSelected,
     this.margin = const EdgeInsets.fromLTRB(
-      ConsolarrSpacing.sm,
+      ConsolarrSpacing.xs,
       0,
-      ConsolarrSpacing.sm,
+      ConsolarrSpacing.xs,
       ConsolarrSpacing.md,
     ),
     super.key,
@@ -66,17 +66,17 @@ class FloatingNavBar extends StatelessWidget {
         padding: margin,
         child: GlassBar(
           padding: const EdgeInsets.symmetric(
-            horizontal: ConsolarrSpacing.xs,
+            horizontal: ConsolarrSpacing.xxs,
             vertical: ConsolarrSpacing.xs,
           ),
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final slots = _labelSlots(
+              final fit = _fitLabels(
                 context,
                 destinations,
                 constraints.maxWidth,
               );
-              final showLabels = slots != null;
+              final showLabels = fit != null;
               return Row(
                 children: [
                   for (var i = 0; i < destinations.length; i++)
@@ -84,11 +84,11 @@ class FloatingNavBar extends StatelessWidget {
                       // Slots are as wide as their label needs (never under
                       // the touch target), so a long name gets room from the
                       // short ones: "Dashboard" beside "Series".
-                      flex: showLabels ? (slots[i] * 100).round() : 1,
+                      flex: showLabels ? (fit.slots[i] * 100).round() : 1,
                       child: _NavItem(
                         destination: destinations[i],
                         selected: i == selectedIndex,
-                        showLabel: showLabels,
+                        shrink: showLabels ? fit.shrink : null,
                         onTap: () => onSelected(i),
                       ),
                     ),
@@ -105,8 +105,14 @@ class FloatingNavBar extends StatelessWidget {
 /// Largest text scale the bar's labels follow.
 const double _maxLabelScale = 1.2;
 
+/// Smallest label size in sp: below it a long set of names gives way to icons
+/// only. Between this and the caption size the labels shrink to fit.
+const double _minLabelSize = 10.5;
+
+final double _labelFontSize = ConsolarrTypeScale.caption.fontSize!;
+
 /// Horizontal padding inside one item, each side.
-const double _itemPadding = ConsolarrSpacing.xxs;
+const double _itemPadding = 1;
 
 TextStyle _labelStyle(BuildContext context) {
   final theme = Theme.of(context);
@@ -115,7 +121,7 @@ TextStyle _labelStyle(BuildContext context) {
     // secondary tint or a regular weight fails the 4.5:1 guideline. The
     // selection shows in the filled icon and the indicator pill instead.
     color: context.roles.textPrimary,
-    fontSize: ConsolarrTypeScale.caption.fontSize,
+    fontSize: _labelFontSize,
     fontWeight: ConsolarrTypeScale.bold,
   );
 }
@@ -126,12 +132,16 @@ TextScaler _labelScaler(BuildContext context) =>
 /// Narrowest slot: the touch target.
 const double _minSlot = ConsolarrSpacing.minTapTarget;
 
-/// The width each slot needs to show its label whole at full size, or null
-/// when they do not all fit [maxWidth] side by side. Then (five or six items
-/// on a 320dp phone with a long translation, the pseudo-locale, a large text
-/// scale) the whole bar drops to icons only, with the full names in the
-/// semantics and a tooltip: a half-cut or shrunk label is never shown.
-List<double>? _labelSlots(
+/// How the labels fit: the slot width of each, and the factor (at most 1)
+/// the labels' text scale is multiplied by.
+typedef _Fit = ({List<double> slots, double shrink});
+
+/// The label sizing for [maxWidth], or null when the labels do not fit side
+/// by side even at [_minLabelSize]. Then (six items on a 320dp phone with the
+/// pseudo-locale at a large text scale) the whole bar drops to icons only,
+/// with the full names in the semantics and a tooltip: a half-cut label is
+/// never shown. Labels first keep their size, then shrink down to the floor.
+_Fit? _fitLabels(
   BuildContext context,
   List<FloatingNavDestination> destinations,
   double maxWidth,
@@ -139,8 +149,7 @@ List<double>? _labelSlots(
   final style = _labelStyle(context);
   final scaler = _labelScaler(context);
   final direction = Directionality.of(context);
-  final slots = <double>[];
-  var total = 0.0;
+  final natural = <double>[];
   for (final d in destinations) {
     final painter = TextPainter(
       text: TextSpan(text: d.label, style: style),
@@ -148,27 +157,46 @@ List<double>? _labelSlots(
       textScaler: scaler,
       maxLines: 1,
     )..layout();
-    final width = painter.width;
+    natural.add(painter.width);
     painter.dispose();
-    final slot = math.max(_minSlot, width + 2 * _itemPadding);
-    slots.add(slot);
-    total += slot;
   }
-  // A sub-pixel tolerance: the FittedBox below absorbs the difference.
-  return total <= maxWidth + 1 ? slots : null;
+  List<double> slotsAt(double shrink) => [
+    for (final w in natural) math.max(_minSlot, w * shrink + 2 * _itemPadding),
+  ];
+  // No tolerance: every slot must keep its full width (the touch target).
+  bool fits(List<double> slots) =>
+      slots.fold<double>(0, (a, b) => a + b) <= maxWidth;
+
+  final scaledSize = scaler.scale(_labelFontSize);
+  final floor = math.min(1.0, _minLabelSize / scaledSize);
+  if (fits(slotsAt(1))) return (slots: slotsAt(1), shrink: 1);
+  if (!fits(slotsAt(floor))) return null;
+  var high = 1.0;
+  var low = floor;
+  for (var i = 0; i < 12; i++) {
+    final mid = (high + low) / 2;
+    if (fits(slotsAt(mid))) {
+      low = mid;
+    } else {
+      high = mid;
+    }
+  }
+  return (slots: slotsAt(low), shrink: low);
 }
 
 class _NavItem extends StatelessWidget {
   const _NavItem({
     required this.destination,
     required this.selected,
-    required this.showLabel,
+    required this.shrink,
     required this.onTap,
   });
 
   final FloatingNavDestination destination;
   final bool selected;
-  final bool showLabel;
+
+  /// The factor the label size is multiplied by, or null for icons only.
+  final double? shrink;
   final VoidCallback onTap;
 
   @override
@@ -232,8 +260,8 @@ class _NavItem extends StatelessWidget {
                       ),
                   ],
                 ),
-                if (showLabel)
-                  // Shown at its natural size (the bar checked that it fits).
+                if (shrink != null)
+                  // The bar checked that it fits at this size.
                   SizedBox(
                     width: double.infinity,
                     child: FittedBox(
@@ -242,7 +270,11 @@ class _NavItem extends StatelessWidget {
                         destination.label,
                         maxLines: 1,
                         softWrap: false,
-                        textScaler: _labelScaler(context),
+                        textScaler: TextScaler.linear(
+                          _labelScaler(context).scale(_labelFontSize) /
+                              _labelFontSize *
+                              shrink!,
+                        ),
                         style: _labelStyle(context),
                       ),
                     ),
@@ -253,8 +285,15 @@ class _NavItem extends StatelessWidget {
         ),
       ),
     );
-    // Icons only: the tooltip shows the name on long press; the semantics
-    // label (which excludes the tooltip's) already carries it.
-    return showLabel ? item : Tooltip(message: destination.label, child: item);
+    // Icons only: the tooltip shows the name on long press. It stays out of
+    // the semantics: the item's own label already carries the name, and a
+    // second node would make TalkBack read it twice.
+    return shrink != null
+        ? item
+        : Tooltip(
+            message: destination.label,
+            excludeFromSemantics: true,
+            child: item,
+          );
   }
 }
