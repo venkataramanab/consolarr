@@ -7,7 +7,8 @@
 # runtime (never committed): negative tests, then every stage of release.yml in
 # its order. Each stage runs through `tools/release/stage.sh <stage>`, the exact
 # command line release.yml uses; the script fails if release.yml calls anything
-# else or a stage that is not run here. Prints digests only. Run from the repository
+# else or a stage that is not run here (plan and create-tag, the manual "Run
+# workflow" path, included). Prints digests only. Run from the repository
 # root with flutter, keytool and apksigner (APKSIGNER) available.
 set -euo pipefail
 
@@ -35,8 +36,22 @@ release_mentions() { # <workflow>
 }
 # Those that are not exactly `run: bash tools/release/stage.sh <stage>`.
 non_stage_calls() { # <workflow>
-  release_mentions "$1" | grep -v -E '^[0-9]+:[[:space:]]+run: bash tools/release/stage\.sh [a-z]+$' || true
+  release_mentions "$1" | grep -v -E '^[0-9]+:[[:space:]]+run: bash tools/release/stage\.sh [a-z][a-z-]*$' || true
 }
+
+command -v jq >/dev/null || { echo "FAIL: jq is required (the fake gh applies the real --jq filters)"; exit 1; }
+
+# No ${{ ... }} expression (inputs, github.event, ...) inside any `run:` line:
+# values reach scripts only through env:.
+run_expressions() { # <workflow>
+  grep -n -E '^[[:space:]]*(-[[:space:]]+)?run:.*\$\{\{' "$1" | grep -v '^[0-9]*:[[:space:]]*#' || true
+}
+echo "== release.yml has no expression inside a run: line"
+[ -z "$(run_expressions .github/workflows/release.yml)" ] || { echo "FAIL: an expression inside run:"; run_expressions .github/workflows/release.yml; exit 1; }
+printf '        run: echo "${{ inputs.version }}"\n' > "$work/sneaky.yml"
+[ -n "$(run_expressions "$work/sneaky.yml")" ] || { echo "FAIL: an expression inside run: was not flagged"; exit 1; }
+rm -f "$work/sneaky.yml"
+echo "ok: values reach scripts only through env"
 
 echo "== release.yml calls only the stages this script runs"
 calls="$(release_mentions .github/workflows/release.yml)"
@@ -46,7 +61,7 @@ if [ -n "$calls" ] && [ -n "$bad" ]; then
   echo "$bad"
   exit 1
 fi
-workflow_stages="$(printf '%s\n' "$calls" | sed -E 's/.*stage\.sh ([a-z]+)$/\1/' | sort -u | tr '\n' ' ')"
+workflow_stages="$(printf '%s\n' "$calls" | sed -E 's/.*stage\.sh ([a-z][a-z-]*)$/\1/' | sort -u | tr '\n' ' ')"
 echo "release.yml stages: ${workflow_stages}"
 # Self-test: other ways to run something under tools/release must be flagged.
 for sneaky in 'run: cd tools/release && bash x.sh' 'run: bash tools/release/x.sh' \
@@ -164,8 +179,8 @@ gitq add . && gitq commit -q -m base
 gitq remote add origin "$work/tagorigin.git"
 gitq push -q origin main
 gitq tag "v${rel_version}"
-tag_stage() { # <tag> <ref>
-  (cd "$repo" && env TAG="$1" GITHUB_REF="$2" RUNNER_TEMP="$work" GITHUB_OUTPUT="$work/tag-out.txt" \
+tag_stage() { # <tag> <ref> [created-sha]
+  (cd "$repo" && env TAG="$1" GITHUB_REF="$2" CREATED_SHA="${3:-}" RUNNER_TEMP="$work" GITHUB_OUTPUT="$work/tag-out.txt" \
     bash "$root/tools/release/stage.sh" tag)
 }
 : > "$work/tag-out.txt"
@@ -174,12 +189,179 @@ grep -q '^sha=[0-9a-f]\{40\}$' "$work/tag-out.txt" || { echo "FAIL: the tag stag
 echo "ok: tag on main accepted"
 stages_run+=(tag)
 expect_fail "run from a branch instead of the tag" tag_stage "v${rel_version}" "refs/heads/main"
+# The run that has just created the tag from main (CREATED_SHA set).
+main_sha="$(gitq rev-parse HEAD)"
+: > "$work/tag-out.txt"
+tag_stage "v${rel_version}" "refs/heads/main" "$main_sha" >/dev/null
+grep -q "^sha=${main_sha}\$" "$work/tag-out.txt" || { echo "FAIL: the tag stage did not record the created sha"; exit 1; }
+echo "ok: tag created by this run from main accepted"
+expect_fail_msg "created tag on another commit than the run's" "does not point at the commit of this run" \
+  tag_stage "v${rel_version}" "refs/heads/main" "$(printf 'c%.0s' $(seq 1 40))"
+expect_fail_msg "created tag, run from another branch" "does not point at the commit of this run" \
+  tag_stage "v${rel_version}" "refs/heads/side" "$main_sha"
+expect_fail "created tag that does not exist" tag_stage "v9.9.9" "refs/heads/main" "$main_sha"
 gitq switch -q -c side
 gitq commit -q --allow-empty -m side
 gitq tag -f "v${rel_version}" >/dev/null
 expect_fail "tag not on main" tag_stage "v${rel_version}" "refs/tags/v${rel_version}"
 must_log 'is not on main' "message says the tag is not on main"
 rm -rf "$repo" "$work/tagorigin.git"
+
+echo "== stages plan and create-tag (manual run on main; fake gh, scratch repository)"
+prepo="$work/planrepo"
+rm -rf "$prepo"
+mkdir -p "$prepo/apps/consolarr" "$prepo/apps/consolarr_play"
+cp apps/consolarr/pubspec.yaml "$prepo/apps/consolarr/"
+cp apps/consolarr_play/pubspec.yaml "$prepo/apps/consolarr_play/"
+git -C "$prepo" init -q -b main
+git -C "$prepo" add .
+git -C "$prepo" -c user.name=dry -c user.email=dry@example.invalid commit -q -m base
+psha="$(git -C "$prepo" rev-parse HEAD)"
+other_sha="$(printf 'd%.0s' $(seq 1 40))"
+tag_object="$(printf 'e%.0s' $(seq 1 40))"
+fake2="$work/fakebin2"
+mkdir -p "$fake2"
+# Fake gh: answers the few API calls the stages make from FAKE_* files and
+# applies the real --jq filter with jq. Records every call.
+cat > "$fake2/gh" <<'GH'
+#!/usr/bin/env bash
+echo "gh $*" >> "$FAKE_GH_LOG"
+method=GET path='' jq_expr=''
+args=("$@")
+for ((i = 0; i < ${#args[@]}; i++)); do
+  case "${args[i]}" in
+    -X) method="${args[i + 1]}" ;;
+    --jq) jq_expr="${args[i + 1]}" ;;
+    repos/*) path="${args[i]}" ;;
+  esac
+done
+emit() { if [ -n "$jq_expr" ]; then jq -r "$jq_expr"; else cat; fi; }
+[ -z "${FAKE_API_FAIL:-}" ] || exit 1
+case "$method $path" in
+  "GET repos/"*"/git/ref/heads/main") printf '{"object":{"sha":"%s"}}' "$FAKE_MAIN_SHA" | emit ;;
+  "GET repos/"*"/check-runs?"*) emit < "$FAKE_CHECKS_JSON" ;;
+  "GET repos/"*"/git/matching-refs/tags/"*)
+    jq --arg p "refs/tags/${path##*/matching-refs/tags/}" 'map(select(.ref | startswith($p)))' "$FAKE_TAGS_JSON" | emit ;;
+  "POST repos/"*"/git/tags") printf '{"sha":"%s"}' "$FAKE_TAG_OBJECT" | emit ;;
+  "POST repos/"*"/git/refs") printf '{}' | emit ;;
+  "GET repos/"*"/commits/"*) printf '{"sha":"%s"}' "$FAKE_TAG_SHA" | emit ;;
+  *) echo "fake gh: unexpected call: $*" >&2; exit 1 ;;
+esac
+GH
+chmod +x "$fake2/gh"
+check_names='["Format, analyze, lints, SPDX, l10n","Unit, widget and golden tests","Secrets, dependencies, licences, semgrep, repo guard","Lint workflows","Build consolarr (debug + release size gate)","Build consolarr_play (debug + release size gate)"]'
+jq -n --argjson n "$check_names" \
+  '{check_runs: ($n | map({name: ., status: "completed", conclusion: "success", app: {slug: "github-actions"}}))}' > "$work/checks-ok.json"
+jq -n --arg t "refs/tags/v0.0.1" --arg u "refs/tags/v${rel_version}0" '[{ref: $t}, {ref: $u}]' > "$work/tags-none.json"
+jq -n --arg t "refs/tags/v0.0.1" --arg u "refs/tags/v${rel_version}" '[{ref: $t}, {ref: $u}]' > "$work/tags-has.json"
+dispatch_env=(PATH="$fake2:$PATH" FAKE_GH_LOG="$work/gh2.log" GH_REPO=example/example RUNNER_TEMP="$work"
+  GITHUB_OUTPUT="$work/plan-out.txt" GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REF=refs/heads/main
+  GITHUB_SHA="$psha" VERSION="$rel_version" TAG="v${rel_version}" SHA="$psha"
+  FAKE_MAIN_SHA="$psha" FAKE_CHECKS_JSON="$work/checks-ok.json" FAKE_TAGS_JSON="$work/tags-none.json"
+  FAKE_TAG_OBJECT="$tag_object" FAKE_TAG_SHA="$psha")
+# <stage> [VAR=value...]: runs the stage in the scratch repository. Later
+# VAR=value arguments override the defaults above.
+dispatch_stage() {
+  local st="$1"
+  shift
+  (cd "$prepo" && env "${dispatch_env[@]}" "$@" bash "$root/tools/release/stage.sh" "$st")
+}
+# A check-runs file derived from the good one with a jq edit.
+checks_with() { jq "$1" "$work/checks-ok.json" > "$work/checks-bad.json"; }
+: > "$work/gh2.log"
+
+echo "== stage plan: the manual run on main is accepted"
+: > "$work/plan-out.txt"
+dispatch_stage plan >/dev/null
+grep -q '^mode=create$' "$work/plan-out.txt" && grep -q "^sha=${psha}\$" "$work/plan-out.txt" ||
+  { echo "FAIL: the plan stage did not record mode and sha"; exit 1; }
+echo "ok: plan accepted, mode=create"
+stages_run+=(plan)
+
+echo "== stage plan: negative tests"
+for bad in '1.2' '1.2.3-rc1' 'v1.2.3' '1.2.3 ::notice::x' '1.2.3%0A::error::y' '1.2.3$(touch pwned)' ''; do
+  expect_fail_msg "version that is not MAJOR.MINOR.PATCH" "not of the form MAJOR.MINOR.PATCH" \
+    dispatch_stage plan VERSION="$bad" TAG="v${bad}"
+  if grep -qF -- "::notice::x" "$work/neg.log" || grep -qF -- "0A::error::y" "$work/neg.log" || grep -qF -- 'touch pwned' "$work/neg.log"; then
+    echo "FAIL: the raw version was echoed"
+    exit 1
+  fi
+done
+[ ! -e "$prepo/pwned" ] || { echo "FAIL: the version was executed"; exit 1; }
+echo "ok: the raw version was never echoed or executed"
+expect_fail_msg "tag that does not match the version" "does not match the version" dispatch_stage plan TAG=v9.9.9
+expect_fail_msg "version that differs from the pubspecs" "does not match version" \
+  dispatch_stage plan VERSION=99.0.0 TAG=v99.0.0
+expect_fail_msg "dispatched from a feature branch" "on the main branch" dispatch_stage plan GITHUB_REF=refs/heads/feature
+expect_fail_msg "dispatched from a pull request ref" "on the main branch" dispatch_stage plan GITHUB_REF=refs/pull/1/merge
+expect_fail_msg "dispatched from a different tag" "on the main branch" dispatch_stage plan GITHUB_REF=refs/tags/v9.9.9
+expect_fail_msg "a push event on main" "on the main branch" dispatch_stage plan GITHUB_EVENT_NAME=push
+expect_fail_msg "commit that is not the head of main (API)" "not the current head of main" \
+  dispatch_stage plan FAKE_MAIN_SHA="$other_sha"
+expect_fail_msg "commit that is not the checked-out one" "not the commit of this run" \
+  dispatch_stage plan GITHUB_SHA="$other_sha" FAKE_MAIN_SHA="$other_sha"
+expect_fail_msg "main cannot be read" "Could not read the main branch" dispatch_stage plan FAKE_API_FAIL=1
+checks_with 'del(.check_runs[3])'
+expect_fail_msg "a required check is missing" "Required check is missing: Lint workflows" \
+  dispatch_stage plan FAKE_CHECKS_JSON="$work/checks-bad.json"
+checks_with '.check_runs[0].conclusion = "failure"'
+expect_fail_msg "a required check failed" "has not succeeded: Format, analyze, lints, SPDX, l10n" \
+  dispatch_stage plan FAKE_CHECKS_JSON="$work/checks-bad.json"
+checks_with '.check_runs[4] |= (.status = "in_progress" | .conclusion = null)'
+expect_fail_msg "a required check is still running" "has not succeeded: Build consolarr (debug + release size gate)" \
+  dispatch_stage plan FAKE_CHECKS_JSON="$work/checks-bad.json"
+checks_with '.check_runs[5].conclusion = "skipped"'
+expect_fail_msg "a required check was skipped" "has not succeeded: Build consolarr_play (debug + release size gate)" \
+  dispatch_stage plan FAKE_CHECKS_JSON="$work/checks-bad.json"
+checks_with '.check_runs[1].app.slug = "some-other-app"'
+expect_fail_msg "a required check reported by another app" "Required check is missing: Unit, widget and golden tests" \
+  dispatch_stage plan FAKE_CHECKS_JSON="$work/checks-bad.json"
+checks_with '.check_runs = []'
+expect_fail "no check runs at all" dispatch_stage plan FAKE_CHECKS_JSON="$work/checks-bad.json"
+expect_fail_msg "the tag already exists" "already exists" dispatch_stage plan FAKE_TAGS_JSON="$work/tags-has.json"
+must_log "with the tag itself chosen" "message points to the existing-tag path"
+if grep -q 'POST' "$work/gh2.log"; then echo "FAIL: the plan stage wrote to the API"; exit 1; fi
+echo "ok: the plan stage never writes"
+
+echo "== stage plan: an existing tag (pushed, or a run from the tag) is not re-created"
+: > "$work/plan-out.txt"
+dispatch_stage plan GITHUB_EVENT_NAME=push GITHUB_REF="refs/tags/v${rel_version}" VERSION= >/dev/null
+grep -q '^mode=existing$' "$work/plan-out.txt" || { echo "FAIL: pushed tag not mode=existing"; exit 1; }
+: > "$work/plan-out.txt"
+dispatch_stage plan GITHUB_REF="refs/tags/v${rel_version}" >/dev/null
+grep -q '^mode=existing$' "$work/plan-out.txt" || { echo "FAIL: run from the tag not mode=existing"; exit 1; }
+echo "ok: mode=existing"
+
+echo "== stage create-tag: an annotated tag on the verified commit"
+: > "$work/gh2.log"
+: > "$work/plan-out.txt"
+dispatch_stage create-tag >/dev/null
+grep -q "^tag=v${rel_version}\$" "$work/plan-out.txt" && grep -q "^sha=${psha}\$" "$work/plan-out.txt" ||
+  { echo "FAIL: create-tag did not record tag and sha"; exit 1; }
+tag_line="$(grep -n 'api -X POST repos/example/example/git/tags' "$work/gh2.log" | head -n1 | cut -d: -f1)"
+ref_line="$(grep -n 'api -X POST repos/example/example/git/refs' "$work/gh2.log" | head -n1 | cut -d: -f1)"
+{ [ -n "$tag_line" ] && [ -n "$ref_line" ] && [ "$tag_line" -lt "$ref_line" ]; } ||
+  { echo "FAIL: the tag object must be created before the ref"; exit 1; }
+for want in "tag=v${rel_version}" "message=Consolarr v${rel_version}" "object=${psha}" "type=commit" \
+  'tagger[name]=github-actions[bot]'; do
+  grep -qF -- "$want" "$work/gh2.log" || { echo "FAIL: the tag call lacks: ${want}"; exit 1; }
+done
+grep -qF -- "ref=refs/tags/v${rel_version} -f sha=${tag_object}" "$work/gh2.log" ||
+  { echo "FAIL: the ref call does not point at the tag object"; exit 1; }
+echo "ok: annotated tag object, then the ref, on the verified commit"
+stages_run+=(create-tag)
+
+echo "== stage create-tag: negative tests"
+: > "$work/gh2.log"
+expect_fail_msg "main moved after the plan" "not the current head of main" dispatch_stage create-tag FAKE_MAIN_SHA="$other_sha"
+expect_fail_msg "the tag appeared after the plan" "already exists" dispatch_stage create-tag FAKE_TAGS_JSON="$work/tags-has.json"
+expect_fail_msg "an invalid commit" "Invalid commit" dispatch_stage create-tag SHA='not-a-sha'
+expect_fail "a tag that is not vX.Y.Z" dispatch_stage create-tag TAG='v1.2'
+if grep -q 'POST' "$work/gh2.log"; then echo "FAIL: a tag was written although a check failed"; exit 1; fi
+echo "ok: nothing written when a check fails"
+expect_fail_msg "the new tag points elsewhere" "does not point at the verified commit" \
+  dispatch_stage create-tag FAKE_TAG_SHA="$other_sha"
+rm -rf "$prepo" "$work"/checks-*.json "$work"/tags-*.json
 
 echo "== generate throwaway keystore"
 # Random passwords containing a backslash, to prove key.properties escaping.

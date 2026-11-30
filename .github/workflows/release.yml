@@ -2,6 +2,8 @@
 #
 # Signed release: builds both flavours, signs them with the release key and
 # creates a DRAFT GitHub Release. The owner reviews and publishes it by hand.
+# Started by pushing a vX.Y.Z tag, or by "Run workflow" on main with a version
+# (the run then creates the tag itself, after checking main and its CI).
 # See docs/releasing.md for the one-time setup (keystore, environment secrets,
 # environment protection) and the release procedure.
 name: Release
@@ -11,8 +13,8 @@ on:
     tags: ["v*.*.*"]
   workflow_dispatch:
     inputs:
-      tag:
-        description: "Existing tag to (re)build, e.g. v0.1.0. Run this workflow FROM that tag."
+      version:
+        description: "Version without the v, e.g. 0.1.2. Run on main to release it (the tag is created for you), or run from the existing tag vX.Y.Z to rebuild it."
         required: true
         type: string
 
@@ -20,16 +22,75 @@ on:
 permissions:
   contents: read
 
+# One release per version at a time, whichever way it was started.
 concurrency:
-  group: release-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+  group: release-${{ github.event_name == 'workflow_dispatch' && format('v{0}', inputs.version) || github.ref_name }}
   cancel-in-progress: false
 
 env:
-  TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+  # Never used before tools/release/stage.sh has validated it.
+  TAG: ${{ github.event_name == 'workflow_dispatch' && format('v{0}', inputs.version) || github.ref_name }}
 
 jobs:
+  plan:
+    name: Plan the run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Read-only: reads the check runs of the commit.
+    permissions:
+      contents: read
+      checks: read
+    outputs:
+      mode: ${{ steps.plan.outputs.mode }}
+      sha: ${{ steps.plan.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Validates the version before anything else. For a run on main it also
+      # checks the pubspecs, the head of main and the CI checks, and that the
+      # tag does not exist yet.
+      - name: Check the version, main and its CI checks
+        id: plan
+        env:
+          VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: bash tools/release/stage.sh plan
+
+  create-tag:
+    name: Create the tag
+    needs: plan
+    if: ${{ needs.plan.outputs.mode == 'create' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # The only job that can write. A tag made with GITHUB_TOKEN does not start
+    # another workflow run, so the jobs below continue in this run.
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.create.outputs.tag }}
+      sha: ${{ steps.create.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Create the annotated tag on the verified commit
+        id: create
+        env:
+          SHA: ${{ needs.plan.outputs.sha }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: bash tools/release/stage.sh create-tag
+
   verify:
     name: Verify tag
+    needs: [plan, create-tag]
+    # create-tag is skipped when the tag already exists (pushed tag, or a run
+    # from the tag); a failed plan or create-tag stops the release.
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.create-tag.result == 'success' || needs.create-tag.result == 'skipped') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
@@ -43,6 +104,9 @@ jobs:
 
       - name: Tag is on main and matches the pubspec versions
         id: check
+        env:
+          # Set only when this run created the tag.
+          CREATED_SHA: ${{ needs.create-tag.outputs.sha }}
         run: bash tools/release/stage.sh tag
 
   build:
