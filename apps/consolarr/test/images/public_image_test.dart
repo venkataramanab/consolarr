@@ -19,6 +19,11 @@ import 'package:test_harness/test_harness.dart';
 const _good = 'https://image.tmdb.org/t/p/w500/abc_DEF-1.jpg';
 final _hash = 'ab' * 32;
 
+const _pngBytes = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0];
+const _jpegBytes = [0xFF, 0xD8, 0xFF, 0xE0, 0, 0];
+const _gifBytes = [0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0, 0];
+final _webpBytes = [...'RIFF'.codeUnits, 0, 0, 0, 0, ...'WEBP'.codeUnits, 0, 0];
+
 Future<Uint8List> _png() async {
   final recorder = ui.PictureRecorder();
   ui.Canvas(recorder).drawRect(
@@ -136,6 +141,13 @@ void main() {
           [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0],
           'application/json',
         ),
+        'jpeg bytes labelled png': (_jpegBytes, 'image/png'),
+        'png bytes labelled jpeg': (_pngBytes, 'image/jpeg'),
+        'png bytes labelled webp': (_pngBytes, 'image/webp'),
+        'webp bytes labelled png': (_webpBytes, 'image/png'),
+        'gif bytes labelled webp': (_gifBytes, 'image/webp'),
+        'png bytes labelled gif': (_pngBytes, 'image/gif'),
+        'jpeg bytes with a non-standard jpg label': (_jpegBytes, 'image/jpg'),
         'an empty body': (<int>[], 'image/jpeg'),
         'json with an image content type': ('{"a":1}'.codeUnits, 'image/jpeg'),
       };
@@ -158,6 +170,41 @@ void main() {
           });
         });
       }
+    });
+
+    group('publicImageMatches pairs each content type with its own bytes', () {
+      bool ok(String? type, List<int> bytes) =>
+          publicImageMatches(type, Uint8List.fromList(bytes));
+
+      test('the right pair passes, with parameters and any case', () {
+        expect(ok('image/png', _pngBytes), isTrue);
+        expect(ok('image/jpeg', _jpegBytes), isTrue);
+        expect(ok('image/webp', _webpBytes), isTrue);
+        expect(ok('image/gif', _gifBytes), isTrue);
+        expect(ok('IMAGE/PNG; charset=binary', _pngBytes), isTrue);
+      });
+
+      test('every other pair fails', () {
+        final bytes = {
+          'image/png': _pngBytes,
+          'image/jpeg': _jpegBytes,
+          'image/webp': _webpBytes,
+          'image/gif': _gifBytes,
+        };
+        for (final MapEntry(key: type) in bytes.entries) {
+          for (final MapEntry(key: other, value: data) in bytes.entries) {
+            if (type == other) continue;
+            expect(ok(type, data), isFalse, reason: '$type with $other bytes');
+          }
+        }
+      });
+
+      test('an unknown or missing type, or no bytes, fails', () {
+        expect(ok(null, _pngBytes), isFalse);
+        expect(ok('', _pngBytes), isFalse);
+        expect(ok('image/svg+xml', _pngBytes), isFalse);
+        expect(ok('image/png', const []), isFalse);
+      });
     });
 
     testWidgets('an address off the host list is never requested', (

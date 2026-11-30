@@ -13,15 +13,24 @@ import 'package:dio/dio.dart';
 import 'package:flutter/painting.dart';
 import 'package:security/security.dart';
 
-/// The content types a public image may carry (JPEG, PNG, WebP, GIF). A
-/// response with any other type, or none, is refused before the decoder; SVG
-/// and HTML are never images here. The magic bytes are checked as well.
-const publicImageContentTypes = {
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-  'image/gif',
+/// The content types a public image may carry, each with the format its
+/// bytes must have (JPEG, PNG, WebP, GIF). A response with any other type, or
+/// none, is refused before the decoder; SVG and HTML are never images here.
+const publicImageFormats = <String, ImageFormat>{
+  'image/jpeg': ImageFormat.jpeg,
+  'image/png': ImageFormat.png,
+  'image/webp': ImageFormat.webp,
+  'image/gif': ImageFormat.gif,
 };
+
+/// Whether [contentType] (parameters and case ignored) is an allowed image
+/// type **and** [bytes] have the format that type names, so `image/png`
+/// carrying JPEG bytes is refused, not decoded.
+bool publicImageMatches(String? contentType, Uint8List bytes) {
+  final type = contentType?.split(';').first.trim().toLowerCase();
+  final expected = publicImageFormats[type];
+  return expected != null && sniffImageFormat(bytes) == expected;
+}
 
 /// One image to fetch from a public image host: the client bound to that host
 /// and the validated address. Built only by [PublicArtworkSource], which
@@ -84,7 +93,7 @@ ImageProvider artworkImage({
 ///
 /// Everything it receives is untrusted: the address must be an image file on
 /// an image host ([MetadataHosts.imageUri]), the response must have an image
-/// content type **and** image magic bytes, and the size cap applies. Wrap it
+/// content type **and** the magic bytes of that very type, and the size cap applies. Wrap it
 /// in `ResizeImage` (or pass the `cacheWidth` of `PosterCard`) like any other
 /// artwork, so it is decoded at display size.
 class PublicNetworkImage extends ImageProvider<PublicNetworkImage> {
@@ -136,8 +145,7 @@ class PublicNetworkImage extends ImageProvider<PublicNetworkImage> {
         .first
         .trim()
         .toLowerCase();
-    if (!publicImageContentTypes.contains(contentType) ||
-        !looksLikeSupportedImage(bytes)) {
+    if (!publicImageMatches(contentType, bytes)) {
       LoggingInterceptor.of(key.dio)?.artworkRejected(
         response.requestOptions.uri,
         status: response.statusCode,

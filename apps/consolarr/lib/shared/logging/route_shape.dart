@@ -25,6 +25,7 @@ const routeVocabulary = <String>{
   'wanted', 'cutoff', 'missing', 'history',
   // Artwork: the UI routes and the API-key route `api/v3/mediacover`.
   'MediaCover', 'MediaCoverProxy', 'mediacover',
+  // These words are global, not per host: they are allowed in any route.
   // Public image hosts (Enhanced metadata): `t/p/{size}/{file}` of the image
   // host (sizes from its documented configuration) and the `banners` folder
   // of the artwork host. A file name is `{seg}`, a title can never appear.

@@ -10,11 +10,14 @@ import 'package:dio/dio.dart';
 import 'package:flutter/painting.dart';
 import 'package:security/security.dart';
 
-/// Whether [bytes] start like a JPEG, PNG, WebP or GIF image.
+/// The image formats the app decodes, told apart by their first bytes.
+enum ImageFormat { jpeg, png, gif, webp }
+
+/// The format [bytes] start like, or `null` for anything else.
 ///
 /// Server-supplied images are untrusted: anything else (HTML error pages,
 /// SVG, other formats) is refused before it reaches the decoder.
-bool looksLikeSupportedImage(Uint8List bytes) {
+ImageFormat? sniffImageFormat(Uint8List bytes) {
   bool at(int offset, List<int> magic) {
     if (bytes.length < offset + magic.length) return false;
     for (var i = 0; i < magic.length; i++) {
@@ -23,12 +26,21 @@ bool looksLikeSupportedImage(Uint8List bytes) {
     return true;
   }
 
-  return at(0, const [0xFF, 0xD8, 0xFF]) ||
-      at(0, const [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) ||
-      at(0, const [0x47, 0x49, 0x46, 0x38]) ||
-      (at(0, const [0x52, 0x49, 0x46, 0x46]) &&
-          at(8, const [0x57, 0x45, 0x42, 0x50]));
+  if (at(0, const [0xFF, 0xD8, 0xFF])) return ImageFormat.jpeg;
+  if (at(0, const [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])) {
+    return ImageFormat.png;
+  }
+  if (at(0, const [0x47, 0x49, 0x46, 0x38])) return ImageFormat.gif;
+  if (at(0, const [0x52, 0x49, 0x46, 0x46]) &&
+      at(8, const [0x57, 0x45, 0x42, 0x50])) {
+    return ImageFormat.webp;
+  }
+  return null;
 }
+
+/// Whether [bytes] start like a JPEG, PNG, WebP or GIF image.
+bool looksLikeSupportedImage(Uint8List bytes) =>
+    sniffImageFormat(bytes) != null;
 
 /// An image loaded through the server's secure [Dio].
 ///

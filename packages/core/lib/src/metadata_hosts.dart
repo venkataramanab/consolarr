@@ -109,6 +109,25 @@ abstract final class MetadataHosts {
         PublicHost.tmdbApi => false,
       };
 
+  /// [uri] (an address [imageUri] accepted) with the `original` size of the
+  /// image host swapped for [size], so a raster image is not downloaded at
+  /// full resolution. The file path is unchanged.
+  ///
+  /// The image host serves `https://image.tmdb.org/t/p/{size}/{file}`; the
+  /// sizes are listed by its `/configuration` call (see "Images Basics" on
+  /// developer.themoviedb.org). Only `original` is swapped: an address that is
+  /// already sized, any other host, and a [size] that is not one of the
+  /// documented forms are returned as they are. [imageUri] never accepts an
+  /// `.svg` file name (the docs say SVG is only served at `original`), so a
+  /// vector logo is refused before it could be rewritten.
+  static Uri sizedImageUri(Uri uri, String size) {
+    if (uri.host.toLowerCase() != tmdbImages) return uri;
+    if (size == 'original' || !_tmdbSize.hasMatch(size)) return uri;
+    final segments = uri.pathSegments;
+    if (segments.length != 4 || segments[2] != 'original') return uri;
+    return uri.replace(pathSegments: [...segments]..[2] = size);
+  }
+
   /// Whether [uri] may be requested by a client bound to [host]: https, that
   /// host, the default port and no credentials.
   static bool allowsRequest(PublicHost host, Uri uri) =>

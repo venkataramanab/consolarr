@@ -174,6 +174,30 @@ void main() {
         'no UI and the setting is off, so no host is contacted.',
   );
 
+  test('Enhanced metadata stays constant off while the host statement test '
+      'is skipped', () {
+    final self = File(
+      '$_root/apps/consolarr/test/about/external_hosts_test.dart',
+    ).readAsStringSync();
+    final stillSkipped = RegExp(r"skip:\s*'TODO\(E2\)").hasMatch(self);
+    final provider = File(
+      '$_root/apps/consolarr/lib/src/images/public_artwork_providers.dart',
+    ).readAsStringSync();
+    final constantOff = RegExp(
+      r'enhancedMetadataEnabledProvider\s*=\s*Provider<bool>\(\(ref\)\s*=>\s*false\)',
+    ).hasMatch(provider);
+    if (stillSkipped) {
+      expect(
+        constantOff,
+        isTrue,
+        reason:
+            'The setting can turn on, but the About and README host '
+            'statement test is still skipped. Un-skip it in the same change '
+            'that enables the setting.',
+      );
+    }
+  });
+
   test('the public metadata hosts are not tap-only hosts', () {
     expect(
       MetadataHosts.all.toSet().intersection(ExternalHosts.all.toSet()),

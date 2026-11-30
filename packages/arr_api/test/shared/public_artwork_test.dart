@@ -54,7 +54,8 @@ void main() {
       final u = publicArtworkUriFor([
         _img(ArrImageType.poster, remote: _good),
       ], ArrImageType.poster);
-      expect(u, Uri.parse(_good));
+      // `original` is fetched as a sized variant (see the sizes group).
+      expect(u, Uri.parse('https://image.tmdb.org/t/p/w500/abc_DEF-1.jpg'));
     });
 
     test('headshots work the same way', () {
@@ -118,7 +119,7 @@ void main() {
       }
     });
 
-    test('a missing poster falls back like the server route does', () {
+    test('a poster never falls back to another cover type', () {
       final images = [
         _img(
           ArrImageType.fanart,
@@ -128,13 +129,91 @@ void main() {
           ArrImageType.banner,
           remote: 'https://image.tmdb.org/t/p/w780/b.jpg',
         ),
+        _img(
+          ArrImageType.cover,
+          remote: 'https://image.tmdb.org/t/p/w500/c.jpg',
+        ),
       ];
+      // No poster entry at all: the placeholder shows, not a wide image.
+      expect(publicArtworkUriFor(images, ArrImageType.poster), isNull);
+      expect(publicArtworkUriFor(images, ArrImageType.headshot), isNull);
+    });
+
+    test('a poster whose own remote URL is rejected shows the placeholder', () {
+      final images = [
+        _img(ArrImageType.poster, remote: 'https://example.invalid/a.jpg'),
+        _img(
+          ArrImageType.banner,
+          remote: 'https://image.tmdb.org/t/p/w780/b.jpg',
+        ),
+        _img(
+          ArrImageType.fanart,
+          remote: 'https://image.tmdb.org/t/p/w780/f.jpg',
+        ),
+      ];
+      expect(publicArtworkUriFor(images, ArrImageType.poster), isNull);
+      // Each type still finds its own.
       expect(
-        publicArtworkUriFor(images, ArrImageType.poster)!.pathSegments.last,
+        publicArtworkUriFor(images, ArrImageType.banner)!.pathSegments.last,
         'b.jpg',
       );
-      // Other types do not fall back.
-      expect(publicArtworkUriFor(images, ArrImageType.headshot), isNull);
+      expect(
+        publicArtworkUriFor(images, ArrImageType.fanart)!.pathSegments.last,
+        'f.jpg',
+      );
+    });
+
+    group('sizes (TMDB Image Basics: /t/p/{size}/{file})', () {
+      Uri? of(ArrImageType type, String remote) =>
+          publicArtworkUriFor([_img(type, remote: remote)], type);
+
+      for (final (type, size) in [
+        (ArrImageType.poster, 'w500'),
+        (ArrImageType.cover, 'w500'),
+        (ArrImageType.fanart, 'w780'),
+        (ArrImageType.banner, 'w780'),
+        (ArrImageType.headshot, 'w185'),
+      ]) {
+        test('an original ${type.name} is fetched as $size', () {
+          expect(
+            of(type, 'https://image.tmdb.org/t/p/original/Ab_c-9.jpg'),
+            Uri.parse('https://image.tmdb.org/t/p/$size/Ab_c-9.jpg'),
+          );
+        });
+      }
+
+      test('the file path is unchanged, whatever its extension', () {
+        for (final ext in ['jpg', 'jpeg', 'png', 'webp']) {
+          expect(
+            of(
+              ArrImageType.poster,
+              'https://image.tmdb.org/t/p/original/f_1-A.$ext',
+            )!.pathSegments.last,
+            'f_1-A.$ext',
+          );
+        }
+      });
+
+      test('an already sized image is left as the server sent it', () {
+        expect(
+          of(ArrImageType.poster, 'https://image.tmdb.org/t/p/w342/a.jpg'),
+          Uri.parse('https://image.tmdb.org/t/p/w342/a.jpg'),
+        );
+      });
+
+      test('other hosts are never rewritten', () {
+        const tvdb = 'https://artworks.thetvdb.com/banners/original/a.jpg';
+        expect(of(ArrImageType.poster, tvdb), Uri.parse(tvdb));
+        const tvdb2 = 'https://artworks.thetvdb.com/banners/posters/a.jpg';
+        expect(of(ArrImageType.fanart, tvdb2), Uri.parse(tvdb2));
+      });
+
+      test('an SVG is still rejected, never rewritten', () {
+        expect(
+          of(ArrImageType.poster, 'https://image.tmdb.org/t/p/original/a.svg'),
+          isNull,
+        );
+      });
     });
 
     test('only the image hosts are ever returned', () {

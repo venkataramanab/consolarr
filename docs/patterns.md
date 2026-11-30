@@ -220,7 +220,13 @@ mechanical follow-up. Do not add further cross-feature imports.
   and every fallback are proxy routes **and** `publicArtworkUriFor` accepts the
   server's `remoteUrl` (`MetadataHosts.imageUri`: https, an image host, default
   port, no credentials, query or fragment, a known path shape). Anything the
-  server can serve stays on the server. The setting is a provider
+  server can serve stays on the server. Only the entry of the **same cover
+  type** is used (a poster never falls back to a banner or fanart: the
+  placeholder shows instead), and a raster TMDB `original` is fetched as `w500`
+  (posters, covers), `w780` (fanart, banners) or `w185` (headshots) with the
+  file path unchanged (`MetadataHosts.sizedImageUri`; the
+  `/t/p/{size}/{file}` form is in TMDB's "Images Basics" documentation). SVG
+  is never accepted. The setting is a provider
   (`enhancedMetadataEnabledProvider`); while it is off
   `publicArtworkSourceProvider` is `null`, no public client is ever created and
   a test (`enhanced_metadata_off_test.dart`) records zero connections.
@@ -233,8 +239,12 @@ mechanical follow-up. Do not add further cross-feature imports.
   and size cap, and a header allowlist (`Accept*`, `User-Agent`; the only
   credential is the user's own `Authorization: Bearer`, and only on
   `api.themoviedb.org`). No server key, cookie, Basic login or custom header
-  can reach it, and a secret-looking query parameter is refused. The response
-  must have an image content type **and** image magic bytes, and the 8 MiB
+  can reach it, and a secret-looking query parameter is refused on **every**
+  hop, redirects included. Trust is the platform's only: the extra roots of
+  `additionalTrustedRootsPem` (for self-hosted servers) never apply to it. The
+  response must have an allowed image content type (JPEG, PNG, WebP, GIF)
+  **and** the magic bytes of that very type (`image/png` carrying JPEG bytes
+  is refused), and the 8 MiB
   artwork cap and the decode-at-display-size wrapper apply as for server
   images. `remoteUrl` is kept on `ArrImage` (untrusted text) but is never
   written to the cache.

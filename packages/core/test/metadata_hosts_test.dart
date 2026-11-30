@@ -144,4 +144,40 @@ void main() {
       }
     });
   });
+
+  group('MetadataHosts.sizedImageUri', () {
+    Uri u(String s) => Uri.parse(s);
+
+    test('swaps only `original` of the image host for the given size', () {
+      expect(
+        MetadataHosts.sizedImageUri(
+          u('https://image.tmdb.org/t/p/original/a_B-1.png'),
+          'w500',
+        ),
+        u('https://image.tmdb.org/t/p/w500/a_B-1.png'),
+      );
+    });
+
+    test('leaves a sized image, another host and an odd size alone', () {
+      for (final s in [
+        'https://image.tmdb.org/t/p/w342/a.jpg',
+        'https://image.tmdb.org/t/p/h632/a.jpg',
+        'https://artworks.thetvdb.com/banners/original/a.jpg',
+        'https://artworks.thetvdb.com/banners/posters/a.jpg',
+      ]) {
+        expect(MetadataHosts.sizedImageUri(u(s), 'w500'), u(s), reason: s);
+      }
+    });
+
+    test('never builds an address imageUri would refuse', () {
+      // A size outside the documented forms is not applied.
+      for (final bad in ['', 'w', 'x500', '../a', 'w500/x', 'original']) {
+        final r = MetadataHosts.sizedImageUri(
+          u('https://image.tmdb.org/t/p/original/a.jpg'),
+          bad,
+        );
+        expect(r, u('https://image.tmdb.org/t/p/original/a.jpg'), reason: bad);
+      }
+    });
+  });
 }

@@ -240,25 +240,34 @@ Uri? posterSizeVariantUri(Uri poster, int height) {
 /// cannot serve it to an API key, and every other image keeps loading through
 /// the user's server. The address is the server's `remoteUrl`, accepted only
 /// when `MetadataHosts.imageUri` says it is an https image file on one of the
-/// image hosts. A poster falls back to the `cover`, `banner` and `fanart`
-/// entries like [ArrClientBase.artworkUriFor]; other types do not.
+/// image hosts.
+///
+/// Only an entry of the **same cover type** is used. Unlike the server route
+/// ([ArrClientBase.artworkUriFor]) there is no fallback from a poster to a
+/// banner or fanart: a wide image in a poster slot is wrong, so the
+/// placeholder shows instead.
+///
+/// A raster image of the TMDB image host is fetched as a sized variant, not
+/// as `original` (see [publicImageSize]).
 Uri? publicArtworkUriFor(List<ArrImage> images, ArrImageType type) {
-  Uri? ofType(ArrImageType wanted) {
-    for (final image in images) {
-      if (image.type != wanted) continue;
-      final route = Uri.tryParse(image.url ?? '');
-      if (route == null || !isMediaCoverProxyUri(route)) continue;
-      final remote = MetadataHosts.imageUri(image.remoteUrl);
-      if (remote != null) return remote;
-    }
-    return null;
-  }
-
-  final exact = ofType(type);
-  if (exact != null || type != ArrImageType.poster) return exact;
-  for (final fallback in ArrClientBase._posterFallbacks) {
-    final uri = ofType(fallback);
-    if (uri != null) return uri;
+  for (final image in images) {
+    if (image.type != type) continue;
+    final route = Uri.tryParse(image.url ?? '');
+    if (route == null || !isMediaCoverProxyUri(route)) continue;
+    final remote = MetadataHosts.imageUri(image.remoteUrl);
+    if (remote == null) continue;
+    final size = publicImageSize(type);
+    return size == null ? remote : MetadataHosts.sizedImageUri(remote, size);
   }
   return null;
 }
+
+/// The TMDB size segment fetched for [type]: `w500` for posters and covers,
+/// `w780` for backdrops (fanart and banners), `w185` for headshots, none for
+/// an unknown type. All are listed by the image host's configuration.
+String? publicImageSize(ArrImageType type) => switch (type) {
+  ArrImageType.poster || ArrImageType.cover => 'w500',
+  ArrImageType.fanart || ArrImageType.banner => 'w780',
+  ArrImageType.headshot => 'w185',
+  ArrImageType.unknown => null,
+};
