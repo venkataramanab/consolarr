@@ -47,6 +47,10 @@ class _PlainFactory implements SecureHttpClientFactory {
   @override
   Dio create(ServerProfile profile) =>
       Dio(BaseOptions(baseUrl: profile.address.toString()));
+
+  @override
+  Dio createPublic(PublicHost host) =>
+      Dio(BaseOptions(baseUrl: 'https://${host.host}'));
 }
 
 void main() {

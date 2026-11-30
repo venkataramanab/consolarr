@@ -23,6 +23,10 @@ const _key = 'test-key-CANARY0000';
 const _address = 'https://$_host:7878';
 
 class _Factory implements SecureHttpClientFactory {
+  @override
+  Dio createPublic(PublicHost host) =>
+      throw UnsupportedError('no public hosts in this test');
+
   _Factory(this.status);
   final int status;
 

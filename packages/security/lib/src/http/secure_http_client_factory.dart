@@ -36,6 +36,21 @@ abstract interface class SecureHttpClientFactory {
   /// Credentials are attached by the caller from the `SecretStore`, never
   /// embedded in the URL.
   Dio create(ServerProfile profile);
+
+  /// Returns a [Dio] bound to one public metadata or image [host] (see
+  /// `MetadataHosts`), for the opt-in Enhanced metadata feature.
+  ///
+  /// Nothing of a server profile reaches it: no pin, no address, no header,
+  /// key, cookie or login. Contract:
+  ///  * platform trust only; a certificate it does not accept fails closed
+  ///    with `tls_untrusted` (never a trust prompt, never a pin);
+  ///  * `https` only, to [host] on the default port, no credentials in the
+  ///    URL; anything else is refused before a connection is opened;
+  ///  * no redirect leaves the origin (another host, a port, a scheme);
+  ///  * read-only (`GET`/`HEAD`), the same timeouts and size limits as
+  ///    [create], and only an allowlist of headers: the only credential is
+  ///    `Authorization: Bearer`, and only on [PublicHost.tmdbApi].
+  Dio createPublic(PublicHost host);
 }
 
 /// The production [SecureHttpClientFactory].
@@ -72,6 +87,7 @@ class DefaultSecureHttpClientFactory implements SecureHttpClientFactory {
     required this.pins,
     this.limits = const HttpLimits(),
     this.additionalTrustedRootsPem,
+    this.publicConnect,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
 
@@ -81,6 +97,12 @@ class DefaultSecureHttpClientFactory implements SecureHttpClientFactory {
   /// PEM bytes of extra trust anchors for *unpinned* servers. The app passes
   /// nothing; tests use it for a local CA.
   final List<int>? additionalTrustedRootsPem;
+
+  /// Opens the TCP connection of a public client. **Tests only** (the app
+  /// passes nothing): it lets a local TLS server stand in for a public host
+  /// while the TLS name and the certificate check stay those of the real
+  /// host. It replaces the socket, never the trust decision.
+  final Future<Socket> Function(PublicHost host)? publicConnect;
   final DateTime Function() _clock;
 
   @override
@@ -99,6 +121,25 @@ class DefaultSecureHttpClientFactory implements SecureHttpClientFactory {
       limits: limits,
       roots: additionalTrustedRootsPem,
       clock: _clock,
+    );
+    return dio;
+  }
+
+  @override
+  Dio createPublic(PublicHost host) {
+    final dio = Dio(
+      BaseOptions(
+        baseUrl: 'https://${host.host}',
+        connectTimeout: limits.connectTimeout,
+        sendTimeout: limits.sendTimeout,
+        receiveTimeout: limits.receiveTimeout,
+      ),
+    );
+    dio.httpClientAdapter = _PublicAdapter(
+      host: host,
+      limits: limits,
+      roots: additionalTrustedRootsPem,
+      connect: publicConnect,
     );
     return dio;
   }
@@ -132,6 +173,84 @@ class _Deadline {
       debugDetail: 'request deadline exceeded',
     ),
   );
+}
+
+/// Enforces the size cap (declared and streamed) and the whole-request
+/// deadline on one response body. Shared by the server and public adapters.
+ResponseBody _limitBody(
+  ResponseBody response,
+  RequestOptions options,
+  int maxBytes,
+  _Deadline deadline,
+) {
+  final declared = int.tryParse(
+    response.headers[Headers.contentLengthHeader]?.firstOrNull ?? '',
+  );
+  final tooLarge = _fail(
+    options,
+    const AppError(ErrorCategory.responseTooLarge),
+  );
+  if (declared != null && declared > maxBytes) {
+    unawaited(response.stream.listen((_) {}).cancel());
+    throw tooLarge;
+  }
+
+  // Counts bytes and enforces the total deadline while the body streams (a
+  // slow drip keeps resetting the per-chunk receive timeout).
+  final controller = StreamController<Uint8List>();
+  StreamSubscription<Uint8List>? subscription;
+  Timer? timer;
+  void abort(Object error) {
+    timer?.cancel();
+    final sub = subscription;
+    subscription = null;
+    if (sub != null) unawaited(sub.cancel());
+    if (!controller.isClosed) {
+      controller.addError(error);
+      unawaited(controller.close());
+    }
+  }
+
+  controller.onListen = () {
+    var total = 0;
+    timer = Timer(deadline.remaining, () => abort(deadline.error(options)));
+    subscription = response.stream.listen(
+      (chunk) {
+        total += chunk.length;
+        if (total > maxBytes) {
+          abort(tooLarge);
+        } else if (!controller.isClosed) {
+          controller.add(chunk);
+        }
+      },
+      onError: (Object e, StackTrace st) {
+        timer?.cancel();
+        if (!controller.isClosed) controller.addError(e, st);
+      },
+      onDone: () {
+        timer?.cancel();
+        if (!controller.isClosed) unawaited(controller.close());
+      },
+    );
+  };
+  controller.onPause = () {
+    subscription?.pause();
+  };
+  controller.onResume = () {
+    subscription?.resume();
+  };
+  controller.onCancel = () {
+    timer?.cancel();
+    return subscription?.cancel();
+  };
+
+  return ResponseBody(
+    controller.stream,
+    response.statusCode,
+    headers: response.headers,
+    statusMessage: response.statusMessage,
+    isRedirect: response.isRedirect,
+  )..extra = {finalUriExtraKey: options.uri};
 }
 
 class _SecureAdapter implements HttpClientAdapter {
@@ -223,7 +342,7 @@ class _SecureAdapter implements HttpClientAdapter {
       final status = response.statusCode;
       final location = response.headers['location']?.firstOrNull;
       if (!_redirectStatuses.contains(status) || location == null) {
-        return _limited(response, current, maxBytes, deadline);
+        return _limitBody(response, current, maxBytes, deadline);
       }
 
       unawaited(response.stream.listen((_) {}).cancel());
@@ -363,86 +482,218 @@ class _SecureAdapter implements HttpClientAdapter {
     return CertificateDecisionRequired(key: key, certificate: presented);
   }
 
-  ResponseBody _limited(
-    ResponseBody response,
-    RequestOptions options,
-    int maxBytes,
-    _Deadline deadline,
-  ) {
-    final declared = int.tryParse(
-      response.headers[Headers.contentLengthHeader]?.firstOrNull ?? '',
-    );
-    final tooLarge = _fail(
-      options,
-      const AppError(ErrorCategory.responseTooLarge),
-    );
-    if (declared != null && declared > maxBytes) {
-      unawaited(response.stream.listen((_) {}).cancel());
-      throw tooLarge;
-    }
-
-    // Counts bytes and enforces the total deadline while the body streams (a
-    // slow drip keeps resetting the per-chunk receive timeout).
-    final controller = StreamController<Uint8List>();
-    StreamSubscription<Uint8List>? subscription;
-    Timer? timer;
-    void abort(Object error) {
-      timer?.cancel();
-      final sub = subscription;
-      subscription = null;
-      if (sub != null) unawaited(sub.cancel());
-      if (!controller.isClosed) {
-        controller.addError(error);
-        unawaited(controller.close());
-      }
-    }
-
-    controller.onListen = () {
-      var total = 0;
-      timer = Timer(deadline.remaining, () => abort(deadline.error(options)));
-      subscription = response.stream.listen(
-        (chunk) {
-          total += chunk.length;
-          if (total > maxBytes) {
-            abort(tooLarge);
-          } else if (!controller.isClosed) {
-            controller.add(chunk);
-          }
-        },
-        onError: (Object e, StackTrace st) {
-          timer?.cancel();
-          if (!controller.isClosed) controller.addError(e, st);
-        },
-        onDone: () {
-          timer?.cancel();
-          if (!controller.isClosed) unawaited(controller.close());
-        },
-      );
-    };
-    controller.onPause = () {
-      subscription?.pause();
-    };
-    controller.onResume = () {
-      subscription?.resume();
-    };
-    controller.onCancel = () {
-      timer?.cancel();
-      return subscription?.cancel();
-    };
-
-    return ResponseBody(
-      controller.stream,
-      response.statusCode,
-      headers: response.headers,
-      statusMessage: response.statusMessage,
-      isRedirect: response.isRedirect,
-    )..extra = {finalUriExtraKey: options.uri};
-  }
-
   @override
   void close({bool force = false}) {
     for (final a in _adapters.values) {
       a.close(force: force);
     }
   }
+}
+
+/// The adapter of a public client: one host, https only, read-only, no
+/// redirect off the origin, platform trust only (SET-16).
+///
+/// Unlike [_SecureAdapter] it has no pin store, no profile and no
+/// `badCertificateCallback`: `dart:io` rejects every chain the platform
+/// roots (plus [roots], for tests) do not accept, so the handshake fails
+/// before a byte of the request is sent.
+class _PublicAdapter implements HttpClientAdapter {
+  _PublicAdapter({
+    required this.host,
+    required this.limits,
+    required this.roots,
+    required this.connect,
+  });
+
+  final PublicHost host;
+  final HttpLimits limits;
+  final List<int>? roots;
+  final Future<Socket> Function(PublicHost host)? connect;
+
+  /// Headers that may leave the device. Everything else (server keys, cookies,
+  /// Basic credentials, custom and proxy headers) is dropped.
+  static const _allowedHeaders = {
+    'accept',
+    'accept-encoding',
+    'accept-language',
+    'user-agent',
+  };
+
+  late final IOHttpClientAdapter _io = IOHttpClientAdapter(
+    createHttpClient: _newClient,
+  );
+
+  HttpClient _newClient() {
+    final context = SecurityContext(withTrustedRoots: true);
+    if (roots != null) context.setTrustedCertificatesBytes(roots!);
+    final client = HttpClient(context: context);
+    final open = connect;
+    if (open != null) {
+      // Direct, whatever the environment's proxy settings say. `HttpClient`
+      // does not upgrade a socket a factory returns, so the TLS
+      // handshake (platform trust, host-name check against the real host)
+      // is done here, on the socket the test opened.
+      client.findProxy = (_) => 'DIRECT';
+      client.connectionFactory = (uri, proxyHost, proxyPort) async =>
+          ConnectionTask.fromSocket(
+            open(host).then(
+              (socket) => SecureSocket.secure(
+                socket,
+                host: host.host,
+                context: context,
+              ),
+            ),
+            () {},
+          );
+    }
+    return client;
+  }
+
+  /// Only the allowlist, plus the user's own bearer token on the API host.
+  Map<String, dynamic> _headers(Map<String, dynamic> raw) {
+    final out = <String, dynamic>{};
+    for (final e in raw.entries) {
+      final name = e.key.toLowerCase();
+      if (_allowedHeaders.contains(name)) {
+        out[e.key] = e.value;
+      } else if (name == 'authorization' &&
+          host == PublicHost.tmdbApi &&
+          e.value is String &&
+          (e.value as String).startsWith('Bearer ') &&
+          (e.value as String).length > 'Bearer '.length) {
+        out[e.key] = e.value;
+      }
+    }
+    return out;
+  }
+
+  static bool _secretParam(String name) {
+    final n = name.toLowerCase().replaceAll(RegExp('[-_]'), '');
+    return n.contains('key') || n.contains('token') || n.contains('auth');
+  }
+
+  void _checkFirstHop(RequestOptions options, Uri uri) {
+    final method = options.method.toUpperCase();
+    if (method != 'GET' && method != 'HEAD') {
+      throw _fail(
+        options,
+        const AppError(
+          ErrorCategory.parseError,
+          debugDetail: 'public clients are read-only',
+        ),
+      );
+    }
+    if (uri.scheme == 'http') {
+      throw _fail(options, const AppError(ErrorCategory.cleartextRefused));
+    }
+    if (uri.scheme != 'https') {
+      throw _fail(options, const AppError(ErrorCategory.parseError));
+    }
+    if (!MetadataHosts.allowsRequest(host, uri)) {
+      throw _fail(
+        options,
+        const RedirectRefusedError(
+          RedirectRefusalReason.firstHopOrigin,
+          debugDetail: 'request to a host other than the public host',
+        ),
+      );
+    }
+    if (uri.queryParametersAll.keys.any(_secretParam)) {
+      throw _fail(
+        options,
+        const AppError(
+          ErrorCategory.parseError,
+          debugDetail: 'credential in the URL',
+        ),
+      );
+    }
+  }
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    final maxBytes =
+        options.extra[maxResponseBytesKey] as int? ?? limits.maxResponseBytes;
+    final deadline = _Deadline(limits.requestDeadline);
+    var current = options.copyWith(
+      followRedirects: false,
+      headers: _headers(options.headers),
+    );
+    var hops = 0;
+
+    while (true) {
+      final uri = current.uri;
+      if (hops == 0) _checkFirstHop(current, uri);
+
+      final ResponseBody response;
+      try {
+        response = await _io
+            .fetch(current, null, cancelFuture)
+            .timeout(
+              deadline.remaining,
+              onTimeout: () => throw deadline.error(current),
+            );
+      } on Object catch (e) {
+        final cause = e is DioException ? e.error : e;
+        if (cause is HandshakeException || cause is TlsException) {
+          throw _fail(
+            current,
+            const AppError(
+              ErrorCategory.tlsUntrusted,
+              debugDetail: 'TLS handshake failed',
+            ),
+          );
+        }
+        rethrow;
+      }
+      final status = response.statusCode;
+      final location = response.headers['location']?.firstOrNull;
+      if (!_redirectStatuses.contains(status) || location == null) {
+        return _limitBody(response, current, maxBytes, deadline);
+      }
+
+      unawaited(response.stream.listen((_) {}).cancel());
+      final Uri target;
+      try {
+        target = uri.resolve(location);
+      } on FormatException {
+        throw _fail(
+          current,
+          RedirectRefusedError(
+            RedirectRefusalReason.badLocation,
+            status: status,
+          ),
+        );
+      }
+      final relation = RedirectTargetRelation.between(uri, target);
+      final RedirectRefusalReason? refusal;
+      if (target.scheme != 'http' && target.scheme != 'https') {
+        refusal = RedirectRefusalReason.scheme;
+      } else if (target.scheme == 'http') {
+        refusal = RedirectRefusalReason.downgrade;
+      } else if (!MetadataHosts.allowsRequest(host, target)) {
+        refusal = RedirectRefusalReason.offHost;
+      } else if (++hops > limits.maxRedirects) {
+        refusal = RedirectRefusalReason.tooManyHops;
+      } else {
+        refusal = null;
+      }
+      if (refusal != null) {
+        throw _fail(
+          current,
+          RedirectRefusedError(refusal, target: relation, status: status),
+        );
+      }
+      current = current.copyWith(
+        path: target.toString(),
+        queryParameters: <String, dynamic>{},
+      );
+    }
+  }
+
+  @override
+  void close({bool force = false}) => _io.close(force: force);
 }

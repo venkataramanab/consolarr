@@ -10,6 +10,10 @@ import 'package:security/security.dart';
 import 'package:test_harness/test_harness.dart';
 
 class _Factory implements SecureHttpClientFactory {
+  @override
+  Dio createPublic(PublicHost host) =>
+      throw UnsupportedError('no public hosts in this test');
+
   _Factory(this.adapter);
   final HttpClientAdapter adapter;
   final List<RequestOptions> seen = [];
