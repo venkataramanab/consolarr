@@ -151,7 +151,7 @@ else
 fi
 
 # --- 6. contents: write only where a tag may be made -----------------------
-if ! bash tools/ci/check_contents_write.sh .github/workflows; then
+if [ -d .github/workflows ] && ! bash tools/ci/check_contents_write.sh .github/workflows; then
   fail=1
 fi
 
