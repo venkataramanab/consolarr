@@ -4,32 +4,45 @@ import 'package:arr_api/src/json_read.dart';
 import 'package:core/core.dart';
 
 /// Artwork kinds the app uses (shared by Sonarr and Radarr).
-enum ArrImageType { poster, banner, fanart, cover, unknown }
+enum ArrImageType { poster, banner, fanart, cover, headshot, unknown }
 
 ArrImageType _imageType(String? v) => switch (v) {
   'poster' => ArrImageType.poster,
   'banner' => ArrImageType.banner,
   'fanart' => ArrImageType.fanart,
   'cover' => ArrImageType.cover,
+  'headshot' => ArrImageType.headshot,
   _ => ArrImageType.unknown,
 };
 
-/// One artwork reference. Only the server-relative [url] is kept; the
-/// third-party `remoteUrl` is deliberately dropped so the app never contacts
-/// other hosts.
+/// One artwork reference.
+///
+/// [url] is the server-relative route the app loads through the user's own
+/// server. [remoteUrl] is the third-party address the server itself got the
+/// image from; it is **untrusted text** and is never requested by itself:
+/// only the opt-in public image path may use it, and only after
+/// `MetadataHosts.imageUri` accepted it (see `publicArtworkUriFor`).
 class ArrImage {
-  const ArrImage({required this.type, this.url});
+  const ArrImage({required this.type, this.url, this.remoteUrl});
 
   factory ArrImage.fromJson(Map<String, Object?> json) => ArrImage(
     type: _imageType(JsonRead.string(json, 'coverType')),
     url: JsonRead.string(json, 'url'),
+    remoteUrl: JsonRead.string(json, 'remoteUrl'),
   );
 
   final ArrImageType type;
   final String? url;
 
+  /// The server's third-party source of the image, as sent. Untrusted.
+  final String? remoteUrl;
+
+  /// The cache format. [remoteUrl] is left out on purpose: a third-party
+  /// address is never written to disk (the cache only serves server routes).
   Map<String, Object?> toJson() => {'coverType': type.name, 'url': url};
 
+  /// Equality is the cached identity (type and route): [remoteUrl] is not
+  /// cached, so a model read back from the cache equals the one it came from.
   @override
   bool operator ==(Object other) =>
       other is ArrImage && other.type == type && other.url == url;

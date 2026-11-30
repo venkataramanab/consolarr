@@ -231,3 +231,34 @@ Uri? posterSizeVariantUri(Uri poster, int height) {
     pathSegments: [...segments.take(segments.length - 1), 'poster-$height.jpg'],
   );
 }
+
+/// The public image to load **instead of** the server's own route, for the
+/// opt-in Enhanced metadata setting; `null` when there is none.
+///
+/// Only an image whose server route is the UI-only `MediaCoverProxy` (a
+/// lookup result that is not added yet, a cast photo) qualifies: the server
+/// cannot serve it to an API key, and every other image keeps loading through
+/// the user's server. The address is the server's `remoteUrl`, accepted only
+/// when `MetadataHosts.imageUri` says it is an https image file on one of the
+/// image hosts. A poster falls back to the `cover`, `banner` and `fanart`
+/// entries like [ArrClientBase.artworkUriFor]; other types do not.
+Uri? publicArtworkUriFor(List<ArrImage> images, ArrImageType type) {
+  Uri? ofType(ArrImageType wanted) {
+    for (final image in images) {
+      if (image.type != wanted) continue;
+      final route = Uri.tryParse(image.url ?? '');
+      if (route == null || !isMediaCoverProxyUri(route)) continue;
+      final remote = MetadataHosts.imageUri(image.remoteUrl);
+      if (remote != null) return remote;
+    }
+    return null;
+  }
+
+  final exact = ofType(type);
+  if (exact != null || type != ArrImageType.poster) return exact;
+  for (final fallback in ArrClientBase._posterFallbacks) {
+    final uri = ofType(fallback);
+    if (uri != null) return uri;
+  }
+  return null;
+}
