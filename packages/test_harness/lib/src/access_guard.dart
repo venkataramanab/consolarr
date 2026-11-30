@@ -58,6 +58,27 @@ base class _RecordingIoOverrides extends IOOverrides {
   }
 }
 
+/// Runs [body] with every `HttpClient` creation recorded in [recorder] (the
+/// same tripwire as [expectNoIoBeforeFirstFrame], for code that is driven
+/// after the first frame). Returns what [body] returns; the caller asserts on
+/// `recorder.events`.
+///
+/// It only observes: it never denies a connection, so a test that expects the
+/// network to be used must still keep real hosts out of reach itself (a
+/// connection seam or a local server).
+Future<T> recordNetworkWhile<T>(
+  AccessRecorder recorder,
+  Future<T> Function() body,
+) async {
+  final previous = HttpOverrides.current;
+  HttpOverrides.global = _RecordingHttpOverrides(recorder);
+  try {
+    return await body();
+  } finally {
+    HttpOverrides.global = previous;
+  }
+}
+
 /// Pumps [app] and fails if anything touched the network or a database
 /// before the first frame was produced (the app must do no work before the
 /// first frame; everything is initialised lazily).
