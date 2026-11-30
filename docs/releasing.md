@@ -8,15 +8,18 @@ owner reviews and publishes it by hand. No agent or contributor ever needs to
 see the signing key.
 
 ```text
-push tag vX.Y.Z  --------------------------+
-                                           v
-Run workflow on main + version -> plan -> create tag (annotated, by the workflow)
-                                           |
-                -> verify (tag on main, matches pubspecs)
-                -> build and sign   (environment "release": manual approval)
-                -> build provenance (attestation)
-                -> draft GitHub Release (APKs, SHA256SUMS.txt, cert digest)
+Run 1: Run workflow on main + version
+       plan -> create tag (annotated) -> dispatch Run 2 on the tag; Run 1 ends
+
+Run 2 (ref refs/tags/vX.Y.Z), or a pushed tag vX.Y.Z:
+       plan -> verify (tag on main, matches pubspecs)
+            -> build and sign   (environment "release": manual approval)
+            -> build provenance (attestation)
+            -> draft GitHub Release (APKs, SHA256SUMS.txt, cert digest)
 ```
+
+Only a run whose ref is the tag builds, signs or publishes. The run on `main`
+never touches the secrets, so the `release` environment stays tag-only.
 
 A release starts either from a terminal (push a tag) or from your phone (Run
 workflow on `main`, typing only the version): see
@@ -107,11 +110,9 @@ On the same page:
 - **Deployment branches and tags:** choose *Selected branches and tags* and add
   a tag rule `v*.*.*`. Jobs that run from anything but a version tag cannot use
   the environment, so the secrets are out of reach of pull requests, forks and
-  other branches. To release from your phone also add the **branch** rule
-  `main` (and no other branch): the run started with *Run workflow* on `main`
-  runs its build job from `main`, not from the tag it creates. The required
-  reviewer (above) still gates every use of the secrets, and `main` only
-  receives reviewed pull requests.
+  every branch, `main` included. **Do not add branches.** Releasing from your
+  phone does not need one: the run on `main` only creates the tag and starts a
+  second run on it, and that second run is what uses the environment.
 - Leave "Allow administrators to bypass" off if you do not need it.
 
 Also restrict who can push tags: **Settings > Rules > Rulesets** > new tag
@@ -130,10 +131,16 @@ before the workflow runs and break the draft step. Let the workflow make the tag
    have finished: the workflow refuses to start while one is pending.
 2. Open the repository, **Actions > Release > Run workflow**.
 3. Set **Branch** to `main`, type the version **without the `v`** (for
-   example `0.1.2`) and tap **Run workflow**.
-4. Open the run and **approve** the `release` deployment (the build job waits
-   for you). Check that the run is the one you started.
-5. When it finishes, open **Releases**, review the **draft** (APKs,
+   example `0.1.2`) and tap **Run workflow**. (This input used to be `-f tag=`
+   in `gh workflow run`; it is now `-f version=`, the version without the `v`.)
+4. **Run 1** checks `main` and its CI, creates the tag and starts **run 2** on
+   the tag, then ends. Its summary names run 2 and links it (best effort; if
+   there is no link, open **Actions > Release** and take the newest run whose
+   branch is the tag).
+5. Open **run 2** and **approve** the `release` deployment there (the build job
+   waits for you). Run 1 never asks for approval. Check that run 2 is for the
+   version you typed.
+6. When run 2 finishes, open **Releases**, review the **draft** (APKs,
    `SHA256SUMS.txt`, `SIGNING-CERT-SHA256.txt`, notes), compare the certificate
    digest with your record, then tap **Publish release**.
 
@@ -155,13 +162,32 @@ jobs; any failure stops the run and nothing is created):
 - the tag `vX.Y.Z` does **not exist yet**. If it does, the run fails with a
   message: use the existing-tag path below instead.
 
-Then the `create-tag` job, the only job with `contents: write`, creates an
-**annotated** tag `vX.Y.Z` (message `Consolarr vX.Y.Z`, tagger
-`github-actions[bot]`) on that exact commit through the API, and the same run
-continues: verify, build and sign (approval), attestation, draft release. A tag
-made with the workflow's token does not start another run, which is why the
-rest of the chain runs in this one. Only one release per version runs at a
-time.
+Then the `create-tag` job creates an **annotated** tag `vX.Y.Z` (message
+`Consolarr vX.Y.Z`, tagger `github-actions[bot]`) on that exact commit through
+the API. It checks the CI checks, the head of `main` and the absent tag once
+more right before writing, and reads the tag back from the tag namespace
+(`git/ref/tags`, never `commits/vX.Y.Z`, which a branch of the same name could
+shadow) to prove it is annotated and points at the verified commit.
+
+A tag made with the workflow's token does not start a run, so the `dispatch`
+job (`actions: write` and nothing else, no checkout, no secrets) runs
+`gh workflow run release.yml --ref vX.Y.Z -f version=X.Y.Z`. Run 1 ends there.
+Run 2 has the ref `refs/tags/vX.Y.Z`, so `plan` reports an existing tag and the
+same path as a pushed tag runs: verify, build and sign (approval), attestation,
+draft release. Only one release per version runs at a time (a shared
+concurrency group; run 2 waits for run 1 to finish, which takes seconds).
+
+**Why run 2's actor is `github-actions[bot]`.** Run 2 is started with the
+workflow's `GITHUB_TOKEN`, so GitHub records the bot as its actor, not you.
+That is deliberate and harmless: the approval gate is the environment's
+required reviewer (you), who is not the actor, and the only inputs are a tag
+that run 1 verified and the version. A `workflow_dispatch` made with
+`GITHUB_TOKEN` does start a run; it is the documented exception to the rule
+that events caused by `GITHUB_TOKEN` do not start new runs (see GitHub's
+[Triggering a workflow, "Triggering a workflow from a workflow"](https://docs.github.com/en/actions/using-workflows/triggering-a-workflow#triggering-a-workflow-from-a-workflow)).
+If the dispatch is ever refused, run 1 fails at `dispatch` with the tag already
+created: start **Release > Run workflow** from the tag yourself (see
+[Rebuilding a tag that exists](#rebuilding-a-tag-that-exists)).
 
 ### Tag ruleset: let GitHub Actions create the tag
 
@@ -170,14 +196,26 @@ blocked too and `create-tag` fails with a rule violation. Add the workflow to
 the ruleset's bypass list: **Settings > Rules > Rulesets**, open the tag
 ruleset, **Bypass list > Add bypass**, choose **GitHub Actions** (the
 `github-actions` integration), save. Keep the restriction for everyone else.
-Also make sure the `release` environment allows the `main` branch (see
-[step 4](#4-protect-the-environment)), or the build job is refused.
+
+**Trade-off.** The bypass is for the GitHub Actions app as a whole, not for one
+workflow: any workflow job with `contents: write` can then create a `v*.*.*`
+tag. A tag alone does not reach the signing secrets (the `release` environment
+needs the tag-only rule, the required reviewer and a run on that tag, and the
+verify job requires the tag to be on `main` and to match the pubspecs), but it
+does start a release run you would have to refuse. So the grants are fenced by
+a CI guard (`tools/ci/check_contents_write.sh`, run by the repo guard and again
+by the release dry run, with negative self-tests): no workflow other than
+`release.yml` may grant `contents: write`, and in `release.yml` only the
+`create-tag` and `publish` jobs may. Review any change to that guard or to a
+workflow's `permissions` as a change to who can create release tags.
 
 ### Rebuilding a tag that exists
 
 If `vX.Y.Z` already exists (a failed run, or you pushed it yourself), run
 **Release > Run workflow** with the **tag as the branch or tag to run from**
-(the same selector as the branch) and the same version. Starting it from `main`
+(the same selector as the branch) and the same version (`gh workflow run
+release.yml --ref vX.Y.Z -f version=X.Y.Z`; the input is `version`, no longer
+`tag`). Starting it from `main`
 is refused when the tag exists, and starting it from the tag is refused when it
 does not match the version. If a draft already exists, delete the draft first
 (keep the tag).
@@ -248,8 +286,12 @@ and break upgrades.
 - Triggers: only version tags and manual runs; never `pull_request`.
 - Permissions: `contents: read` by default; the `plan` job also has
   `checks: read`; the `create-tag` and publish jobs alone have
-  `contents: write`; the provenance job alone has `id-token: write` and
+  `contents: write` (a CI guard enforces it); the `dispatch` job alone has
+  `actions: write`; the provenance job alone has `id-token: write` and
   `attestations: write`.
+- Nothing that touches the signing secrets trusts a branch ref: `verify`,
+  `build`, `attest` and `publish` run only when the run's ref is the tag, and
+  the `release` environment allows only the tag rule.
 - The keystore is decoded to a `600` file in the runner's temp directory, and
   secrets reach scripts only through environment variables. The signing step
   runs before the toolchain setup, so a missing secret fails in seconds.
@@ -282,7 +324,13 @@ and break upgrades.
   tags and missing secrets, and, for the manual run (stages `plan` and
   `create-tag`, with a fake `gh`): a bad version, a version that differs from
   the pubspecs, a run from another ref, a commit that is not the head of
-  `main`, a missing, running or failed required check and a tag that exists.
+  `main`, a missing, running or failed required check (also one reported by a
+  look-alike app, and one that turns red between `plan` and `create-tag`) and
+  a tag that exists. It also covers a lightweight tag and a branch named like
+  the tag (both refused by the tag-namespace read), a run on a branch even
+  with the old `CREATED_SHA`, and the shape of `release.yml` (the dispatch job
+  is `actions: write` only, the build chain runs only on the tag, no
+  `${{ }}` in a `run:` line or block).
   It also fails if a `release.yml` job runs a `tools/release/` script without an
   earlier `actions/checkout` step in the same job (`check_workflow_checkout.sh`,
   with a negative self-test).

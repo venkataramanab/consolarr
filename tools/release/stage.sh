@@ -13,8 +13,8 @@
 # publish), the four signing secrets (prepare), EXPECTED_CERT_SHA256 (verify),
 # SHA, GH_REPO, RECORDED_SUMS_SHA256, RECORDED_CERT_SHA256 (publish).
 # plan: GITHUB_EVENT_NAME, GITHUB_SHA, VERSION (manual runs), GH_TOKEN, GH_REPO.
-# create-tag: SHA, GH_TOKEN, GH_REPO. tag: CREATED_SHA (only when this run
-# created the tag).
+# create-tag: SHA, GH_TOKEN, GH_REPO. Nothing that touches the signing secrets
+# trusts a branch ref: the tag stage requires GITHUB_REF to be the tag itself.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -86,12 +86,12 @@ require_tag_absent() {
 }
 
 # Every required check must have a completed, successful check run of GitHub
-# Actions on the commit passed as $1. A missing, queued, running or failed one
+# Actions (app slug and app id 15368, so a look-alike app cannot satisfy it) on the commit passed as $1. A missing, queued, running or failed one
 # fails.
 require_green_checks() { # <sha>
   local runs name found bad=0
   runs="$(gh api --paginate "repos/${GH_REPO}/commits/${1}/check-runs?per_page=100&filter=latest" \
-    --jq '.check_runs[] | select(.app.slug == "github-actions") | [.name, .status, (.conclusion // "")] | @tsv')" || {
+    --jq '.check_runs[] | select(.app.slug == "github-actions" and .app.id == 15368) | [.name, .status, (.conclusion // "")] | @tsv')" || {
     echo "::error::Could not read the check runs." >&2
     exit 1
   }
@@ -154,6 +154,7 @@ case "$stage" in
     : "${SHA:?}" "${GH_REPO:?}"
     require_valid_sha "$SHA"
     require_main_head "$SHA"
+    require_green_checks "$SHA"
     require_tag_absent
     tag_object="$(gh api -X POST "repos/${GH_REPO}/git/tags" \
       -f tag="$TAG" -f message="Consolarr ${TAG}" -f object="$SHA" -f type=commit \
@@ -162,11 +163,7 @@ case "$stage" in
       --jq .sha)"
     require_valid_sha "$tag_object"
     gh api -X POST "repos/${GH_REPO}/git/refs" -f ref="refs/tags/${TAG}" -f sha="$tag_object" >/dev/null
-    current="$(gh api "repos/${GH_REPO}/commits/${TAG}" --jq .sha)"
-    if [ "$current" != "$SHA" ]; then
-      echo "::error::The new tag does not point at the verified commit." >&2
-      exit 1
-    fi
+    bash "$here/require_tag_commit.sh" "$TAG" "$SHA"
     echo "Created the annotated tag ${TAG} on ${SHA}."
     echo "tag=${TAG}" >> "$output"
     echo "sha=${SHA}" >> "$output"
@@ -174,16 +171,10 @@ case "$stage" in
 
   tag)
     require_valid_tag
-    # The code that runs must be the code at the tag. A manual re-run has to be
-    # started from the tag itself; the one other case is the run that has just
-    # created the tag from main (CREATED_SHA is that run's commit).
-    if [ -n "${CREATED_SHA:-}" ]; then
-      require_valid_sha "$CREATED_SHA"
-      if [ "${GITHUB_REF:-}" != "refs/heads/main" ] || [ "$(git rev-parse "refs/tags/${TAG}^{commit}")" != "$CREATED_SHA" ]; then
-        echo "::error::The created tag does not point at the commit of this run."
-        exit 1
-      fi
-    elif [ "${GITHUB_REF:-}" != "refs/tags/${TAG}" ]; then
+    # The code that runs must be the code at the tag: a pushed tag, or a manual
+    # run started from the tag itself (also the run that create-tag's dispatch
+    # job starts). A run on any branch never gets here.
+    if [ "${GITHUB_REF:-}" != "refs/tags/${TAG}" ]; then
       echo "::error::Run this workflow from the tag ${TAG}."
       exit 1
     fi

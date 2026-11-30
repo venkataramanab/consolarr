@@ -21,6 +21,9 @@
 #     the CLEANROOM_TERMS repository *secret*) appears in file contents or
 #     paths. Skips cleanly when the secret is unavailable (pull requests from
 #     forks never receive secrets).
+#  6. fails if a workflow other than release.yml grants `contents: write`, or a
+#     release.yml job other than create-tag and publish does (GitHub Actions is
+#     on the tag ruleset's bypass list; see tools/ci/check_contents_write.sh).
 #
 # The terms, and the files or lines they match, are NEVER printed: a term hit
 # produces a count only. GitHub masks the secret in logs, but a masked file
@@ -145,6 +148,11 @@ else
     echo "::error::Protected terms appear in ${msg_hits} commit message line(s) (not printed)."
     fail=1
   fi
+fi
+
+# --- 6. contents: write only where a tag may be made -----------------------
+if ! bash tools/ci/check_contents_write.sh .github/workflows; then
+  fail=1
 fi
 
 if [ "$fail" -ne 0 ]; then

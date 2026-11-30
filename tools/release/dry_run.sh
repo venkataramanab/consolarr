@@ -8,7 +8,8 @@
 # its order. Each stage runs through `tools/release/stage.sh <stage>`, the exact
 # command line release.yml uses; the script fails if release.yml calls anything
 # else or a stage that is not run here (plan and create-tag, the manual "Run
-# workflow" path, included). Prints digests only. Run from the repository
+# workflow" path, included). Also checks the shape of release.yml that keeps
+# the signing secrets away from a run on a branch, and the contents: write guard. Prints digests only. Run from the repository
 # root with flutter, keytool and apksigner (APKSIGNER) available.
 set -euo pipefail
 
@@ -41,17 +42,44 @@ non_stage_calls() { # <workflow>
 
 command -v jq >/dev/null || { echo "FAIL: jq is required (the fake gh applies the real --jq filters)"; exit 1; }
 
-# No ${{ ... }} expression (inputs, github.event, ...) inside any `run:` line:
-# values reach scripts only through env:.
+# No ${{ ... }} expression (inputs, github.event, ...) inside any `run:`: on
+# the same line, or anywhere in a `run: |` / `run: >` block scalar. Values reach
+# scripts only through env:. Prints "line:text" for each hit.
 run_expressions() { # <workflow>
-  grep -n -E '^[[:space:]]*(-[[:space:]]+)?run:.*\$\{\{' "$1" | grep -v '^[0-9]*:[[:space:]]*#' || true
+  awk '
+    function indent_of(l) { match(l, /^ */); return RLENGTH }
+    block && (/^[[:space:]]*$/ || indent_of($0) > run_indent) {
+      if (index($0, "${{") > 0) print NR ":" $0
+      next
+    }
+    { block = 0 }
+    /^[[:space:]]*#/ { next }
+    /^[[:space:]]*(-[[:space:]]+)?run:/ {
+      if (index($0, "${{") > 0) print NR ":" $0
+      rest = $0; sub(/^[[:space:]]*(-[[:space:]]+)?run:[[:space:]]*/, "", rest)
+      if (rest ~ /^[|>][-+0-9]*[[:space:]]*(#.*)?$/) {
+        block = 1; run_indent = indent_of($0)
+        if ($0 ~ /^[[:space:]]*-[[:space:]]/) { t = $0; sub(/-[[:space:]]+run:.*/, "", t); run_indent = length(t) + 2 }
+      }
+    }
+  ' "$1"
 }
-echo "== release.yml has no expression inside a run: line"
+echo "== release.yml has no expression inside a run: line or block"
 [ -z "$(run_expressions .github/workflows/release.yml)" ] || { echo "FAIL: an expression inside run:"; run_expressions .github/workflows/release.yml; exit 1; }
 printf '        run: echo "${{ inputs.version }}"\n' > "$work/sneaky.yml"
 [ -n "$(run_expressions "$work/sneaky.yml")" ] || { echo "FAIL: an expression inside run: was not flagged"; exit 1; }
+printf '      - run: echo "${{ github.event.head_commit.message }}"\n' > "$work/sneaky.yml"
+[ -n "$(run_expressions "$work/sneaky.yml")" ] || { echo "FAIL: an expression inside - run: was not flagged"; exit 1; }
+# A block scalar: the expression is on a later line.
+for head in '      - run: |' '        run: |' '        run: >-' '        run: |+2'; do
+  printf '%s\n          set -eu\n          echo "${{ inputs.version }}"\n        env:\n          X: 1\n' "$head" > "$work/sneaky.yml"
+  [ -n "$(run_expressions "$work/sneaky.yml")" ] || { echo "FAIL: an expression inside a block scalar was not flagged: ${head}"; exit 1; }
+done
+# Not flagged: an expression in env: after a block, and in a sibling key before it.
+printf '        env:\n          V: ${{ inputs.version }}\n        run: |\n          echo "$V"\n\n          echo ok\n      - name: x\n        with:\n          a: ${{ github.sha }}\n' > "$work/sneaky.yml"
+[ -z "$(run_expressions "$work/sneaky.yml")" ] || { echo "FAIL: an expression in env:/with: was flagged"; exit 1; }
 rm -f "$work/sneaky.yml"
-echo "ok: values reach scripts only through env"
+echo "ok: values reach scripts only through env (block scalars scanned too)"
 
 echo "== release.yml calls only the stages this script runs"
 calls="$(release_mentions .github/workflows/release.yml)"
@@ -110,6 +138,74 @@ expect_fail_msg() { # <what> <text> <command...>
   expect_fail "$what" "$@"
   must_log "$text" "message for: ${what}"
 }
+
+# The lines of one job of a workflow (from "  <job>:" to the next job).
+job_block() { # <workflow> <job>
+  awk -v job="$2" '
+    /^  [A-Za-z0-9_-]+:[[:space:]]*$/ { in_job = ($1 == job ":") }
+    /^[^ #]/ { if ($0 !~ /^jobs:/) in_job = 0 }
+    in_job { print }
+  ' "$1"
+}
+echo "== release.yml: only a run on the tag reaches the secrets"
+wf=.github/workflows/release.yml
+if grep -q 'CREATED_SHA' "$wf" tools/release/stage.sh; then echo "FAIL: CREATED_SHA is still used (a run on a branch must never be trusted)"; exit 1; fi
+verify_job="$(job_block "$wf" verify)"
+build_job="$(job_block "$wf" build)"
+dispatch_job="$(job_block "$wf" dispatch)"
+[ -n "$verify_job" ] && [ -n "$build_job" ] && [ -n "$dispatch_job" ] || { echo "FAIL: job verify, build or dispatch not found in release.yml"; exit 1; }
+grep -qF "needs.plan.outputs.mode == 'existing'" <<<"$verify_job" || { echo "FAIL: verify must run only when mode == 'existing'"; exit 1; }
+grep -q 'create-tag' <<<"$verify_job" && { echo "FAIL: verify must not depend on create-tag"; exit 1; }
+grep -qE '^    needs: verify$' <<<"$build_job" || { echo "FAIL: build must need verify"; exit 1; }
+grep -qE '^    environment: release$' <<<"$build_job" || { echo "FAIL: build must use the release environment"; exit 1; }
+grep -qE '^    needs: build$' <<<"$(job_block "$wf" attest)" || { echo "FAIL: attest must need build"; exit 1; }
+grep -qE '^    needs: \[verify, build, attest\]$' <<<"$(job_block "$wf" publish)" || { echo "FAIL: publish must need verify, build, attest"; exit 1; }
+grep -qE '^    needs: create-tag$' <<<"$dispatch_job" || { echo "FAIL: dispatch must need create-tag"; exit 1; }
+# The dispatch job: actions: write and nothing else, no checkout, no secrets.
+dperm="$(awk '/^    permissions:/ { p = 1; next } p && /^      [a-z-]+:/ { print $1 } p && !/^      / { p = 0 }' <<<"$dispatch_job" | tr '\n' ' ')"
+[ "$dperm" = "actions: " ] || { echo "FAIL: dispatch must have exactly actions: write (has: ${dperm})"; exit 1; }
+grep -qF 'actions: write' <<<"$dispatch_job" || { echo "FAIL: dispatch lacks actions: write"; exit 1; }
+! grep -q 'actions/checkout' <<<"$dispatch_job" || { echo "FAIL: dispatch must not check out the repository"; exit 1; }
+! grep -oE 'secrets\.[A-Za-z_]+' <<<"$dispatch_job" | grep -qv 'secrets.GITHUB_TOKEN' || { echo "FAIL: dispatch must not touch other secrets"; exit 1; }
+grep -qF 'run: gh workflow run release.yml --ref "$TAG" -f version="$VERSION"' <<<"$dispatch_job" || { echo "FAIL: dispatch must run gh workflow run on the tag ref"; exit 1; }
+grep -qF 'TAG: ${{ needs.create-tag.outputs.tag }}' <<<"$dispatch_job" || { echo "FAIL: dispatch must take the tag from create-tag"; exit 1; }
+# Nothing but a tag may reach the release environment: only build uses it.
+[ "$(grep -c -E '^[[:space:]]+environment:' "$wf")" = 1 ] || { echo "FAIL: exactly one job (build) may use an environment"; exit 1; }
+echo "ok: build, attest and publish run only on the tag; dispatch is actions: write only"
+
+echo "== contents: write only in release.yml create-tag and publish"
+bash tools/ci/check_contents_write.sh .github/workflows
+mkdir -p "$work/wfg"
+guard_case() { # <what> <file> <content>   (written into a fresh directory)
+  rm -rf "$work/wfg" && mkdir -p "$work/wfg"
+  cp .github/workflows/release.yml "$work/wfg/release.yml"
+  printf '%s' "$3" > "$work/wfg/$2"
+}
+guard_case "clean" x.yml $'name: x\npermissions:\n  contents: read\njobs:\n  a:\n    permissions:\n      contents: read\n'
+bash tools/ci/check_contents_write.sh "$work/wfg" >/dev/null || { echo "FAIL: a clean workflow was flagged"; exit 1; }
+guard_case "another workflow, job level" x.yml $'name: x\njobs:\n  a:\n    permissions:\n      contents: write\n'
+expect_fail_msg "another workflow with contents: write on a job" "x.yml" bash tools/ci/check_contents_write.sh "$work/wfg"
+guard_case "another workflow, top level" x.yml $'name: x\npermissions:\n  contents: write\njobs:\n  a:\n    runs-on: x\n'
+expect_fail_msg "another workflow with top-level contents: write" "(top level)" bash tools/ci/check_contents_write.sh "$work/wfg"
+guard_case "write-all" x.yml $'name: x\njobs:\n  a:\n    permissions: write-all\n'
+expect_fail "another workflow with write-all" bash tools/ci/check_contents_write.sh "$work/wfg"
+guard_case "inline" x.yaml $'name: x\njobs:\n  a:\n    permissions: { contents: write }\n'
+expect_fail "another workflow with an inline contents: write (.yaml)" bash tools/ci/check_contents_write.sh "$work/wfg"
+# release.yml itself: a third job with contents: write, or a top-level grant.
+python3 -I - .github/workflows/release.yml "$work/wfg/release.yml" <<'PY'
+import sys
+src, dst = sys.argv[1:3]
+text = open(src, encoding="utf-8").read()
+marker = "  dispatch:\n    name: Start the run on the tag\n    needs: create-tag\n    runs-on: ubuntu-24.04\n    timeout-minutes: 10\n"
+assert marker in text
+open(dst, "w", encoding="utf-8").write(text.replace(
+    marker, marker + "    permissions:\n      contents: write\n", 1).replace("    permissions:\n      actions: write\n", "", 1))
+PY
+expect_fail_msg "release.yml: dispatch with contents: write" "dispatch grants contents: write" bash tools/ci/check_contents_write.sh "$work/wfg"
+sed -E '0,/^  contents: read$/s//  contents: write/' .github/workflows/release.yml > "$work/wfg/release.yml"
+expect_fail_msg "release.yml: top-level contents: write" "(top level)" bash tools/ci/check_contents_write.sh "$work/wfg"
+rm -rf "$work/wfg"
+echo "ok: the contents: write guard flags every other grant"
 
 echo "== every release.yml job that runs tools/release/ checks out the repository first"
 bash tools/release/check_workflow_checkout.sh .github/workflows/release.yml
@@ -188,18 +284,16 @@ tag_stage "v${rel_version}" "refs/tags/v${rel_version}" >/dev/null
 grep -q '^sha=[0-9a-f]\{40\}$' "$work/tag-out.txt" || { echo "FAIL: the tag stage did not record the sha"; exit 1; }
 echo "ok: tag on main accepted"
 stages_run+=(tag)
-expect_fail "run from a branch instead of the tag" tag_stage "v${rel_version}" "refs/heads/main"
-# The run that has just created the tag from main (CREATED_SHA set).
+expect_fail_msg "run from a branch instead of the tag" "Run this workflow from the tag" tag_stage "v${rel_version}" "refs/heads/main"
+# CREATED_SHA used to make a run on main trusted; it must have no effect now.
 main_sha="$(gitq rev-parse HEAD)"
-: > "$work/tag-out.txt"
-tag_stage "v${rel_version}" "refs/heads/main" "$main_sha" >/dev/null
-grep -q "^sha=${main_sha}\$" "$work/tag-out.txt" || { echo "FAIL: the tag stage did not record the created sha"; exit 1; }
-echo "ok: tag created by this run from main accepted"
-expect_fail_msg "created tag on another commit than the run's" "does not point at the commit of this run" \
-  tag_stage "v${rel_version}" "refs/heads/main" "$(printf 'c%.0s' $(seq 1 40))"
-expect_fail_msg "created tag, run from another branch" "does not point at the commit of this run" \
+expect_fail_msg "run on main, even with a CREATED_SHA set" "Run this workflow from the tag" \
+  tag_stage "v${rel_version}" "refs/heads/main" "$main_sha"
+expect_fail_msg "run on another branch with a CREATED_SHA set" "Run this workflow from the tag" \
   tag_stage "v${rel_version}" "refs/heads/side" "$main_sha"
-expect_fail "created tag that does not exist" tag_stage "v9.9.9" "refs/heads/main" "$main_sha"
+expect_fail_msg "a pull request ref" "Run this workflow from the tag" tag_stage "v${rel_version}" "refs/pull/1/merge"
+expect_fail_msg "run from a different tag" "Run this workflow from the tag" tag_stage "v${rel_version}" "refs/tags/v9.9.9"
+expect_fail_msg "a tag that does not match the pubspecs (and does not exist)" "does not match version" tag_stage "v9.9.9" "refs/tags/v9.9.9"
 gitq switch -q -c side
 gitq commit -q --allow-empty -m side
 gitq tag -f "v${rel_version}" >/dev/null
@@ -236,6 +330,10 @@ for ((i = 0; i < ${#args[@]}; i++)); do
   esac
 done
 emit() { if [ -n "$jq_expr" ]; then jq -r "$jq_expr"; else cat; fi; }
+case "${1:-} ${2:-}" in
+  "release view") exit 1 ;;
+  "release create") exit 0 ;;
+esac
 [ -z "${FAKE_API_FAIL:-}" ] || exit 1
 case "$method $path" in
   "GET repos/"*"/git/ref/heads/main") printf '{"object":{"sha":"%s"}}' "$FAKE_MAIN_SHA" | emit ;;
@@ -244,14 +342,22 @@ case "$method $path" in
     jq --arg p "refs/tags/${path##*/matching-refs/tags/}" 'map(select(.ref | startswith($p)))' "$FAKE_TAGS_JSON" | emit ;;
   "POST repos/"*"/git/tags") printf '{"sha":"%s"}' "$FAKE_TAG_OBJECT" | emit ;;
   "POST repos/"*"/git/refs") printf '{}' | emit ;;
-  "GET repos/"*"/commits/"*) printf '{"sha":"%s"}' "$FAKE_TAG_SHA" | emit ;;
+  # The tag namespace, read explicitly: the annotated tag object, then its commit.
+  "GET repos/"*"/git/ref/tags/"*)
+    [ -z "${FAKE_REF_MISSING:-}" ] || exit 1
+    printf '{"object":{"type":"%s","sha":"%s"}}' "${FAKE_REF_TYPE:-tag}" "$FAKE_TAG_OBJECT" | emit ;;
+  "GET repos/"*"/git/tags/"*)
+    [ "${path##*/git/tags/}" = "$FAKE_TAG_OBJECT" ] || exit 1
+    printf '{"object":{"type":"commit","sha":"%s"}}' "$FAKE_TAG_SHA" | emit ;;
+  # What a branch named like the tag would answer: must never be asked for.
+  "GET repos/"*"/commits/v"*) printf '{"sha":"%s"}' "$FAKE_TAG_SHA" | emit ;;
   *) echo "fake gh: unexpected call: $*" >&2; exit 1 ;;
 esac
 GH
 chmod +x "$fake2/gh"
 check_names='["Format, analyze, lints, SPDX, l10n","Unit, widget and golden tests","Secrets, dependencies, licences, semgrep, repo guard","Lint workflows","Build consolarr (debug + release size gate)","Build consolarr_play (debug + release size gate)"]'
 jq -n --argjson n "$check_names" \
-  '{check_runs: ($n | map({name: ., status: "completed", conclusion: "success", app: {slug: "github-actions"}}))}' > "$work/checks-ok.json"
+  '{check_runs: ($n | map({name: ., status: "completed", conclusion: "success", app: {slug: "github-actions", id: 15368}}))}' > "$work/checks-ok.json"
 jq -n --arg t "refs/tags/v0.0.1" --arg u "refs/tags/v${rel_version}0" '[{ref: $t}, {ref: $u}]' > "$work/tags-none.json"
 jq -n --arg t "refs/tags/v0.0.1" --arg u "refs/tags/v${rel_version}" '[{ref: $t}, {ref: $u}]' > "$work/tags-has.json"
 dispatch_env=(PATH="$fake2:$PATH" FAKE_GH_LOG="$work/gh2.log" GH_REPO=example/example RUNNER_TEMP="$work"
@@ -317,7 +423,13 @@ checks_with '.check_runs[1].app.slug = "some-other-app"'
 expect_fail_msg "a required check reported by another app" "Required check is missing: Unit, widget and golden tests" \
   dispatch_stage plan FAKE_CHECKS_JSON="$work/checks-bad.json"
 checks_with '.check_runs = []'
-expect_fail "no check runs at all" dispatch_stage plan FAKE_CHECKS_JSON="$work/checks-bad.json"
+checks_with '.check_runs[2].app.id = 1'
+expect_fail_msg "a required check from a look-alike app (right slug, wrong app id)" \
+  "Required check is missing: Secrets, dependencies, licences, semgrep, repo guard" \
+  dispatch_stage plan FAKE_CHECKS_JSON="$work/checks-bad.json"
+checks_with '.check_runs = []'
+expect_fail_msg "no check runs at all" "Required check is missing: Format, analyze, lints, SPDX, l10n" \
+  dispatch_stage plan FAKE_CHECKS_JSON="$work/checks-bad.json"
 expect_fail_msg "the tag already exists" "already exists" dispatch_stage plan FAKE_TAGS_JSON="$work/tags-has.json"
 must_log "with the tag itself chosen" "message points to the existing-tag path"
 if grep -q 'POST' "$work/gh2.log"; then echo "FAIL: the plan stage wrote to the API"; exit 1; fi
@@ -356,12 +468,29 @@ echo "== stage create-tag: negative tests"
 expect_fail_msg "main moved after the plan" "not the current head of main" dispatch_stage create-tag FAKE_MAIN_SHA="$other_sha"
 expect_fail_msg "the tag appeared after the plan" "already exists" dispatch_stage create-tag FAKE_TAGS_JSON="$work/tags-has.json"
 expect_fail_msg "an invalid commit" "Invalid commit" dispatch_stage create-tag SHA='not-a-sha'
-expect_fail "a tag that is not vX.Y.Z" dispatch_stage create-tag TAG='v1.2'
+expect_fail_msg "create-tag with TAG=v1.2" "not of the form vMAJOR.MINOR.PATCH" dispatch_stage create-tag TAG='v1.2'
+# The checks are verified again right before writing (a check can turn red
+# between the plan and this job).
+checks_with '.check_runs[3].conclusion = "failure"'
+expect_fail_msg "a required check turned red after the plan" "has not succeeded: Lint workflows" \
+  dispatch_stage create-tag FAKE_CHECKS_JSON="$work/checks-bad.json"
+checks_with 'del(.check_runs[0])'
+expect_fail_msg "a required check is missing at create-tag" "Required check is missing: Format, analyze, lints, SPDX, l10n" \
+  dispatch_stage create-tag FAKE_CHECKS_JSON="$work/checks-bad.json"
 if grep -q 'POST' "$work/gh2.log"; then echo "FAIL: a tag was written although a check failed"; exit 1; fi
 echo "ok: nothing written when a check fails"
 expect_fail_msg "the new tag points elsewhere" "does not point at the verified commit" \
   dispatch_stage create-tag FAKE_TAG_SHA="$other_sha"
-rm -rf "$prepo" "$work"/checks-*.json "$work"/tags-*.json
+# The tag is read back from the tag namespace, never as commits/<tag>.
+: > "$work/gh2.log"
+expect_fail_msg "the new ref is a lightweight tag" "not an annotated tag" dispatch_stage create-tag FAKE_REF_TYPE=commit
+expect_fail_msg "the tag cannot be read (a branch named like the tag does not stand in)" "Could not read the tag" \
+  dispatch_stage create-tag FAKE_REF_MISSING=1
+dispatch_stage create-tag >/dev/null
+if grep -q '/commits/v' "$work/gh2.log"; then echo "FAIL: the tag was read as commits/<tag> (a branch could shadow it)"; exit 1; fi
+grep -q 'git/ref/tags/' "$work/gh2.log" || { echo "FAIL: the tag was not read from git/ref/tags"; exit 1; }
+echo "ok: the tag is read from git/ref/tags, annotated, pointing at the verified commit"
+rm -rf "$prepo" "$work"/checks-bad.json
 
 echo "== generate throwaway keystore"
 # Random passwords containing a backslash, to prove key.properties escaping.
@@ -461,21 +590,8 @@ done
 ls "$work/debug-info"
 
 echo "== stage publish (with a fake gh): checks, then the draft release"
-fake="$work/fakebin"
-mkdir -p "$fake" "$work/pub"
-cat > "$fake/gh" <<'GH'
-#!/usr/bin/env bash
-# Fake gh: records calls; FAKE_TAG_SHA is what the tag "points at" now.
-echo "gh $*" >> "$FAKE_GH_LOG"
-case "$1 $2" in
-  "release view") exit 1 ;;
-  "release create") exit 0 ;;
-  "api --paginate") echo "refs/tags/v0.0.1" ;;
-  "api repos/"*) echo "$FAKE_TAG_SHA" ;;
-  *) exit 0 ;;
-esac
-GH
-chmod +x "$fake/gh"
+fake="$fake2"
+mkdir -p "$work/pub"
 rm -rf "$work/pub/release"
 cp -r "$work/release" "$work/pub/release"
 verified_sha="$(printf 'a%.0s' $(seq 1 40))"
@@ -483,7 +599,8 @@ moved_sha="$(printf 'b%.0s' $(seq 1 40))"
 sums="$(grep '^sums_sha256=' "$GITHUB_OUTPUT" | cut -d= -f2)"
 cert="$(grep '^cert_sha256=' "$GITHUB_OUTPUT" | cut -d= -f2)"
 pub_env=(PATH="$fake:$PATH" FAKE_GH_LOG="$work/gh.log" GH_REPO=example/example
-  SHA="$verified_sha" RECORDED_SUMS_SHA256="$sums" RECORDED_CERT_SHA256="$cert")
+  SHA="$verified_sha" RECORDED_SUMS_SHA256="$sums" RECORDED_CERT_SHA256="$cert"
+  FAKE_TAG_OBJECT="$tag_object" FAKE_TAGS_JSON="$work/tags-none.json")
 root="$(pwd)"
 # The publish stage, run in the staged release directory; VAR=value arguments
 # override the environment above.
@@ -494,6 +611,10 @@ publish_stage() {
 : > "$work/gh.log"
 expect_fail "tag moved after verification" publish_stage FAKE_TAG_SHA="$moved_sha"
 must_log 'Tag moved after verification' "message says the tag moved"
+expect_fail_msg "the tag is lightweight (not annotated)" "not an annotated tag" publish_stage FAKE_TAG_SHA="$verified_sha" FAKE_REF_TYPE=commit
+must_log 'Tag moved after verification' "message says the tag moved (lightweight)"
+expect_fail_msg "only a branch named like the tag exists" "Could not read the tag" publish_stage FAKE_TAG_SHA="$verified_sha" FAKE_REF_MISSING=1
+if grep -q '/commits/v' "$work/gh.log"; then echo "FAIL: the tag was read as commits/<tag>"; exit 1; fi
 if grep -q 'release create' "$work/gh.log"; then echo "FAIL: release created although the tag moved"; exit 1; fi
 
 expect_fail "SHA256SUMS.txt changed between jobs" publish_stage FAKE_TAG_SHA="$verified_sha" \
@@ -507,6 +628,7 @@ expect_fail "an APK changed between jobs" publish_stage FAKE_TAG_SHA="$verified_
 cp "$first" "$first_pub"
 publish_stage FAKE_TAG_SHA="$verified_sha" >/dev/null
 grep -q 'release create v0.0.0 --draft --verify-tag' "$work/gh.log" || { echo "FAIL: no draft release call"; exit 1; }
+if grep -q '/commits/v' "$work/gh.log"; then echo "FAIL: the tag was read as commits/<tag>"; exit 1; fi
 echo "ok: draft release created when the tag and files match"
 stages_run+=(publish)
 

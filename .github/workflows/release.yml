@@ -2,8 +2,11 @@
 #
 # Signed release: builds both flavours, signs them with the release key and
 # creates a DRAFT GitHub Release. The owner reviews and publishes it by hand.
-# Started by pushing a vX.Y.Z tag, or by "Run workflow" on main with a version
-# (the run then creates the tag itself, after checking main and its CI).
+# Started by pushing a vX.Y.Z tag, or by "Run workflow" on main with a version.
+# The run on main only checks main and its CI, creates the annotated tag and
+# starts a second run of this workflow on the tag; that second run (the same
+# path as a pushed tag) is the only one that builds, signs and publishes, so
+# the "release" environment stays tag-only.
 # See docs/releasing.md for the one-time setup (keystore, environment secrets,
 # environment protection) and the release procedure.
 name: Release
@@ -14,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version without the v, e.g. 0.1.2. Run on main to release it (the tag is created for you), or run from the existing tag vX.Y.Z to rebuild it."
+        description: "Version without the v, e.g. 0.1.2. Run on main to release it (the tag is created and a second run on the tag does the build), or run from the existing tag vX.Y.Z to rebuild it."
         required: true
         type: string
 
@@ -65,8 +68,8 @@ jobs:
     if: ${{ needs.plan.outputs.mode == 'create' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    # The only job that can write. A tag made with GITHUB_TOKEN does not start
-    # another workflow run, so the jobs below continue in this run.
+    # Writes the tag. A tag made with GITHUB_TOKEN does not start a workflow
+    # run, so the next job starts the run on the tag explicitly.
     permissions:
       contents: write
     outputs:
@@ -85,12 +88,50 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: bash tools/release/stage.sh create-tag
 
+  dispatch:
+    name: Start the run on the tag
+    needs: create-tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Only this: no checkout, no contents access, no secrets. A workflow_dispatch
+    # made with GITHUB_TOKEN does start a run (the documented exception to the
+    # rule that GITHUB_TOKEN events do not). That second run, on the tag ref,
+    # is the one that reaches the "release" environment.
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      # Validated by the plan job (version) and created by create-tag (tag).
+      TAG: ${{ needs.create-tag.outputs.tag }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Dispatch this workflow on the tag
+        run: gh workflow run release.yml --ref "$TAG" -f version="$VERSION"
+
+      # Best effort: link the second run in the summary.
+      - name: Summary with the run on the tag
+        continue-on-error: true
+        run: |
+          set -u
+          url=''
+          for _ in 1 2 3 4 5 6; do
+            sleep 5
+            url="$(gh api "repos/${GH_REPO}/actions/workflows/release.yml/runs?event=workflow_dispatch&branch=${TAG}&per_page=1" --jq '.workflow_runs[0].html_url // empty' || true)"
+            [ -z "$url" ] || break
+          done
+          {
+            echo "### Release ${TAG}: tag created"
+            echo "The build runs in a second run on the tag, started by github-actions[bot]. Approve the release deployment there."
+            if [ -n "$url" ]; then echo "Second run: ${url}"; else echo "Second run: open Actions, Release, the newest run on ${TAG}."; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
   verify:
     name: Verify tag
-    needs: [plan, create-tag]
-    # create-tag is skipped when the tag already exists (pushed tag, or a run
-    # from the tag); a failed plan or create-tag stops the release.
-    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.create-tag.result == 'success' || needs.create-tag.result == 'skipped') }}
+    needs: plan
+    # Only the run on the tag (a pushed tag, or a dispatch on the tag ref). The
+    # run on main ends at the dispatch job and never reaches the secrets.
+    if: ${{ needs.plan.outputs.mode == 'existing' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
@@ -104,9 +145,6 @@ jobs:
 
       - name: Tag is on main and matches the pubspec versions
         id: check
-        env:
-          # Set only when this run created the tag.
-          CREATED_SHA: ${{ needs.create-tag.outputs.sha }}
         run: bash tools/release/stage.sh tag
 
   build:
