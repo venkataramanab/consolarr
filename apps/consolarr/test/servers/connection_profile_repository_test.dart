@@ -115,6 +115,41 @@ void main() {
   };
 
   group('names', () {
+    test('invisible and bidirectional characters are refused', () {
+      final codes = [
+        0x061c,
+        0x180e,
+        0x200b,
+        0x200c,
+        0x200d,
+        0x2060,
+        0x2061,
+        0x2062,
+        0x2063,
+        0x2064,
+        0xfeff,
+      ];
+      for (final code in codes) {
+        final c = String.fromCharCode(code);
+        expect(
+          checkProfileName('a${c}b').problem,
+          ProfileNameProblem.controlCharacter,
+          reason: code.toRadixString(16),
+        );
+        // A name of nothing visible is never accepted, in any combination.
+        expect(
+          checkProfileName(c).name,
+          isNull,
+          reason: code.toRadixString(16),
+        );
+        expect(checkProfileName(' $c$c ').name, isNull);
+      }
+      expect(
+        checkProfileName(codes.map(String.fromCharCode).join()).name,
+        isNull,
+      );
+    });
+
     test('are trimmed, 1 to 40 characters, with no control characters', () {
       expect(checkProfileName('  Home  ').name, 'Home');
       expect(checkProfileName('').problem, ProfileNameProblem.empty);

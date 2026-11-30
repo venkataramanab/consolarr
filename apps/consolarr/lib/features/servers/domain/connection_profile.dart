@@ -68,12 +68,17 @@ ProfileNameCheck checkProfileName(String raw) {
 bool _isControl(int r) =>
     r < 0x20 ||
     (r >= 0x7f && r <= 0x9f) ||
-    r == 0x200e ||
-    r == 0x200f ||
+    // Invisible and bidirectional characters: a name made only of these would
+    // look empty, and they can reorder or hide the text around them.
+    r == 0x061c ||
+    r == 0x180e ||
+    (r >= 0x200b && r <= 0x200f) ||
     r == 0x2028 ||
     r == 0x2029 ||
     (r >= 0x202a && r <= 0x202e) ||
-    (r >= 0x2066 && r <= 0x2069);
+    (r >= 0x2060 && r <= 0x2064) ||
+    (r >= 0x2066 && r <= 0x2069) ||
+    r == 0xfeff;
 
 /// What happens to the servers of a profile that is deleted.
 sealed class ProfileDeletion {
