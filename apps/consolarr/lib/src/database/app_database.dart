@@ -145,5 +145,7 @@ class AppDatabase extends _$AppDatabase {
       await ensureDefaultProfile(this);
     },
     onUpgrade: (m, from, to) => runMigrations(m, this, from, to),
+    // Self-heal: at least one profile, and no server with an unknown one.
+    beforeOpen: (details) => healProfiles(this),
   );
 }

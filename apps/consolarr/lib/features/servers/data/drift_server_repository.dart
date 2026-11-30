@@ -221,26 +221,37 @@ class DriftServerRepository implements ServerRepository {
       }
     }
     final sortOrder = existing?.sortOrder ?? await _nextSortOrder();
-    final profileId = existing?.connectionProfileId ?? await _scope.activeId();
-
-    await _db
-        .into(_db.serverRows)
-        .insertOnConflictUpdate(
-          ServerRowsCompanion.insert(
-            id: id,
-            name: profile.name,
-            kind: profile.kind.name,
-            address: profile.address.toString(),
-            alternateAddress: Value(profile.alternateAddress?.toString()),
-            pathPrefix: Value(profile.pathPrefix),
-            authMode: profile.authMode.name,
-            headerNames: Value(profile.headerNames.join('\n')),
-            allowCleartext: Value(profile.allowCleartext),
-            sortOrder: Value(sortOrder),
-            isStartup: Value(existing?.isStartup ?? false),
-            connectionProfileId: Value(profileId),
-          ),
-        );
+    // The profile is resolved and the row written in one transaction, so a
+    // profile deleted in between cannot leave the server with a dangling id:
+    // a gone profile falls back to the first one.
+    await _db.transaction(() async {
+      var profileId = existing?.connectionProfileId;
+      if (profileId != null) {
+        final stillThere = await (_db.select(
+          _db.connectionProfileRows,
+        )..where((r) => r.id.equals(profileId!))).getSingleOrNull();
+        if (stillThere == null) profileId = null;
+      }
+      profileId ??= await _scope.activeId();
+      await _db
+          .into(_db.serverRows)
+          .insertOnConflictUpdate(
+            ServerRowsCompanion.insert(
+              id: id,
+              name: profile.name,
+              kind: profile.kind.name,
+              address: profile.address.toString(),
+              alternateAddress: Value(profile.alternateAddress?.toString()),
+              pathPrefix: Value(profile.pathPrefix),
+              authMode: profile.authMode.name,
+              headerNames: Value(profile.headerNames.join('\n')),
+              allowCleartext: Value(profile.allowCleartext),
+              sortOrder: Value(sortOrder),
+              isStartup: Value(existing?.isStartup ?? false),
+              connectionProfileId: Value(profileId),
+            ),
+          );
+    });
 
     await _writeSecrets(profile, draft.credentials, existing?.profile);
     await _bumpRevision(id);

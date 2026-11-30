@@ -226,48 +226,73 @@ class DriftConnectionProfileRepository implements ConnectionProfileRepository {
     )..where((r) => r.key.like('$prefix%') & r.value.isIn(serverIds))).go();
   }
 
+  /// Why [servers] cannot be applied when deleting [id] given the current
+  /// [profiles], or `null` when the delete may go ahead.
+  static ProfileDeleteOutcome? _refusal(
+    List<ConnectionProfileRow> profiles,
+    String id,
+    ProfileDeletion servers,
+  ) {
+    if (!profiles.any((r) => r.id == id)) {
+      return ProfileDeleteOutcome.unknownProfile;
+    }
+    if (profiles.length == 1) return ProfileDeleteOutcome.lastProfile;
+    if (servers is MoveServersTo &&
+        (servers.profileId == id ||
+            !profiles.any((r) => r.id == servers.profileId))) {
+      return ProfileDeleteOutcome.invalidTarget;
+    }
+    return null;
+  }
+
   @override
   Future<ProfileDeleteOutcome> delete(
     String id,
     ProfileDeletion servers,
   ) async {
-    final profiles = await _rows();
-    if (!profiles.any((r) => r.id == id)) {
-      return ProfileDeleteOutcome.unknownProfile;
-    }
-    if (profiles.length == 1) return ProfileDeleteOutcome.lastProfile;
-    final target = switch (servers) {
-      MoveServersTo(:final profileId) => profileId,
-      DeleteServers() => null,
-    };
-    if (servers is MoveServersTo &&
-        (target == id || !profiles.any((r) => r.id == target))) {
-      return ProfileDeleteOutcome.invalidTarget;
-    }
+    // A pre-check, so the per-server deletion below never runs for a delete
+    // that is refused anyway. It is not authoritative: another delete can land
+    // before the transaction, which checks again.
+    final early = _refusal(await _rows(), id, servers);
+    if (early != null) return early;
 
-    final serverIds = [
-      for (final r in await (_db.select(
-        _db.serverRows,
-      )..where((r) => r.connectionProfileId.equals(id))).get())
-        r.id,
-    ];
     if (servers is DeleteServers) {
       // The one existing deletion path: secrets, pins, markers, cache, state.
+      final serverIds = [
+        for (final r in await (_db.select(
+          _db.serverRows,
+        )..where((r) => r.connectionProfileId.equals(id))).get())
+          r.id,
+      ];
       for (final serverId in serverIds) {
         await _servers.delete(serverId);
       }
     }
 
-    await _db.transaction(() async {
+    return _db.transaction(() async {
+      // Authoritative: read and check again inside the transaction, so two
+      // deletes at once cannot both pass on a stale list.
+      final profiles = await _rows();
+      final refused = _refusal(profiles, id, servers);
+      if (refused != null) return refused;
+      final target = switch (servers) {
+        MoveServersTo(:final profileId) => profileId,
+        DeleteServers() => null,
+      };
       if (target != null) {
+        final serverIds = [
+          for (final r in await (_db.select(
+            _db.serverRows,
+          )..where((r) => r.connectionProfileId.equals(id))).get())
+            r.id,
+        ];
         for (final serverId in serverIds) {
           await moveServer(serverId, target);
         }
       }
       // Servers that appeared while deleting (a concurrent save) are not
-      // orphaned: they join the first remaining profile.
-      final remaining = profiles.where((r) => r.id != id).toList();
-      final fallback = target ?? remaining.first.id;
+      // orphaned: they join the target, else the first remaining profile.
+      final fallback = target ?? profiles.firstWhere((r) => r.id != id).id;
       await (_db.update(_db.serverRows)
             ..where((r) => r.connectionProfileId.equals(id)))
           .write(ServerRowsCompanion(connectionProfileId: Value(fallback)));
@@ -300,7 +325,7 @@ class DriftConnectionProfileRepository implements ConnectionProfileRepository {
       if (stored?.value == id) {
         await _putState(ProfileStateKeys.startup, ProfileStateKeys.startupLast);
       }
+      return ProfileDeleteOutcome.deleted;
     });
-    return ProfileDeleteOutcome.deleted;
   }
 }

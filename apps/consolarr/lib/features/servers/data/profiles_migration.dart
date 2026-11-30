@@ -82,3 +82,21 @@ Future<void> adoptLegacyProfileState(AppDatabase db) async {
     "VALUES ('profiles.active', '$defaultProfileId')",
   );
 }
+
+/// Repairs what must always hold: at least one profile exists, and every
+/// server's profile id names one. An empty table gets the built-in profile
+/// back; a server whose profile is gone joins the first profile (by order).
+/// Run when the database is opened, not on every read; it changes nothing on a
+/// healthy database.
+Future<void> healProfiles(AppDatabase db) => db.transaction(() async {
+  final any = await db
+      .customSelect('SELECT 1 FROM connection_profile_rows LIMIT 1')
+      .get();
+  if (any.isEmpty) await ensureDefaultProfile(db);
+  await db.customStatement(
+    'UPDATE server_rows SET connection_profile_id = ('
+    'SELECT id FROM connection_profile_rows ORDER BY sort_order, id LIMIT 1) '
+    'WHERE connection_profile_id NOT IN '
+    '(SELECT id FROM connection_profile_rows)',
+  );
+});
