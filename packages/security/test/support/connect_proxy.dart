@@ -9,7 +9,8 @@ import 'dart:io';
 /// A test-only way to put a local TLS server behind a real host name without
 /// touching the production client: the `HttpClient` under test still builds
 /// its own `SecurityContext` and does its own handshake (host-name check
-/// included) over the tunnel. Pair it with [runWithProxy].
+/// included) over the tunnel. A client finds it through the standard
+/// `https_proxy` environment variable (see `production_path_probe.dart`).
 class ConnectProxy {
   ConnectProxy._(this._server, this.targetPort);
 
@@ -70,11 +71,3 @@ class ConnectProxy {
     await _server.close();
   }
 }
-
-/// Runs [body] with every `HttpClient` created inside it routed through
-/// [proxy] (the process-wide proxy lookup only; no certificate handling).
-Future<T> runWithProxy<T>(ConnectProxy proxy, Future<T> Function() body) =>
-    HttpOverrides.runZoned(
-      body,
-      findProxyFromEnvironment: (_, _) => 'PROXY 127.0.0.1:${proxy.port}',
-    );

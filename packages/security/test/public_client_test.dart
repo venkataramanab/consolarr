@@ -23,6 +23,48 @@ Future<AppError> _failure(Future<Object?> call) async {
   fail('expected a failure');
 }
 
+/// One request of the production public client (no test connect) to
+/// `image.tmdb.org`, through a local tunnel to [s], in a child process (see
+/// `production_path_probe.dart`). Returns the failure category code, or
+/// `ok <status>`.
+Future<String> _production(
+  TestServer s, {
+  List<int>? publicRoots,
+  List<int>? serverRoots,
+  List<String>? requested,
+}) async {
+  final proxy = await ConnectProxy.start(s.port);
+  final dir = Directory.systemTemp.createTempSync('probe');
+  try {
+    String path(List<int>? pem, String name) {
+      if (pem == null) return '-';
+      return (File('${dir.path}/$name')..writeAsBytesSync(pem)).path;
+    }
+
+    final tunnel = 'http://127.0.0.1:${proxy.port}';
+    final r = await Process.run(
+      Platform.resolvedExecutable,
+      [
+        'test/support/production_path_probe.dart',
+        path(publicRoots, 'public.pem'),
+        path(serverRoots, 'server.pem'),
+      ],
+      environment: {
+        'https_proxy': tunnel,
+        'HTTPS_PROXY': tunnel,
+        'no_proxy': '',
+        'NO_PROXY': '',
+      },
+    );
+    expect(r.exitCode, 0, reason: '${r.stderr}');
+    requested?.addAll(proxy.requested);
+    return (r.stdout as String).trim();
+  } finally {
+    dir.deleteSync(recursive: true);
+    await proxy.close();
+  }
+}
+
 void main() {
   late CertFactory certs;
   late TestCa ca;
@@ -397,29 +439,29 @@ void main() {
       expect(s.seen, isEmpty);
     });
 
-    for (final viaTunnel in [false, true]) {
-      test('a CA trusted for servers is not trusted for a public host '
-          '(${viaTunnel ? 'production TLS path' : 'test connect'})', () async {
-        // The server-side extra roots exist only for unpinned servers.
-        final s = await serve();
-        final proxy = await ConnectProxy.start(s.port);
-        addTearDown(proxy.close);
-        final f = DefaultSecureHttpClientFactory(
-          pins: InMemoryPinStore(),
-          additionalTrustedRootsPem: ca.pemBytes,
-          publicConnect: viaTunnel
-              ? null
-              : (_) => Socket.connect('127.0.0.1', s.port),
-        );
-        Future<Object?> call() =>
-            f.createPublic(PublicHost.tmdbImages).getUri<Object>(imageUri());
-        final err = await _failure(
-          viaTunnel ? runWithProxy(proxy, call) : call(),
-        );
-        expect(err.category, ErrorCategory.tlsUntrusted);
-        expect(s.seen, isEmpty);
-      });
-    }
+    test('a CA trusted for servers is not trusted for a public host', () async {
+      // The server-side extra roots exist only for unpinned servers.
+      final s = await serve();
+      final f = DefaultSecureHttpClientFactory(
+        pins: InMemoryPinStore(),
+        additionalTrustedRootsPem: ca.pemBytes,
+        publicConnect: (_) => Socket.connect('127.0.0.1', s.port),
+      );
+      final err = await _failure(
+        f.createPublic(PublicHost.tmdbImages).getUri<Object>(imageUri()),
+      );
+      expect(err.category, ErrorCategory.tlsUntrusted);
+      expect(s.seen, isEmpty);
+    });
+
+    test('the same holds on the production TLS path', () async {
+      final s = await serve();
+      expect(
+        await _production(s, serverRoots: ca.pemBytes),
+        ErrorCategory.tlsUntrusted.code,
+      );
+      expect(s.seen, isEmpty);
+    });
 
     test('the same CA still works for a server profile', () async {
       // Guards the test above: the roots are real, only public ignores them.
@@ -474,31 +516,15 @@ void main() {
   });
 
   group('trust, production TLS path (no test connect)', () {
-    /// The factory exactly as the app builds it (no `publicConnect`): the
-    /// `HttpClient`, its `SecurityContext` and its handshake are production
-    /// code. Only the route to the local server is the harness's tunnel.
-    Future<AppError?> viaTunnel(TestServer s, {List<int>? trustedRoots}) async {
-      final proxy = await ConnectProxy.start(s.port);
-      addTearDown(proxy.close);
-      final dio = DefaultSecureHttpClientFactory(
-        pins: InMemoryPinStore(),
-        publicTestRootsPem: trustedRoots,
-      ).createPublic(PublicHost.tmdbImages);
-      try {
-        await runWithProxy(proxy, () => dio.getUri<Object>(imageUri()));
-      } on DioException catch (e) {
-        expect(proxy.requested, ['${MetadataHosts.tmdbImages}:443']);
-        return appErrorFromDio(e);
-      }
-      return null;
-    }
+    // The client is the production one, exactly as the app builds it. Only
+    // the route to the local server is the harness's tunnel.
+    final tls = ErrorCategory.tlsUntrusted.code;
 
     test(
       'a certificate from a CA the system does not know fails closed',
       () async {
         final s = await serve();
-        final err = await viaTunnel(s);
-        expect(err?.category, ErrorCategory.tlsUntrusted);
+        expect(await _production(s), tls);
         expect(s.seen, isEmpty);
       },
     );
@@ -507,15 +533,13 @@ void main() {
       final s = await serve(
         cert: certs.selfSigned(san: 'DNS:${MetadataHosts.tmdbImages}'),
       );
-      final err = await viaTunnel(s);
-      expect(err?.category, ErrorCategory.tlsUntrusted);
+      expect(await _production(s), tls);
       expect(s.seen, isEmpty);
     });
 
     test('a trusted certificate for another name fails closed', () async {
       final s = await serve(cert: ca.issue(san: 'DNS:example.invalid'));
-      final err = await viaTunnel(s, trustedRoots: ca.pemBytes);
-      expect(err?.category, ErrorCategory.tlsUntrusted);
+      expect(await _production(s, publicRoots: ca.pemBytes), tls);
       expect(s.seen, isEmpty);
     });
 
@@ -524,8 +548,12 @@ void main() {
       () async {
         // Without this the tests above could pass because the tunnel is broken.
         final s = await serve();
-        final err = await viaTunnel(s, trustedRoots: ca.pemBytes);
-        expect(err, isNull);
+        final requested = <String>[];
+        expect(
+          await _production(s, publicRoots: ca.pemBytes, requested: requested),
+          'ok 200',
+        );
+        expect(requested, ['${MetadataHosts.tmdbImages}:443']);
         expect(s.seen, hasLength(1));
       },
     );
