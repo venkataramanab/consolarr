@@ -49,6 +49,22 @@ void main() {
     await expectNoIoBeforeFirstFrame(tester, const _Quiet());
   });
 
+  test(
+    'recordNetworkWhile sees a client created in the body, and only there',
+    () async {
+      final rec = AccessRecorder();
+      await recordNetworkWhile(rec, () async {});
+      expect(rec.events, isEmpty);
+      await recordNetworkWhile(
+        rec,
+        () async => HttpClient().close(force: true),
+      );
+      expect(rec.events, ['network: HttpClient created']);
+      HttpClient().close(force: true);
+      expect(rec.events, hasLength(1));
+    },
+  );
+
   testWidgets('fails on network use before the first frame', (tester) async {
     await expectTestFailure(
       () => expectNoIoBeforeFirstFrame(tester, const _Network()),

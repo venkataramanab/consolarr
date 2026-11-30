@@ -231,3 +231,43 @@ Uri? posterSizeVariantUri(Uri poster, int height) {
     pathSegments: [...segments.take(segments.length - 1), 'poster-$height.jpg'],
   );
 }
+
+/// The public image to load **instead of** the server's own route, for the
+/// opt-in Enhanced metadata setting; `null` when there is none.
+///
+/// Only an image whose server route is the UI-only `MediaCoverProxy` (a
+/// lookup result that is not added yet, a cast photo) qualifies: the server
+/// cannot serve it to an API key, and every other image keeps loading through
+/// the user's server. The address is the server's `remoteUrl`, accepted only
+/// when `MetadataHosts.imageUri` says it is an https image file on one of the
+/// image hosts.
+///
+/// Only an entry of the **same cover type** is used. Unlike the server route
+/// ([ArrClientBase.artworkUriFor]) there is no fallback from a poster to a
+/// banner or fanart: a wide image in a poster slot is wrong, so the
+/// placeholder shows instead.
+///
+/// A raster image of the TMDB image host is fetched as a sized variant, not
+/// as `original` (see [publicImageSize]).
+Uri? publicArtworkUriFor(List<ArrImage> images, ArrImageType type) {
+  for (final image in images) {
+    if (image.type != type) continue;
+    final route = Uri.tryParse(image.url ?? '');
+    if (route == null || !isMediaCoverProxyUri(route)) continue;
+    final remote = MetadataHosts.imageUri(image.remoteUrl);
+    if (remote == null) continue;
+    final size = publicImageSize(type);
+    return size == null ? remote : MetadataHosts.sizedImageUri(remote, size);
+  }
+  return null;
+}
+
+/// The TMDB size segment fetched for [type]: `w500` for posters and covers,
+/// `w780` for backdrops (fanart and banners), `w185` for headshots, none for
+/// an unknown type. All are listed by the image host's configuration.
+String? publicImageSize(ArrImageType type) => switch (type) {
+  ArrImageType.poster || ArrImageType.cover => 'w500',
+  ArrImageType.fanart || ArrImageType.banner => 'w780',
+  ArrImageType.headshot => 'w185',
+  ArrImageType.unknown => null,
+};
