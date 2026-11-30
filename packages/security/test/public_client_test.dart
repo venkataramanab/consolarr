@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:core/core.dart';
@@ -23,6 +24,43 @@ Future<AppError> _failure(Future<Object?> call) async {
   fail('expected a failure');
 }
 
+/// The `dart` executable. Under `flutter test` (what the workspace runs)
+/// `Platform.resolvedExecutable` is `flutter_tester`, which cannot run a
+/// script, so the Flutter SDK's own `dart` (or the one on the path) is used.
+String _dartExecutable() {
+  final exe = Platform.resolvedExecutable;
+  if (File(exe).uri.pathSegments.last.startsWith('dart')) return exe;
+  final flutter = Platform.environment['FLUTTER_ROOT'];
+  if (flutter != null) {
+    final sdkDart = File('$flutter/bin/cache/dart-sdk/bin/dart');
+    if (sdkDart.existsSync()) return sdkDart.path;
+  }
+  return 'dart';
+}
+
+/// Runs the harness script with a deadline, so a stuck child fails the test
+/// with its output instead of hanging it.
+Future<({int exitCode, String stdout, String stderr})> _runDart(
+  List<String> args, {
+  required Map<String, String> environment,
+}) async {
+  final p = await Process.start(
+    _dartExecutable(),
+    args,
+    environment: environment,
+  );
+  final out = utf8.decodeStream(p.stdout);
+  final err = utf8.decodeStream(p.stderr);
+  final code = await p.exitCode.timeout(
+    const Duration(minutes: 2),
+    onTimeout: () {
+      p.kill(ProcessSignal.sigkill);
+      return -1;
+    },
+  );
+  return (exitCode: code, stdout: await out, stderr: await err);
+}
+
 /// One production-path case: the server to reach and the roots handed to the
 /// factory (see `production_path_probe.dart`).
 typedef _Case = ({TestServer server, List<int>? public, List<int>? servers});
@@ -44,8 +82,7 @@ Future<List<String>> _production(List<_Case> cases) async {
     }
 
     final tunnel = 'http://127.0.0.1:${proxy.port}';
-    final r = await Process.run(
-      Platform.resolvedExecutable,
+    final r = await _runDart(
       [
         'test/support/production_path_probe.dart',
         for (final c in cases) '${path(c.public)},${path(c.servers)}',
@@ -57,10 +94,10 @@ Future<List<String>> _production(List<_Case> cases) async {
         'NO_PROXY': '',
       },
     );
-    expect(r.exitCode, 0, reason: '${r.stderr}');
+    expect(r.exitCode, 0, reason: r.stderr);
     expect(proxy.requested, everyElement('${MetadataHosts.tmdbImages}:443'));
     expect(proxy.requested, hasLength(cases.length));
-    return (r.stdout as String).trim().split('\n');
+    return r.stdout.trim().split('\n');
   } finally {
     dir.deleteSync(recursive: true);
     await proxy.close();
