@@ -11,7 +11,6 @@ import 'package:consolarr/features/servers/domain/server_models.dart';
 import 'package:consolarr/src/cache/payload_cache.dart';
 import 'package:consolarr/src/database/app_database.dart';
 import 'package:core/core.dart';
-import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:security/security.dart';
@@ -179,6 +178,31 @@ void main() {
           );
       final saved = (await servers.save(draft('a'))).valueOrNull!;
       expect(saved.connectionProfileId, defaultProfileId);
+    });
+  });
+
+  group('watchAll', () {
+    test('an active-profile change right after subscribing still re-emits '
+        '(the first active-id value is not dropped blindly)', () async {
+      await servers.save(draft('a'));
+      final work = (await profiles.create('Work')).valueOrNull!.id;
+      await profiles.setActive(work);
+      await servers.save(draft('b'));
+      await profiles.setActive(defaultProfileId);
+
+      final seen = <List<String>>[];
+      final sub = servers.watchAll().listen(
+        (list) => seen.add([for (final e in list) e.profile.name]),
+      );
+      addTearDown(sub.cancel);
+      // Before any value has been delivered.
+      await profiles.setActive(work);
+      await pumpEventQueue();
+      expect(seen.last, ['Server b']);
+      // And no duplicate of the same list for one change.
+      for (var i = 1; i < seen.length; i++) {
+        expect(seen[i], isNot(seen[i - 1]));
+      }
     });
   });
 }

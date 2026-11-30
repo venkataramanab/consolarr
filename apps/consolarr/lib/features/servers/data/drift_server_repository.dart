@@ -53,19 +53,33 @@ class DriftServerRepository implements ServerRepository {
     // Re-read when a server row changes (also the secure-storage reset, which
     // touches the rows to refresh "credentials needed") or when the active
     // profile changes; unrelated app-state writes do not trigger it.
-    final changes = _merge([
-      _db.customSelect('SELECT 1', readsFrom: {_db.serverRows}).watch(),
-      _scope.watchActiveId().skip(1),
+    //
+    // The active-profile stream's first value is not dropped blindly: a change
+    // between subscribing and that value would be lost. Instead each
+    // active-profile value is skipped only when the list was already read for
+    // that very profile.
+    String? readFor;
+    final changes = _merge<String?>([
+      _db
+          .customSelect('SELECT 1', readsFrom: {_db.serverRows})
+          .watch()
+          .map((_) => null),
+      _scope.watchActiveId(),
     ]);
-    return changes.asyncMap((_) async {
-      final profileId = await _scope.activeId();
-      final rows =
-          await (_db.select(_db.serverRows)
-                ..where((r) => r.connectionProfileId.equals(profileId))
-                ..orderBy([(r) => OrderingTerm.asc(r.sortOrder)]))
-              .get();
-      return _entries(rows);
-    });
+    return changes
+        .asyncMap((trigger) async {
+          if (trigger != null && trigger == readFor) return null;
+          final profileId = await _scope.activeId();
+          readFor = profileId;
+          final rows =
+              await (_db.select(_db.serverRows)
+                    ..where((r) => r.connectionProfileId.equals(profileId))
+                    ..orderBy([(r) => OrderingTerm.asc(r.sortOrder)]))
+                  .get();
+          return _entries(rows);
+        })
+        .where((list) => list != null)
+        .cast<List<ServerEntry>>();
   }
 
   @override
@@ -504,10 +518,10 @@ class DriftServerRepository implements ServerRepository {
 }
 
 /// Emits whenever any of [sources] emits (all are listened to together).
-Stream<void> _merge(List<Stream<void>> sources) {
-  late StreamController<void> controller;
-  final subs = <StreamSubscription<void>>[];
-  controller = StreamController<void>(
+Stream<T> _merge<T>(List<Stream<T>> sources) {
+  late StreamController<T> controller;
+  final subs = <StreamSubscription<T>>[];
+  controller = StreamController<T>(
     onListen: () {
       var open = sources.length;
       for (final source in sources) {
