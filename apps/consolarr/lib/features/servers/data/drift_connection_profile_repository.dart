@@ -7,6 +7,7 @@ import 'package:consolarr/features/servers/data/profile_state_keys.dart';
 import 'package:consolarr/features/servers/domain/connection_profile.dart';
 import 'package:consolarr/features/servers/domain/connection_profile_repository.dart';
 import 'package:consolarr/features/servers/domain/server_repository.dart';
+import 'package:consolarr/features/torrents/data/torrents_prefs.dart';
 import 'package:consolarr/src/database/app_database.dart';
 import 'package:core/core.dart';
 import 'package:drift/drift.dart';
@@ -321,6 +322,9 @@ class DriftConnectionProfileRepository implements ConnectionProfileRepository {
       }
       if (activeId == id) {
         await _putState(ProfileStateKeys.active, fallback);
+        // The live torrent kind still shows the deleted profile's choice:
+        // show the fallback profile's own (none when it has none).
+        await TorrentsPrefs(_db).restoreSelectedKindOf(fallback);
       }
       if (stored?.value == id) {
         await _putState(ProfileStateKeys.startup, ProfileStateKeys.startupLast);
