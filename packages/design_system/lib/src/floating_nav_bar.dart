@@ -288,7 +288,8 @@ typedef _Fit = ({List<double> slots, double shrink});
 /// by side even at [_minLabelSize]. Then (six items on a 320dp phone with the
 /// pseudo-locale at a large text scale) the whole bar drops to icons only,
 /// with the full names in the semantics and a tooltip: a half-cut label is
-/// never shown. Labels first keep their size, then shrink down to the floor.
+/// never shown. With a primary action this happens at 320dp in the en_XA
+/// stress locale and at 320dp x2.0 in Arabic; nowhere else. Labels first keep their size, then shrink down to the floor.
 _Fit? _fitLabels(BuildContext context, List<String> labels, double maxWidth) {
   final style = _labelStyle(context);
   final scaler = _labelScaler(context);

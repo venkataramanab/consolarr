@@ -36,6 +36,15 @@ final List<String> _xa = () {
   ];
 }();
 
+/// The rule for a bar with a primary action: icons only (names kept in the
+/// semantics) is allowed at 320dp in en_XA, a synthetic stress locale about
+/// 40% longer than real text, and at 320dp x2.0 in ar. Every other variant,
+/// in every locale, shows all labels whole at or above the 10.5sp floor.
+bool _iconsOnlyAllowed(HarnessVariant v) =>
+    v.size.width == 320 &&
+    (v.locale.countryCode == 'XA' ||
+        (v.textScale == 2.0 && v.locale.languageCode == 'ar'));
+
 HarnessVariant _v(
   Size size,
   double scale,
@@ -72,7 +81,7 @@ void main() {
           ];
           expect(
             shown.length,
-            anyOf(0, labels.length),
+            _iconsOnlyAllowed(v) ? anyOf(0, labels.length) : labels.length,
             reason: 'labels must all be whole in $v',
           );
           for (final l in shown) {
@@ -119,6 +128,35 @@ void main() {
         },
       );
     }
+
+    testWidgets('320dp x1.0 en_XA: icons only, names kept in semantics', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final v = _v(const Size(320, 568), 1, 'en', country: 'XA');
+      applyVariantView(tester, v);
+      await tester.pumpWidget(_host(v, sampleBarWithAction(labels: _xa)));
+      await tester.pump();
+      for (final l in _xa) {
+        expect(find.text(l), findsNothing, reason: l);
+        final node = tester.getSemantics(find.bySemanticsLabel(l));
+        expect(node.label, l);
+        expect(node.tooltip, isEmpty, reason: '$l would be read twice');
+      }
+      expectNoFrameworkExceptions(tester);
+      handle.dispose();
+    });
+
+    testWidgets('320dp x1.0 ar: four sections plus Add, labels whole', (
+      tester,
+    ) async {
+      final v = _v(const Size(320, 568), 1, 'ar');
+      applyVariantView(tester, v);
+      await tester.pumpWidget(_host(v, sampleBarWithAction(labels: _ar)));
+      await tester.pump();
+      expectAllLabelsWhole(tester, _ar);
+      expectNoFrameworkExceptions(tester);
+    });
 
     testWidgets('the action keeps a gap to the bar end and its 48dp target', (
       tester,

@@ -41,6 +41,12 @@ Rect paintedRect(WidgetTester tester, String label) {
 
 /// Every label is shown whole, at or above the 10.5sp floor, and neighbours
 /// keep the 4dp gap.
+///
+/// A bar may give way to icons only (names stay in the semantics) when it
+/// cannot do this: for a bar with a primary action that is allowed at 320dp
+/// in en_XA, a synthetic stress locale about 40% longer than real text, and
+/// at 320dp x2.0 in ar. Real locales otherwise always pass this check; the
+/// floor stays 10.5sp.
 void expectAllLabelsWhole(WidgetTester tester, List<String> labels) {
   for (final label in labels) {
     expect(find.text(label), findsOneWidget, reason: '$label is hidden');
