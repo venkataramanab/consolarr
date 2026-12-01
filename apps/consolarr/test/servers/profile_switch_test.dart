@@ -48,6 +48,11 @@ class _Factory implements SecureHttpClientFactory {
     return Dio(BaseOptions(baseUrl: profile.baseUri.toString()))
       ..httpClientAdapter = adapter;
   }
+
+  @override
+  Dio createPublic(PublicHost host) => throw UnimplementedError(
+    'profile switching must never build a public client',
+  );
 }
 
 class _Locked extends Notifier<bool> {
