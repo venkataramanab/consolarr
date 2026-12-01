@@ -59,9 +59,10 @@ current `main` branch is supported. Fixes land on `main`.
     collide), read for each request and never held in a provider, and it
     leaves the device only as an `Authorization: Bearer` header to
     `api.themoviedb.org`: never in a URL or query, a log line, the
-    diagnostics bundle (the saved token is also a known value of the
-    scrubber), an event or a crash payload. "Reset secure storage" deletes
-    it. A `401` stops its use for the rest of the session. A test with a
+    diagnostics bundle (a saved token is always a known value of the
+    scrubber, whenever the secret store is readable and whatever the switch
+    says; reading it makes no request), an event or a crash payload. "Reset
+    secure storage" deletes it. A `401` stops its use for the rest of the session. A test with a
     recording local TLS server and a run-time canary checks every one of
     those places (`apps/consolarr/test/metadata/token_leak_test.dart`).
   - **What leaves the device, and when:** images from `image.tmdb.org` /
@@ -69,9 +70,12 @@ current `main` branch is supported. Fixes land on `main`.
     lookup posters and cast photos), and, only with a token and only while a
     series detail screen is open, `GET /3/find/{tvdb id}`,
     `/3/tv/{id}/credits` and `/3/tv/{id}/videos` on `api.themoviedb.org`
-    (`/3/authentication` only for "Test token"). Those hosts see the IP
-    address, the picture or series id, and the token; never the server
-    address, API keys, searches or library.
+    (`/3/authentication` only for "Test token"). Only `api.themoviedb.org`
+    sees the token, and also the series id. The image hosts
+    (`image.tmdb.org`, `artworks.thetvdb.com`) see the IP address and the
+    image path only, never the token. No host sees the server address, API
+    keys, searches or library. Turning the switch off keeps a saved token
+    (unused); "Remove token" and "Reset secure storage" delete it.
 - CI: gitleaks, osv-scanner, Semgrep, licence checks, SHA-pinned actions and
   least-privilege workflow permissions.
 

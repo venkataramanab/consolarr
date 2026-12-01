@@ -136,18 +136,16 @@ class DiagnosticsBundleNotifier extends AsyncNotifier<DiagnosticsBundle> {
         ..addAll(creds.headers.map((h) => h.value));
     }
     // The user's own TMDB token is a known secret too: it is scrubbed like a
-    // server credential even though nothing logs it (defence in depth).
-    // Only while Enhanced metadata is on: with it off the token is not used
-    // and the keystore is not touched by this screen.
-    if (settings.enhancedMetadata) {
-      try {
-        final tmdb = await ref
-            .read(secretStoreProvider)
-            .read(TmdbToken.secretKey);
-        if (tmdb != null && tmdb.isNotEmpty) known.add(tmdb);
-      } on Object {
-        // An unreadable store has no value to scrub.
-      }
+    // server credential even though nothing logs it (defence in depth). Read
+    // whenever the store is readable, whatever the Enhanced metadata switch
+    // says: the switch off keeps the token saved. No request is made.
+    try {
+      final tmdb = await ref
+          .read(secretStoreProvider)
+          .read(TmdbToken.secretKey);
+      if (tmdb != null && tmdb.isNotEmpty) known.add(tmdb);
+    } on Object {
+      // An unreadable store has no value to scrub.
     }
     // Health that is already resolved (the server list) counts; nothing is
     // started here: a check runs only on the user's tap.

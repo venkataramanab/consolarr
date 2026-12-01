@@ -19,39 +19,41 @@ import '../settings/screens_support.dart';
 /// shared bundle would still not show it, because the saved token is a known
 /// value of the scrubber (like a server credential).
 void main() {
-  testWidgets('a saved TMDB token is scrubbed from the shared diagnostics '
-      'text', (tester) async {
-    final token = 'bt${'k3' * 22}.${DateTime.now().microsecondsSinceEpoch}';
-    final h = ScreenHarness(
-      stored: {
-        SettingsKeys.diagnosticsEnabled: '1',
-        SettingsKeys.enhancedMetadata: '1',
-      },
-    );
-    applyVariantView(tester, wide);
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          ...h.overrides,
-          secretStoreProvider.overrideWithValue(
-            InMemorySecretStore({TmdbToken.secretKey: token}),
-          ),
-        ],
-        child: harnessApp(wide, const DiagnosticsPreviewScreen()),
-      ),
-    );
-    final c = ProviderScope.containerOf(
-      tester.element(find.byType(MaterialApp)),
-    );
-    // A line that (wrongly) carries the token, in a shape no pattern rule
-    // would catch.
-    c.read(diagnosticsLogProvider)
-      ..level = LogLevel.debug
-      ..add(LogLevel.info, 'unexpected value $token end');
-    c.invalidate(diagnosticsBundleProvider);
-    await tester.pumpAndSettle();
-    final text = c.read(diagnosticsBundleProvider).requireValue.text;
-    expect(text, contains('unexpected value'));
-    expect(text, isNot(contains(token)));
-  });
+  for (final on in [true, false]) {
+    testWidgets('a saved TMDB token is scrubbed from the shared diagnostics '
+        'text with Enhanced metadata ${on ? 'on' : 'off'}', (tester) async {
+      final token = 'zq${'k3' * 9}x${DateTime.now().microsecondsSinceEpoch}';
+      final h = ScreenHarness(
+        stored: {
+          SettingsKeys.diagnosticsEnabled: '1',
+          if (on) SettingsKeys.enhancedMetadata: '1',
+        },
+      );
+      applyVariantView(tester, wide);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            ...h.overrides,
+            secretStoreProvider.overrideWithValue(
+              InMemorySecretStore({TmdbToken.secretKey: token}),
+            ),
+          ],
+          child: harnessApp(wide, const DiagnosticsPreviewScreen()),
+        ),
+      );
+      final c = ProviderScope.containerOf(
+        tester.element(find.byType(MaterialApp)),
+      );
+      // A line that (wrongly) carries the token, in a shape no pattern rule
+      // would catch.
+      c.read(diagnosticsLogProvider)
+        ..level = LogLevel.debug
+        ..add(LogLevel.info, 'unexpected value $token end');
+      c.invalidate(diagnosticsBundleProvider);
+      await tester.pumpAndSettle();
+      final text = c.read(diagnosticsBundleProvider).requireValue.text;
+      expect(text, contains('unexpected value'));
+      expect(text, isNot(contains(token)));
+    });
+  }
 }
