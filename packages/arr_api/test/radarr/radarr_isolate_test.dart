@@ -101,6 +101,20 @@ void main() {
       expect(r.valueOrNull?.length, 1200);
     });
 
+    test('credits', () async {
+      final r = await _client(
+        _big(
+          (i) => {
+            'personName': 'Example Person $i ${'x' * 60}',
+            'type': 'cast',
+            'order': i,
+          },
+        ),
+      ).credits(1);
+      expect(r.errorOrNull, isNull);
+      expect(r.valueOrNull?.length, radarrMaxCast);
+    });
+
     test('quality profiles, tags and root folders', () async {
       final profiles = await _client(
         _big((i) => {'id': i, 'name': 'Profile $i ${'x' * 60}'}),

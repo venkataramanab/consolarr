@@ -25,6 +25,9 @@ ParsedRows<RadarrMovie> _parseMovies(String body) => parseMovieList(body);
 ParsedRows<ArrRelease> _parseReleases(String body) =>
     parseArrList(jsonDecode(body), ArrRelease.fromJson);
 
+List<RadarrCredit> _parseCredits(String body) =>
+    parseRadarrCast(jsonDecode(body));
+
 /// A paged `records` envelope, or (older servers) a bare array.
 ArrPage<ArrQueueItem> _parseQueuePage(String body) {
   final decoded = jsonDecode(body);
@@ -343,7 +346,7 @@ class RadarrClient extends ArrClientBase
       uri('api/v3/credit').replace(queryParameters: {'movieId': '$movieId'}),
       options: Options(responseType: ResponseType.plain),
     );
-    return parseRadarrCast(jsonDecode(response.data ?? ''));
+    return decodeOffIsolate(runner, response.data ?? '', _parseCredits);
   });
 
   @override
