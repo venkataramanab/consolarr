@@ -40,6 +40,44 @@ Map<String, Widget Function()> componentSamples() => {
       ],
     ),
   ),
+  'FloatingNavBar (primary action)': sampleBarWithAction,
+  'FloatingNavBar (actions)': sampleActionBar,
+  'GlassDrawer': () => SizedBox(
+    height: 520,
+    child: Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: GlassDrawer(
+        label: 'Main menu',
+        sections: sampleDrawerSections(),
+        header: sampleDrawerHeader,
+        footer: sampleDrawerFooter(),
+      ),
+    ),
+  ),
+  'GlassDrawer (long labels)': () => SizedBox(
+    height: 520,
+    child: Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: GlassDrawer(
+        label: longText,
+        sections: [
+          NavDrawerSection(
+            title: longText,
+            items: [
+              NavDrawerItem(
+                icon: Icons.tv_outlined,
+                selectedIcon: Icons.tv,
+                label: longText,
+                semanticsHint: '2 alerts',
+                badge: const Icon(Icons.circle, size: 8),
+                onTap: () {},
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  ),
   'PosterCard': () => Padding(
     padding: const EdgeInsets.all(16),
     child: SizedBox(
@@ -343,6 +381,104 @@ Map<String, Widget Function()> componentSamples() => {
     child: SwitchRow(title: longText, value: false, onChanged: null),
   ),
 };
+
+/// The drawer's destinations: the top-level services, one selected.
+List<NavDrawerSection> sampleDrawerSections({
+  int selected = 1,
+  void Function(String label)? onTap,
+}) {
+  const names = ['Dashboard', 'Sonarr', 'Radarr', 'Torrents', 'Settings'];
+  const icons = [
+    (Icons.space_dashboard_outlined, Icons.space_dashboard),
+    (Icons.tv_outlined, Icons.tv),
+    (Icons.local_movies_outlined, Icons.local_movies),
+    (Icons.download_outlined, Icons.download),
+    (Icons.settings_outlined, Icons.settings),
+  ];
+  NavDrawerItem item(int i) => NavDrawerItem(
+    icon: icons[i].$1,
+    selectedIcon: icons[i].$2,
+    label: names[i],
+    selected: i == selected,
+    onTap: () => onTap?.call(names[i]),
+  );
+  return [
+    NavDrawerSection(items: [for (var i = 0; i < 4; i++) item(i)]),
+    NavDrawerSection(title: 'App', items: [item(4)]),
+  ];
+}
+
+/// The drawer's optional slots: an app name and a profile footer.
+const sampleDrawerHeader = Padding(
+  padding: EdgeInsets.fromLTRB(24, 16, 24, 8),
+  child: Text('Consolarr'),
+);
+
+Widget sampleDrawerFooter() => SettingsRow(
+  title: 'Home server',
+  subtitle: 'Connected',
+  icon: Icons.dns_outlined,
+  onTap: () {},
+);
+
+/// A short bar: four sections and the primary "Add" action.
+Widget sampleBarWithAction({
+  List<String> labels = const ['Library', 'Calendar', 'Queue', 'Missing'],
+  int selected = 0,
+  String? groupLabel,
+  VoidCallback? onAdd,
+}) => Align(
+  alignment: Alignment.bottomCenter,
+  child: FloatingNavBar(
+    selectedIndex: selected,
+    onSelected: (_) {},
+    groupLabel: groupLabel,
+    destinations: [
+      for (final (i, l) in labels.indexed)
+        FloatingNavDestination(
+          icon: [
+            Icons.tv_outlined,
+            Icons.calendar_month_outlined,
+            Icons.downloading_outlined,
+            Icons.search_off_outlined,
+          ][i % 4],
+          selectedIcon: [
+            Icons.tv,
+            Icons.calendar_month,
+            Icons.downloading,
+            Icons.search_off,
+          ][i % 4],
+          label: l,
+        ),
+    ],
+    primaryAction: FloatingNavAction(
+      icon: Icons.add,
+      label: 'Add',
+      onPressed: onAdd ?? () {},
+    ),
+  ),
+);
+
+/// An action-only bar (Torrents): Limits and the primary Add.
+Widget sampleActionBar({VoidCallback? onLimits, VoidCallback? onAdd}) => Align(
+  alignment: Alignment.bottomCenter,
+  child: FloatingNavBar.actions(
+    groupLabel: 'Torrent actions',
+    actions: [
+      FloatingNavAction(
+        icon: Icons.speed,
+        label: 'Limits',
+        onPressed: onLimits ?? () {},
+      ),
+      FloatingNavAction(
+        icon: Icons.add,
+        label: 'Add',
+        primary: true,
+        onPressed: onAdd ?? () {},
+      ),
+    ],
+  ),
+);
 
 CertificateTrustSheet _trustSheet(CertificateSheetVariant variant) =>
     CertificateTrustSheet(
