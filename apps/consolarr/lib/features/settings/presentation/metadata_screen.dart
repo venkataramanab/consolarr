@@ -210,6 +210,7 @@ class _MetadataScreenState extends ConsumerState<MetadataScreen> {
         _Paragraph(l10n.enhancedMetadataLeavesNever),
         const SizedBox(height: ConsolarrSpacing.md),
         _Heading(l10n.enhancedMetadataTokenHeading),
+        _Paragraph(l10n.enhancedMetadataTokenKept),
         SecretTextField(
           label: l10n.enhancedMetadataTokenLabel,
           showTooltip: l10n.enhancedMetadataTokenShow,

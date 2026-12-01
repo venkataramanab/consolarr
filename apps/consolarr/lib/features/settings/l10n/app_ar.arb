@@ -993,6 +993,10 @@
           }
       }
   },
+  "enhancedMetadataTokenKept": "إيقاف المفتاح لا يحذف المفتاح المحفوظ: يبقى في مخزن المفاتيح الآمن دون استخدام. زر إزالة المفتاح يحذفه.",
+  "@enhancedMetadataTokenKept": {
+    "description": "Paragraph under the token heading: turning Enhanced metadata off keeps a saved token, and only Remove token deletes it."
+  },
   "enhancedMetadataTokenStatusNone": "لا يوجد مفتاح محفوظ. يبقى طاقم المسلسلات والإعلانات متوقفًا.",
   "@enhancedMetadataTokenStatusNone": {
       "description": "Status under the token field when no token is saved."

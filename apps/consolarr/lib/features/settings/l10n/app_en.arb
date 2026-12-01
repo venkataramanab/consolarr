@@ -993,6 +993,10 @@
           }
       }
   },
+  "enhancedMetadataTokenKept": "Turning the switch off does not delete a saved token: it stays in the secure keystore, unused. Remove token deletes it.",
+  "@enhancedMetadataTokenKept": {
+    "description": "Paragraph under the token heading: turning Enhanced metadata off keeps a saved token, and only Remove token deletes it."
+  },
   "enhancedMetadataTokenStatusNone": "No token saved. Series cast and trailers stay off.",
   "@enhancedMetadataTokenStatusNone": {
       "description": "Status under the token field when no token is saved."

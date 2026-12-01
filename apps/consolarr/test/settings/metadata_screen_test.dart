@@ -97,6 +97,17 @@ void main() {
       expect(h.requests, isEmpty);
     });
 
+    testWidgets('says that off keeps the token and Remove token deletes it', (
+      tester,
+    ) async {
+      final l10n = await _en();
+      for (final enabled in [false, true]) {
+        final h = MetadataHarness(enabled: enabled, token: tokenCanary());
+        await _pump(tester, h);
+        expect(find.text(l10n.enhancedMetadataTokenKept), findsOneWidget);
+      }
+    });
+
     testWidgets('turning it on stores the choice; no request, no token read', (
       tester,
     ) async {
