@@ -699,9 +699,25 @@
   "@aboutPrivacyHeading": {
     "description": "Heading of the privacy statement on the About screen."
   },
-  "aboutPrivacyBody": "يتحدث كونسولار مع الخوادم التي تضيفها فقط. ولا يتصل بأي مضيف آخر من تلقاء نفسه. لا يصل إلى غيرها إلا باختيارك: إذا فعّلت تقارير الأعطال أو الاستخدام المجهول في إصدار يتضمن خدمة إبلاغ، أو عند الضغط على رابط. لا تُفتح الروابط إلا عند الضغط عليها، في المتصفح أو في تطبيق الموقع، وكل رابط يُعلم ذلك الموقع بالعنوان الذي فتحته. «الشيفرة المصدرية» و«فتح مشكلة على ⁨GitHub⁩» يفتحان ⁨github.com⁩. وقد يفتح المسلسل ⁨www.imdb.com⁩ أو ⁨thetvdb.com⁩ أو ⁨www.themoviedb.org⁩ أو ⁨www.tvmaze.com⁩. ويفتح مقطع الإعلان عن الفيلم ⁨www.youtube.com⁩. لا يُجمع أي حساب أو هوية.",
+  "aboutPrivacyBody": "يتحدث كونسولار مع الخوادم التي تضيفها فقط. ولا يتصل بأي مضيف آخر من تلقاء نفسه، إلا إذا فعّلت «البيانات الوصفية المحسّنة» في الإعدادات (وهي متوقفة افتراضيًا، وتوصف أدناه).",
   "@aboutPrivacyBody": {
     "description": "Privacy statement on the About screen listing every non-user host the app can contact."
+  },
+  "aboutPrivacyOthers": "ولا يصل إلى غيرها إلا باختيارك: إذا فعّلت تقارير الأعطال أو الاستخدام المجهول في إصدار يتضمن خدمة إبلاغ، أو عند الضغط على رابط.",
+  "@aboutPrivacyOthers": {
+    "description": "Second paragraph of the About privacy statement: the other ways the app reaches a host, all chosen by the user."
+  },
+  "aboutPrivacyLinks": "لا تُفتح الروابط إلا عند الضغط عليها، في المتصفح أو في تطبيق الموقع، وكل رابط يُعلم ذلك الموقع بالعنوان الذي فتحته.",
+  "@aboutPrivacyLinks": {
+    "description": "Third paragraph of the About privacy statement: the hosts a tap on a link can open."
+  },
+  "aboutPrivacyHosts": "«الشيفرة المصدرية» و«فتح مشكلة على ⁨GitHub⁩» يفتحان ⁨github.com⁩. وقد يفتح المسلسل ⁨www.imdb.com⁩ أو ⁨thetvdb.com⁩ أو ⁨www.themoviedb.org⁩ أو ⁨www.tvmaze.com⁩، ويفتح إعلانه ⁨www.youtube.com⁩. ورابط المساعدة في «البيانات الوصفية المحسّنة» يفتح ⁨developer.themoviedb.org⁩. ويفتح مقطع الإعلان عن الفيلم ⁨www.youtube.com⁩. لا يُجمع أي حساب أو هوية.",
+  "@aboutPrivacyHosts": {
+    "description": "Fourth paragraph of the About privacy statement: which site each link opens."
+  },
+  "aboutPrivacyMetadata": "«البيانات الوصفية المحسّنة»، فقط إذا فعّلتها: يحمّل التطبيق الصور التي لا يستطيع خادمك عرضها من \u2068image.tmdb.org\u2069 و\u2068artworks.thetvdb.com\u2069، ولا يسأل \u2068api.themoviedb.org\u2069 عن طاقم المسلسل وإعلانه عند فتحه إلا إذا أضفت مفتاح TMDB الخاص بك. ترى هذه المضيفات عنوان IP الخاص بك والصور أو المسلسلات التي تتصفحها، ولا ترى أبدًا عنوان خادمك أو مفاتيحك. ولا يُرسل المفتاح إلا إلى \u2068api.themoviedb.org\u2069.",
+  "@aboutPrivacyMetadata": {
+    "description": "Second paragraph of the About privacy statement: what Enhanced metadata contacts, and only when it is switched on."
   },
   "aboutOpenFailed": "تعذر فتح المتصفح.",
   "@aboutOpenFailed": {
@@ -886,5 +902,191 @@
   "resetStorageBannerAction": "إعادة تعيين التخزين الآمن…",
   "@resetStorageBannerAction": {
     "description": "Button in the notice that opens the reset confirmation."
+  },
+  "settingsEnhancedMetadataRow": "البيانات الوصفية المحسّنة",
+  "@settingsEnhancedMetadataRow": {
+      "description": "Settings row that opens the Enhanced metadata screen."
+  },
+  "enhancedMetadataValueOff": "متوقف",
+  "@enhancedMetadataValueOff": {
+      "description": "Value of the Enhanced metadata row while the setting is off."
+  },
+  "enhancedMetadataValueOn": "قيد التشغيل",
+  "@enhancedMetadataValueOn": {
+      "description": "Value of the Enhanced metadata row while it is on and a token is saved."
+  },
+  "enhancedMetadataValueNeedsToken": "قيد التشغيل، المفتاح مطلوب",
+  "@enhancedMetadataValueNeedsToken": {
+      "description": "Value of the Enhanced metadata row while it is on but no TMDB token is saved."
+  },
+  "enhancedMetadataValueRejected": "قيد التشغيل، المفتاح مرفوض",
+  "@enhancedMetadataValueRejected": {
+      "description": "Value of the Enhanced metadata row while TMDB did not accept the saved token."
+  },
+  "enhancedMetadataTitle": "البيانات الوصفية المحسّنة",
+  "@enhancedMetadataTitle": {
+      "description": "Title of the Enhanced metadata settings screen."
+  },
+  "enhancedMetadataSwitchTitle": "استخدام خدمات البيانات الوصفية العامة",
+  "@enhancedMetadataSwitchTitle": {
+      "description": "Title of the switch that turns Enhanced metadata on. Off by default."
+  },
+  "enhancedMetadataSwitchSubtitle": "متوقف افتراضيًا. يضيف ملصقات نتائج البحث وصور الممثلين، ومع مفتاح TMDB الخاص بك يضيف طاقم المسلسلات والإعلانات.",
+  "@enhancedMetadataSwitchSubtitle": {
+      "description": "Subtitle of the Enhanced metadata switch."
+  },
+  "enhancedMetadataLeavesHeading": "ما الذي يغادر جهازك",
+  "@enhancedMetadataLeavesHeading": {
+      "description": "Heading of the plain statement of what Enhanced metadata sends and to whom."
+  },
+  "enhancedMetadataLeavesOff": "ما دام هذا الخيار متوقفًا، لا يغادر جهازك شيء سوى الطلبات إلى الخوادم التي أضفتها.",
+  "@enhancedMetadataLeavesOff": {
+      "description": "Statement shown on the Enhanced metadata screen about the off state."
+  },
+  "enhancedMetadataLeavesImages": "الصور: عندما لا يستطيع خادمك عرض ملصق أو صورة ممثل، يطلب التطبيق تلك الصورة من \u2068{imageHost}\u2069 (ومن \u2068{artworkHost}\u2069 لبعض المسلسلات). يرى ذلك المضيف عنوان IP الخاص بك والصورة المطلوبة.",
+  "@enhancedMetadataLeavesImages": {
+      "description": "Statement of what image requests send. Placeholders are host names.",
+      "placeholders": {
+          "imageHost": {
+              "type": "String"
+          },
+          "artworkHost": {
+              "type": "String"
+          }
+      }
+  },
+  "enhancedMetadataLeavesApi": "طاقم المسلسلات والإعلانات: فقط مع المفتاح، وفقط عند فتح مسلسل، يسأل التطبيق \u2068{apiHost}\u2069 عن ذلك المسلسل باستخدام معرّفه من خادمك. يرى ذلك المضيف عنوان IP الخاص بك والمعرّف ومفتاحك.",
+  "@enhancedMetadataLeavesApi": {
+      "description": "Statement of what API requests send. The placeholder is a host name.",
+      "placeholders": {
+          "apiHost": {
+              "type": "String"
+          }
+      }
+  },
+  "enhancedMetadataLeavesNever": "لا يُرسل أبدًا: عنوان خادمك أو مفاتيح API الخاصة بك أو ما تبحث عنه أو بقية مكتبتك.",
+  "@enhancedMetadataLeavesNever": {
+      "description": "Statement of what Enhanced metadata never sends."
+  },
+  "enhancedMetadataTokenHeading": "مفتاح TMDB الخاص بك",
+  "@enhancedMetadataTokenHeading": {
+      "description": "Heading of the TMDB token section."
+  },
+  "enhancedMetadataTokenLabel": "مفتاح الوصول للقراءة",
+  "@enhancedMetadataTokenLabel": {
+      "description": "Label of the field for the TMDB read access token."
+  },
+  "enhancedMetadataTokenShow": "إظهار المفتاح",
+  "@enhancedMetadataTokenShow": {
+      "description": "Tooltip of the button that reveals the typed token."
+  },
+  "enhancedMetadataTokenHide": "إخفاء المفتاح",
+  "@enhancedMetadataTokenHide": {
+      "description": "Tooltip of the button that hides the typed token."
+  },
+  "enhancedMetadataTokenHelper": "يُحفظ في مخزن المفاتيح الآمن فقط. يُرسل إلى \u2068{apiHost}\u2069 فقط، في ترويسة الطلب.",
+  "@enhancedMetadataTokenHelper": {
+      "description": "Helper text under the token field. The placeholder is a host name.",
+      "placeholders": {
+          "apiHost": {
+              "type": "String"
+          }
+      }
+  },
+  "enhancedMetadataTokenStatusNone": "لا يوجد مفتاح محفوظ. يبقى طاقم المسلسلات والإعلانات متوقفًا.",
+  "@enhancedMetadataTokenStatusNone": {
+      "description": "Status under the token field when no token is saved."
+  },
+  "enhancedMetadataTokenStatusSaved": "يوجد مفتاح محفوظ. الصق مفتاحًا جديدًا لاستبداله.",
+  "@enhancedMetadataTokenStatusSaved": {
+      "description": "Status under the token field when a token is saved."
+  },
+  "enhancedMetadataTokenStatusRejected": "لم يقبل TMDB المفتاح المحفوظ. الصق مفتاحًا جديدًا أو أزِله.",
+  "@enhancedMetadataTokenStatusRejected": {
+      "description": "Status under the token field after TMDB refused the saved token."
+  },
+  "enhancedMetadataTokenInvalid": "لا يبدو هذا مفتاح وصول للقراءة.",
+  "@enhancedMetadataTokenInvalid": {
+      "description": "Error under the token field when the text cannot be a token."
+  },
+  "enhancedMetadataSaveToken": "حفظ المفتاح",
+  "@enhancedMetadataSaveToken": {
+      "description": "Button that saves the typed token."
+  },
+  "enhancedMetadataRemoveToken": "إزالة المفتاح",
+  "@enhancedMetadataRemoveToken": {
+      "description": "Button that deletes the saved token."
+  },
+  "enhancedMetadataTestToken": "اختبار المفتاح",
+  "@enhancedMetadataTestToken": {
+      "description": "Button that makes one request to check the token."
+  },
+  "enhancedMetadataTesting": "جارٍ اختبار المفتاح",
+  "@enhancedMetadataTesting": {
+      "description": "Shown while the token test request is running."
+  },
+  "enhancedMetadataTestOk": "قبل TMDB المفتاح.",
+  "@enhancedMetadataTestOk": {
+      "description": "Result of the token test: accepted."
+  },
+  "enhancedMetadataTestRejected": "رفض TMDB المفتاح.",
+  "@enhancedMetadataTestRejected": {
+      "description": "Result of the token test: rejected."
+  },
+  "enhancedMetadataTestUnavailable": "تعذر الوصول إلى TMDB. حاول لاحقًا.",
+  "@enhancedMetadataTestUnavailable": {
+      "description": "Result of the token test: no answer."
+  },
+  "enhancedMetadataTokenSaved": "تم حفظ المفتاح",
+  "@enhancedMetadataTokenSaved": {
+      "description": "Message after the token was saved."
+  },
+  "enhancedMetadataTokenRemoved": "تمت إزالة المفتاح",
+  "@enhancedMetadataTokenRemoved": {
+      "description": "Message after the token was removed."
+  },
+  "enhancedMetadataTokenSaveFailed": "تعذر حفظ المفتاح.",
+  "@enhancedMetadataTokenSaveFailed": {
+      "description": "Message when the secure keystore refused the token."
+  },
+  "enhancedMetadataHelpLink": "كيفية الحصول على مفتاح وصول للقراءة",
+  "@enhancedMetadataHelpLink": {
+      "description": "Link that opens the TMDB page explaining how to get a read access token."
+  },
+  "castHeading": "طاقم التمثيل",
+  "@castHeading": {
+      "description": "Heading of the cast list on a series or movie."
+  },
+  "castMemberSemantics": "\u2068{name}\u2069، \u2068{character}\u2069",
+  "@castMemberSemantics": {
+      "description": "Spoken label of a cast member: the person and the role they play.",
+      "placeholders": {
+          "name": {
+              "type": "String"
+          },
+          "character": {
+              "type": "String"
+          }
+      }
+  },
+  "trailerWatch": "مشاهدة الإعلان",
+  "@trailerWatch": {
+      "description": "Button that opens a series trailer."
+  },
+  "trailerWatchSemantics": "مشاهدة الإعلان، يُفتح في المتصفح أو في تطبيق يوتيوب",
+  "@trailerWatchSemantics": {
+      "description": "Spoken label of the trailer button."
+  },
+  "metadataHintNeedsToken": "أضف مفتاح TMDB الخاص بك في الإعدادات لعرض طاقم هذا المسلسل وإعلانه.",
+  "@metadataHintNeedsToken": {
+      "description": "Small hint on a series when Enhanced metadata is on but no token is saved."
+  },
+  "metadataHintRejected": "لم يقبل TMDB مفتاحك. تحقق منه في الإعدادات.",
+  "@metadataHintRejected": {
+      "description": "Small hint on a series after TMDB refused the token."
+  },
+  "metadataHintAction": "إعدادات البيانات الوصفية المحسّنة",
+  "@metadataHintAction": {
+      "description": "Button of the hint that opens the Enhanced metadata screen."
   }
 }

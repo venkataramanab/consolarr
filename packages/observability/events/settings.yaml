@@ -13,6 +13,7 @@ enums:
       - settings_diagnostics
       - settings_accessibility
       - settings_language
+      - settings_metadata
       - about
   consent_purpose_param:
     dart: ConsentPurposeParam

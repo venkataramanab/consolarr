@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import 'package:consolarr/features/settings/application/settings_providers.dart';
+import 'package:consolarr/features/settings/domain/enhanced_metadata_state.dart';
 import 'package:consolarr/features/settings/domain/language_names.dart';
 import 'package:consolarr/features/settings/presentation/reset_secure_storage.dart';
 import 'package:consolarr/features/settings/presentation/settings_page.dart';
 import 'package:consolarr/features/settings/settings_paths.dart';
 import 'package:consolarr/features/shell/presentation/floating_top_bar_scaffold.dart';
+import 'package:consolarr/src/metadata/tmdb_providers.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -105,6 +107,20 @@ class SettingsScreen extends ConsumerWidget {
                 : l10n.settingsPrivacyRowSubtitle,
             icon: Icons.privacy_tip_outlined,
             onTap: () => context.push(SettingsPaths.privacy),
+          ),
+          SettingsRow(
+            title: l10n.settingsEnhancedMetadataRow,
+            icon: Icons.cloud_outlined,
+            value: enhancedMetadataValue(
+              l10n,
+              enabled: settings.enhancedMetadata,
+              // Read only while the switch is on: with it off the token store
+              // is not touched by the hub.
+              token: settings.enhancedMetadata
+                  ? ref.watch(tmdbTokenProvider).value
+                  : null,
+            ),
+            onTap: () => context.push(SettingsPaths.metadata),
           ),
         ],
       ),
