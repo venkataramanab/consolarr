@@ -12,7 +12,6 @@ import 'package:design_system/src/roles_context.dart';
 import 'package:design_system/src/spacing.dart';
 import 'package:design_system/src/touch_targets.dart';
 import 'package:design_system/src/type_scale.dart';
-import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 
 /// Widest a drawer gets, in dp.
@@ -103,10 +102,10 @@ Future<void> showGlassDrawer({
   final animate = ConsolarrEffects.of(context).animate;
   final opener = FocusManager.instance.primaryFocus;
   final rtl = Directionality.of(context) == TextDirection.rtl;
-  final route = RawDialogRoute<void>(
+  final route = RawDialogRoute<NavDrawerItem>(
     barrierDismissible: true,
     barrierLabel: closeLabel,
-    barrierColor: const Color(0x8A000000),
+    barrierColor: context.roles.scrim,
     transitionDuration: animate
         ? ConsolarrMotion.standard
         : ConsolarrMotion.fast,
@@ -114,23 +113,28 @@ Future<void> showGlassDrawer({
     // otherwise move the whole screen-sized page.
     transitionBuilder: (context, animation, secondary, child) => child,
     pageBuilder: (context, animation, secondary) => themes.wrap(
-      Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: _DrawerTransition(
-          animation: animation,
-          slide: animate,
-          rtl: rtl,
-          child: GlassDrawer(
-            label: label,
-            sections: sections,
-            header: header,
-            footer: footer,
+      _DrawerRouteScope(
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: _DrawerTransition(
+            animation: animation,
+            slide: animate,
+            rtl: rtl,
+            child: GlassDrawer(
+              label: label,
+              sections: sections,
+              header: header,
+              footer: footer,
+            ),
           ),
         ),
       ),
     ),
   );
-  return navigator.push<void>(route).whenComplete(() {
+  // A row pops the route with itself as the result: the future completes
+  // only when the drawer really closed (a vetoed pop leaves it open and runs
+  // nothing), and the row's callback then runs on the revealed screen.
+  return navigator.push<NavDrawerItem>(route).then((item) {
     // Hand focus back to the menu button (or whatever opened the drawer).
     if (opener != null &&
         opener.context != null &&
@@ -138,7 +142,21 @@ Future<void> showGlassDrawer({
         opener.context!.mounted) {
       opener.requestFocus();
     }
+    item?.onTap();
   });
+}
+
+/// Marks the subtree of the drawer route [showGlassDrawer] pushes. Only
+/// there may a row close the drawer: a [GlassDrawer] placed on a page of its
+/// own must never pop that page.
+class _DrawerRouteScope extends InheritedWidget {
+  const _DrawerRouteScope({required super.child});
+
+  static bool of(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<_DrawerRouteScope>() != null;
+
+  @override
+  bool updateShouldNotify(_DrawerRouteScope oldWidget) => false;
 }
 
 class _DrawerTransition extends StatelessWidget {
@@ -196,6 +214,14 @@ class GlassDrawer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    assert(
+      sections.fold<int>(
+            0,
+            (n, s) => n + s.items.where((i) => i.selected).length,
+          ) <=
+          1,
+      'at most one NavDrawerItem may be selected',
+    );
     final roles = context.roles;
     final glass = ConsolarrEffects.of(context).useGlass;
     const radius = BorderRadiusDirectional.horizontal(
@@ -298,27 +324,24 @@ class GlassDrawer extends StatelessWidget {
           glassDrawerMaxWidth,
           constraints.maxWidth - glassDrawerBarrierGap,
         );
-        return CallbackShortcuts(
-          bindings: {
-            const SingleActivator(LogicalKeyboardKey.escape): () =>
-                Navigator.of(context).maybePop(),
-          },
-          child: FocusTraversalGroup(
-            child: Semantics(
-              scopesRoute: true,
-              namesRoute: true,
-              explicitChildNodes: true,
-              label: label,
-              child: SizedBox(
-                width: width,
-                height: constraints.hasBoundedHeight
-                    ? constraints.maxHeight
-                    : null,
-                // Rows draw their ink on this, whatever the route supplies.
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: surface(SafeArea(child: body)),
-                ),
+        // Escape and system back are the drawer route's (a dialog's dismiss
+        // action); the surface binds no key of its own, so on a page of its
+        // own it cannot pop that page.
+        return FocusTraversalGroup(
+          child: Semantics(
+            scopesRoute: true,
+            namesRoute: true,
+            explicitChildNodes: true,
+            label: label,
+            child: SizedBox(
+              width: width,
+              height: constraints.hasBoundedHeight
+                  ? constraints.maxHeight
+                  : null,
+              // Rows draw their ink on this, whatever the route supplies.
+              child: Material(
+                type: MaterialType.transparency,
+                child: surface(SafeArea(child: body)),
               ),
             ),
           ),
@@ -362,9 +385,14 @@ class _DrawerItem extends StatelessWidget {
   final NavDrawerItem item;
   final bool autofocus;
 
-  void _tap(BuildContext context) {
-    final navigator = Navigator.of(context);
-    navigator.maybePop().then((_) => item.onTap());
+  Future<void> _tap(BuildContext context) async {
+    if (!_DrawerRouteScope.of(context)) {
+      // Standalone surface: there is no drawer route to close.
+      item.onTap();
+      return;
+    }
+    // The route runs the callback once it has closed (see showGlassDrawer).
+    await Navigator.of(context).maybePop(item);
   }
 
   @override

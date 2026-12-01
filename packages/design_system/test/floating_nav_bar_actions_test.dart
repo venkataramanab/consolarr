@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'dart:convert';
+import 'dart:io';
 import 'dart:ui' show Tristate;
 
 import 'package:design_system/design_system.dart';
@@ -14,7 +16,25 @@ import 'support/samples.dart';
 
 const _en = ['Library', 'Calendar', 'Queue', 'Missing'];
 const _ar = ['المكتبة', 'التقويم', 'الطابور', 'المفقودة'];
-const _xa = ['[Ļîbŕàŕý~~]', '[Çàļéñðàŕ~~~]', '[Qûéûé~~]', '[Mîššîñğ~~]'];
+
+/// The real pseudo-locale output: the merged en_XA strings that codegen
+/// writes, not hand-typed look-alikes.
+final List<String> _xa = () {
+  final file = File('../l10n/lib/arb/app_en_XA.arb');
+  if (!file.existsSync()) {
+    throw StateError('Run the l10n codegen first: no merged en_XA ARB');
+  }
+  final arb = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+  return [
+    for (final k in [
+      'radarrTabLibrary',
+      'radarrTabCalendar',
+      'radarrTabQueue',
+      'radarrTabMissing',
+    ])
+      arb[k] as String,
+  ];
+}();
 
 HarnessVariant _v(
   Size size,
@@ -50,7 +70,11 @@ void main() {
             for (final l in labels)
               if (find.text(l).evaluate().isNotEmpty) l,
           ];
-          expect(shown.length, anyOf(0, labels.length), reason: '$v');
+          expect(
+            shown.length,
+            anyOf(0, labels.length),
+            reason: 'labels must all be whole in $v',
+          );
           for (final l in shown) {
             expect(
               tester
@@ -95,6 +119,46 @@ void main() {
         },
       );
     }
+
+    testWidgets('the action keeps a gap to the bar end and its 48dp target', (
+      tester,
+    ) async {
+      for (final lang in ['en', 'ar']) {
+        final v = _v(const Size(360, 800), 1, lang);
+        applyVariantView(tester, v);
+        await tester.pumpWidget(
+          KeyedSubtree(
+            key: ValueKey(lang),
+            child: _host(v, sampleBarWithAction(labels: _labelsFor(v))),
+          ),
+        );
+        await tester.pump();
+        final bar = tester.getRect(find.byType(GlassBar));
+        final target = tester.getRect(
+          find
+              .ancestor(
+                of: find.byIcon(Icons.add),
+                matching: find.byType(SizedBox),
+              )
+              .first,
+        );
+        expect(target.shortestSide, greaterThanOrEqualTo(48), reason: lang);
+        final button = tester.getRect(
+          find
+              .ancestor(
+                of: find.byIcon(Icons.add),
+                matching: find.byType(Material),
+              )
+              .first,
+        );
+        final inset = lang == 'ar'
+            ? button.left - bar.left
+            : bar.right - button.right;
+        // The bar's own padding is 2dp: the circle sits 2dp inside its
+        // target so that it does not touch the rounded end.
+        expect(inset, greaterThanOrEqualTo(4 - 0.01), reason: lang);
+      }
+    });
 
     testWidgets(
       'the action is the trailing button: right in LTR, left in RTL',
@@ -326,6 +390,44 @@ void main() {
       );
       expectNoFrameworkExceptions(tester);
       handle.dispose();
+    });
+  });
+
+  group('debug asserts', () {
+    test('selectedIndex in range, actions not empty when given', () {
+      const dest = FloatingNavDestination(
+        icon: Icons.tv_outlined,
+        selectedIcon: Icons.tv,
+        label: 'A',
+      );
+      expect(
+        () => FloatingNavBar(
+          destinations: const [dest],
+          selectedIndex: 1,
+          onSelected: (_) {},
+        ),
+        throwsAssertionError,
+      );
+      expect(
+        () => FloatingNavBar(
+          destinations: const [dest],
+          selectedIndex: -2,
+          onSelected: (_) {},
+        ),
+        throwsAssertionError,
+      );
+      expect(
+        () => FloatingNavBar(
+          destinations: const [dest],
+          selectedIndex: 0,
+          onSelected: (_) {},
+        ),
+        returnsNormally,
+      );
+      expect(
+        () => FloatingNavBar.actions(actions: const []),
+        throwsAssertionError,
+      );
     });
   });
 }

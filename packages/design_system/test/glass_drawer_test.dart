@@ -3,6 +3,7 @@
 import 'dart:ui' show Tristate;
 
 import 'package:design_system/design_system.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -576,4 +577,143 @@ void main() {
       expect(tester.getRect(find.byType(GlassDrawer)).left, 0);
     });
   });
+
+  group('review fixes', () {
+    testWidgets('a vetoed pop leaves the drawer open and runs no callback', (
+      tester,
+    ) async {
+      final v = _v();
+      applyVariantView(tester, v);
+      final tapped = <String>[];
+      await tester.pumpWidget(_page(v, tapped: tapped));
+      await _open(tester);
+      final veto = _Veto();
+      addTearDown(veto.dispose);
+      final route = ModalRoute.of(tester.element(find.byType(GlassDrawer)))!;
+      route.registerPopEntry(veto);
+      await tester.tap(find.text('Torrents'));
+      await tester.pumpAndSettle();
+      expect(find.byType(GlassDrawer), findsOneWidget);
+      expect(tapped, isEmpty);
+      route.unregisterPopEntry(veto);
+    });
+
+    testWidgets('standalone: a tap runs the callback, pops nothing', (
+      tester,
+    ) async {
+      final v = _v();
+      applyVariantView(tester, v);
+      final tapped = <String>[];
+      var popped = false;
+      await tester.pumpWidget(
+        hostApp(
+          v,
+          PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) => popped = true,
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: GlassDrawer(
+                label: 'Main menu',
+                sections: sampleDrawerSections(onTap: tapped.add),
+              ),
+            ),
+          ),
+          a11y: A11yVariant.normal,
+          scroll: false,
+        ),
+      );
+      await tester.tap(find.text('Torrents'));
+      await tester.pumpAndSettle();
+      expect(tapped, ['Torrents']);
+      expect(popped, isFalse, reason: 'the host page was popped');
+      expect(find.byType(GlassDrawer), findsOneWidget);
+    });
+
+    testWidgets('standalone: Escape does not pop the enclosing page', (
+      tester,
+    ) async {
+      final v = _v();
+      applyVariantView(tester, v);
+      var popped = false;
+      await tester.pumpWidget(
+        hostApp(
+          v,
+          PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) => popped = true,
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: GlassDrawer(
+                label: 'Main menu',
+                sections: sampleDrawerSections(),
+              ),
+            ),
+          ),
+          a11y: A11yVariant.normal,
+          scroll: false,
+        ),
+      );
+      await tester.tap(find.text('Torrents'));
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(popped, isFalse);
+    });
+
+    testWidgets('the barrier colour comes from the roles, darker in high '
+        'contrast', (tester) async {
+      Future<Color?> barrier(A11yVariant a11y) async {
+        final v = _v();
+        applyVariantView(tester, v);
+        await tester.pumpWidget(
+          KeyedSubtree(
+            key: UniqueKey(),
+            child: _page(v, a11y: a11y),
+          ),
+        );
+        await _open(tester);
+        final color = ModalRoute.of(tester.element(find.byType(GlassDrawer)))!
+            .barrierColor;
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        return color;
+      }
+
+      final normal = await barrier(A11yVariant.normal);
+      final high = await barrier(A11yVariant.highContrastVariant);
+      expect(normal, ConsolarrColorRoles.dark.scrim);
+      expect(high, ConsolarrColorRoles.darkHighContrast.scrim);
+      expect(high!.a, greaterThan(normal!.a));
+    });
+
+    testWidgets('debug asserts: one selected row at most', (tester) async {
+      final v = _v();
+      applyVariantView(tester, v);
+      await tester.pumpWidget(
+        hostApp(
+          v,
+          GlassDrawer(
+            label: 'Main menu',
+            sections: [
+              ...sampleDrawerSections(selected: 1),
+              ...sampleDrawerSections(selected: 2),
+            ],
+          ),
+          a11y: A11yVariant.normal,
+          scroll: false,
+        ),
+      );
+      expect(tester.takeException(), isAssertionError);
+    });
+  });
+}
+
+class _Veto extends PopEntry<Object?> {
+  final _can = ValueNotifier<bool>(false);
+
+  @override
+  ValueListenable<bool> get canPopNotifier => _can;
+
+  void dispose() => _can.dispose();
 }

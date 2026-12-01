@@ -85,7 +85,11 @@ class FloatingNavBar extends StatelessWidget {
     this.groupLabel,
     this.margin = _defaultMargin,
     super.key,
-  }) : actions = const [];
+  }) : assert(
+         selectedIndex >= -1 && selectedIndex < destinations.length,
+         'selectedIndex must be -1 or a valid destination index',
+       ),
+       actions = const [];
 
   /// A bar of actions only: each shows its icon and label, none is ever
   /// selected, and one may be [FloatingNavAction.primary].
@@ -94,7 +98,8 @@ class FloatingNavBar extends StatelessWidget {
     this.groupLabel,
     this.margin = _defaultMargin,
     super.key,
-  }) : destinations = const [],
+  }) : assert(actions.length > 0, 'actions must not be empty'),
+       destinations = const [],
        selectedIndex = -1,
        onSelected = _ignoreSelection,
        primaryAction = null;
@@ -151,9 +156,11 @@ class FloatingNavBar extends StatelessWidget {
         ),
     ];
     final touch = TouchTargets.of(context).minimum;
-    // The primary action keeps its own fixed width, and the labels fit in
-    // what is left of the bar.
-    final reserved = primaryAction == null ? 0.0 : touch + _actionGap;
+    // The primary action keeps its own fixed width (its touch target), and
+    // the labels fit in what is left of the bar. The circle is drawn inside
+    // the target, so the gap to the last label and to the bar's rounded end
+    // is part of the target rather than added to it.
+    final reserved = primaryAction == null ? 0.0 : touch;
     return SafeArea(
       top: false,
       child: Padding(
@@ -186,13 +193,11 @@ class FloatingNavBar extends StatelessWidget {
                             shrink: showLabels ? fit.shrink : null,
                           ),
                         ),
-                      if (primaryAction != null) ...[
-                        const SizedBox(width: _actionGap),
+                      if (primaryAction != null)
                         _PrimaryActionButton(
                           action: primaryAction!,
                           size: touch,
                         ),
-                      ],
                     ],
                   );
                   if (groupLabel == null) return row;
@@ -212,8 +217,10 @@ class FloatingNavBar extends StatelessWidget {
   }
 }
 
-/// Gap between the last section and the primary action.
-const double _actionGap = ConsolarrSpacing.xs;
+/// Space between the primary action's circle and the edge of its touch
+/// target, each side: it keeps the circle off the last label and off the
+/// bar's rounded end.
+const double _actionInset = ConsolarrSpacing.xs;
 
 /// What one slot of the bar shows: a destination or an action.
 class _BarItemData {
@@ -448,15 +455,24 @@ class _PrimaryActionButton extends StatelessWidget {
         hint: action.semanticsHint,
         excludeSemantics: true,
         onTap: action.onPressed,
-        child: SizedBox.square(
-          dimension: size,
-          child: Material(
-            color: roles.accent,
-            shape: const CircleBorder(),
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: action.onPressed,
-              child: Icon(action.icon, color: roles.onAccent),
+        // The whole touch target answers a tap; the filled circle is drawn
+        // _actionInset smaller on each side.
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: action.onPressed,
+          child: SizedBox.square(
+            dimension: size,
+            child: Padding(
+              padding: const EdgeInsets.all(_actionInset),
+              child: Material(
+                color: roles.accent,
+                shape: const CircleBorder(),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: action.onPressed,
+                  child: Icon(action.icon, color: roles.onAccent),
+                ),
+              ),
             ),
           ),
         ),
