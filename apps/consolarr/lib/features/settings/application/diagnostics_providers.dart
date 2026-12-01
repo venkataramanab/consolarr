@@ -7,6 +7,7 @@ import 'package:consolarr/features/settings/application/services_check.dart';
 import 'package:consolarr/features/settings/application/settings_providers.dart';
 import 'package:consolarr/features/settings/data/external_actions.dart';
 import 'package:consolarr/src/providers.dart';
+import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -133,6 +134,20 @@ class DiagnosticsBundleNotifier extends AsyncNotifier<DiagnosticsBundle> {
         ..addAll([?creds.username, ?creds.password, ?creds.apiKey])
         // Custom header values are secrets too (names are not).
         ..addAll(creds.headers.map((h) => h.value));
+    }
+    // The user's own TMDB token is a known secret too: it is scrubbed like a
+    // server credential even though nothing logs it (defence in depth).
+    // Only while Enhanced metadata is on: with it off the token is not used
+    // and the keystore is not touched by this screen.
+    if (settings.enhancedMetadata) {
+      try {
+        final tmdb = await ref
+            .read(secretStoreProvider)
+            .read(TmdbToken.secretKey);
+        if (tmdb != null && tmdb.isNotEmpty) known.add(tmdb);
+      } on Object {
+        // An unreadable store has no value to scrub.
+      }
     }
     // Health that is already resolved (the server list) counts; nothing is
     // started here: a check runs only on the user's tap.

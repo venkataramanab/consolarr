@@ -67,6 +67,16 @@ class PublicArtworkSource {
     if (host == null || !host.servesImages) return null;
     return PublicArtwork(dio: _clientFor(host), uri: uri);
   }
+
+  /// The public image at [address] (a headshot built from a TMDB cast list),
+  /// or `null` unless it is an https image file on an image host.
+  PublicArtwork? forUri(Uri address) {
+    final uri = MetadataHosts.imageUri(address.toString());
+    if (uri == null) return null;
+    final host = PublicHost.byHostName(uri.host);
+    if (host == null || !host.servesImages) return null;
+    return PublicArtwork(dio: _clientFor(host), uri: uri);
+  }
 }
 
 /// The image provider for one piece of artwork.
