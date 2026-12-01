@@ -118,7 +118,15 @@ def seed_qbit(user, password):
         data=urllib.parse.urlencode({"username": user, "password": password}).encode(),
         headers={"Referer": QBIT},
     )
-    assert opener.open(login, timeout=30).read().strip() == b"Ok."
+    # Say what qBittorrent answered (never the credentials) instead of a bare
+    # assertion, so a failed login is diagnosable from the job log.
+    with opener.open(login, timeout=30) as resp:
+        status, answer = resp.status, resp.read().strip()
+    if answer != b"Ok.":
+        sys.exit(
+            f"qBittorrent login failed: HTTP {status}, body {answer[:80]!r}, "
+            f"user length {len(user)}, password length {len(password)}"
+        )
     boundary, body = multipart(
         {"paused": "true", "stopped": "true", "savepath": "/downloads"},
         {"torrents": ("example.torrent", make_torrent())},
