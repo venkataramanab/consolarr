@@ -14,7 +14,9 @@ permissions:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Pull requests cancel their superseded runs. Runs on main never do: they
+  # write the NDK cache, so each one must finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   static:
@@ -55,28 +57,47 @@ jobs:
       - name: CI guard self-tests (guards fail on planted violations)
         run: bash tools/ci/selftest.sh
 
-  test:
-    name: Unit, widget and golden tests
+  # The test suite runs as four parallel legs: every package except the app,
+  # and the app in three shards (it is most of the test time). The `test` job
+  # below is the one required check; it is green only if every leg is.
+  test-shards:
+    name: Tests (${{ matrix.name }})
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { leg: packages, name: packages }
+          - { leg: app-1, name: app 1/3, shard: 1 }
+          - { leg: app-2, name: app 2/3, shard: 2 }
+          - { leg: app-3, name: app 3/3, shard: 3 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-flutter
 
-      - name: l10n key check (missing keys, unused keys, descriptions, drift)
-        working-directory: packages/l10n
-        run: flutter test test/l10n_keys_test.dart
+      # Same set as `melos run test` (every workspace package with a test
+      # directory), minus the app, which the shard legs run. Includes
+      # packages/l10n, whose test/l10n_keys_test.dart is the l10n key check
+      # (missing keys, unused keys, descriptions, drift).
+      - name: Tests with coverage (all packages except the app, goldens included)
+        if: matrix.leg == 'packages'
+        run: dart run melos exec --ignore=consolarr --dir-exists=test -- flutter test --coverage
 
-      - name: Tests with coverage (all packages, goldens included)
-        run: dart run melos run test
+      - name: Tests with coverage (app, shard ${{ matrix.shard }} of 3, goldens included)
+        if: matrix.leg != 'packages'
+        working-directory: apps/consolarr
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: flutter test --coverage --total-shards 3 --shard-index "$SHARD"
 
       - name: Upload coverage
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: coverage-lcov
+          name: coverage-lcov-${{ matrix.leg }}
           path: |
             apps/*/coverage/lcov.info
             packages/*/coverage/lcov.info
@@ -86,11 +107,27 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: golden-failures
+          name: golden-failures-${{ matrix.leg }}
           path: |
             apps/*/test/failures/
             packages/*/test/failures/
           if-no-files-found: ignore
+
+  # The required check. Runs even when a leg failed, was cancelled or skipped,
+  # and passes only if every leg succeeded.
+  test:
+    name: Unit, widget and golden tests
+    needs: [test-shards]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every test leg succeeded
+        env:
+          RESULT: ${{ needs.test-shards.result }}
+        run: |
+          echo "test-shards: $RESULT"
+          [ "$RESULT" = "success" ]
 
   supply-chain:
     name: Secrets, dependencies, licences, semgrep, repo guard
@@ -169,7 +206,10 @@ jobs:
         continue-on-error: true
         run: semgrep scan --config r/dart --metrics=off apps packages
 
+      # The licence check reads pubspec.lock and the pub cache only.
       - uses: ./.github/actions/setup-flutter
+        with:
+          codegen: 'false'
 
       - name: Dependency licences are GPL-3.0-or-later compatible
         run: |
@@ -225,6 +265,13 @@ jobs:
           add-job-summary-as-pr-comment: never
       - uses: ./.github/actions/setup-flutter
 
+      # Restores the NDK and CMake that Gradle would download (about 80 s).
+      # Only pushes to main save them, so pull requests (forks included) read
+      # a cache that only main wrote.
+      - name: Restore the Android NDK and CMake
+        id: ndk
+        uses: ./.github/actions/android-ndk-cache
+
       # No secrets: telemetry stays off. Release builds refuse to run without
       # key.properties unless debug signing is explicitly allowed; CI has no
       # signing key, so it opts in. The debug and arm64 APKs are uploaded as
@@ -233,6 +280,15 @@ jobs:
       - name: Debug APK
         working-directory: apps/${{ matrix.app }}
         run: flutter build apk --debug
+
+      - name: Save the Android NDK and CMake (main only, on a cache miss)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.ndk.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.ndk.outputs.ndk-path }}
+            ${{ steps.ndk.outputs.cmake-path }}
+          key: ${{ steps.ndk.outputs.key }}
 
       - name: Merged manifest is hardened (debug)
         working-directory: apps/${{ matrix.app }}
