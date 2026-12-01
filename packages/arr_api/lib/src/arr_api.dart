@@ -2,6 +2,7 @@
 
 import 'package:arr_api/src/arr_common.dart';
 import 'package:arr_api/src/models.dart';
+import 'package:arr_api/src/radarr/radarr_credit.dart';
 import 'package:arr_api/src/radarr/radarr_models.dart';
 import 'package:arr_api/src/shared/arr_command.dart';
 import 'package:arr_api/src/shared/arr_page.dart';
@@ -244,6 +245,14 @@ abstract interface class RadarrApi implements ArrApi {
 
   /// The artwork URL of [movie], or null. Never contains credentials.
   Uri? artworkUri(RadarrMovie movie, ArrImageType type);
+
+  /// The cast of [movieId] from the user's own server
+  /// (`GET api/v3/credit?movieId={id}`): up to 24 members, in billing order.
+  Future<Result<List<RadarrCredit>>> credits(int movieId);
+
+  /// The server route of [credit]'s headshot, or null. Never contains
+  /// credentials.
+  Uri? creditPhotoUri(RadarrCredit credit);
 }
 
 /// Answers the shared lists with empty successes. For test fakes (and stubs):
