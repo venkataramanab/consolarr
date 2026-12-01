@@ -65,8 +65,11 @@ class AppBarAction {
 
   final void Function(BuildContext context, WidgetRef ref) onPressed;
 
-  /// Whether the action can be used now; a disabled action is dimmed and
-  /// does nothing. Read inside `build`, so it may watch providers.
+  /// Whether the action can be used now. The bar has no disabled state, so an
+  /// action that cannot be used is left out of the bar (and the bar is hidden
+  /// when none is left). Read inside `build`, so it may watch providers; it
+  /// should `select` the one bool it needs, so a provider's other changes do
+  /// not rebuild the service frame.
   final bool Function(WidgetRef ref) enabled;
 
   static bool _always(WidgetRef ref) => true;

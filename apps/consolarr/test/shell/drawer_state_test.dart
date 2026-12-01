@@ -1,0 +1,149 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import 'package:consolarr/features/servers/domain/server_models.dart';
+import 'package:consolarr/features/settings/application/lock_controller.dart';
+import 'package:consolarr/features/shell/application/shell_providers.dart';
+import 'package:core/core.dart';
+import 'package:design_system/design_system.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:test_harness/test_harness.dart';
+
+import 'shell_support.dart';
+
+List<String> _labels(WidgetTester tester) => [
+  for (final e
+      in find
+          .descendant(of: find.byType(GlassDrawer), matching: find.byType(Text))
+          .evaluate())
+    if ((e.widget as Text).data case final text?) text,
+];
+
+Future<void> _open(
+  WidgetTester tester,
+  AsyncValue<List<ServerEntry>> servers,
+) async {
+  applyVariantView(tester, phone);
+  await tester.pumpWidget(shellApp(phone, serversAsync: servers));
+  await tester.pumpAndSettle();
+  await tester.tap(menuButton);
+  await tester.pumpAndSettle();
+}
+
+final _known = [server('a', ServiceKind.sonarr)];
+const _failure = AppError(ErrorCategory.serverError);
+
+/// A server list that had data, then reloads or fails like the real one; the
+/// previous data is kept by Riverpod itself.
+class _Servers extends AsyncNotifier<List<ServerEntry>> {
+  @override
+  Future<List<ServerEntry>> build() async => _known;
+
+  void reload() => state = const AsyncLoading();
+
+  void fail() => state = AsyncError(_failure, StackTrace.empty);
+}
+
+final _serversProvider = AsyncNotifierProvider<_Servers, List<ServerEntry>>(
+  _Servers.new,
+);
+
+Future<void> _openAfter(
+  WidgetTester tester,
+  void Function(_Servers servers) change,
+) async {
+  applyVariantView(tester, phone);
+  await tester.pumpWidget(
+    shellApp(
+      phone,
+      serversOverride: uiServersProvider.overrideWith(
+        (ref) => ref.watch(_serversProvider),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(Scaffold).first),
+  );
+  change(container.read(_serversProvider.notifier));
+  await tester.pumpAndSettle();
+  await tester.tap(menuButton);
+  await tester.pumpAndSettle();
+}
+
+class _Lock extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  set locked(bool value) => state = value;
+}
+
+void main() {
+  testWidgets('while the servers load, the drawer offers no Add server and no '
+      'services', (tester) async {
+    await _open(tester, const AsyncLoading());
+    expect(_labels(tester), ['Consolarr', 'Dashboard', 'Settings']);
+  });
+
+  testWidgets('while the servers reload, the drawer keeps the last ones', (
+    tester,
+  ) async {
+    await _openAfter(tester, (n) => n.reload());
+    expect(_labels(tester), ['Consolarr', 'Dashboard', 'Series', 'Settings']);
+  });
+
+  testWidgets('after a failed read with no data, no Add server', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      AsyncError<List<ServerEntry>>(_failure, StackTrace.empty),
+    );
+    expect(_labels(tester), ['Consolarr', 'Dashboard', 'Settings']);
+  });
+
+  testWidgets('after a failed read, the drawer keeps the last services', (
+    tester,
+  ) async {
+    await _openAfter(tester, (n) => n.fail());
+    expect(_labels(tester), ['Consolarr', 'Dashboard', 'Series', 'Settings']);
+  });
+
+  testWidgets('a loaded empty list still offers Add server', (tester) async {
+    await _open(tester, const AsyncData(<ServerEntry>[]));
+    expect(_labels(tester), contains('Add server'));
+  });
+
+  testWidgets('locking the app closes an open drawer, and it stays closed '
+      'after unlock', (tester) async {
+    final lock = NotifierProvider<_Lock, bool>(_Lock.new);
+    applyVariantView(tester, phone);
+    await tester.pumpWidget(
+      shellApp(
+        phone,
+        servers: _known,
+        overrides: [appLockedProvider.overrideWith((ref) => ref.watch(lock))],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(menuButton);
+    await tester.pumpAndSettle();
+    expect(find.byType(GlassDrawer), findsOneWidget);
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(GlassDrawer)),
+    );
+    container.read(lock.notifier).locked = true;
+    await tester.pumpAndSettle();
+    expect(find.byType(GlassDrawer), findsNothing);
+
+    container.read(lock.notifier).locked = false;
+    await tester.pumpAndSettle();
+    expect(find.byType(GlassDrawer), findsNothing);
+    // The shell is usable again: the drawer opens once more.
+    await tester.tap(menuButton);
+    await tester.pumpAndSettle();
+    expect(find.byType(GlassDrawer), findsOneWidget);
+  });
+}

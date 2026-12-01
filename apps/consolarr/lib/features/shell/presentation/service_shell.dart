@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import 'package:consolarr/src/navigation/app_destination.dart';
+import 'package:consolarr/features/servers/application/profiles_providers.dart';
 import 'package:consolarr/src/navigation/app_section.dart';
+import 'package:consolarr/src/navigation/section_shells.dart';
 import 'package:consolarr/src/providers.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,6 +28,7 @@ class ServiceShell extends ConsumerStatefulWidget {
     required this.destination,
     required this.child,
     this.sectionShell,
+    this.sectionShells,
     super.key,
   });
 
@@ -33,6 +36,10 @@ class ServiceShell extends ConsumerStatefulWidget {
 
   /// The nested shell of the service's sections; `null` for a single page.
   final StatefulNavigationShell? sectionShell;
+
+  /// Where this service's nested shell is registered for the outer shell;
+  /// `null` for a single page.
+  final SectionShells? sectionShells;
 
   /// What fills the frame: the section shell, or the single page.
   final Widget child;
@@ -45,6 +52,27 @@ class _ServiceShellState extends ConsumerState<ServiceShell> {
   final ValueNotifier<double> _barHeight = ValueNotifier<double>(72);
 
   int? _trackedSection;
+
+  @override
+  void initState() {
+    super.initState();
+    final shell = widget.sectionShell;
+    if (shell != null) {
+      widget.sectionShells?.attach(widget.destination.id, shell);
+      // The outer shell reports the section a visit starts on; this reports
+      // the changes after it.
+      _trackedSection = shell.currentIndex;
+    }
+  }
+
+  @override
+  void didUpdateWidget(ServiceShell old) {
+    super.didUpdateWidget(old);
+    final shell = widget.sectionShell;
+    if (shell != null) {
+      widget.sectionShells?.attach(widget.destination.id, shell);
+    }
+  }
 
   void _trackSection(int index) {
     if (_trackedSection == index) return;
@@ -59,25 +87,30 @@ class _ServiceShellState extends ConsumerState<ServiceShell> {
 
   @override
   void dispose() {
+    final shell = widget.sectionShell;
+    if (shell != null) {
+      widget.sectionShells?.detach(widget.destination.id, shell);
+    }
     _barHeight.dispose();
     super.dispose();
   }
 
-  Widget _bar(BuildContext context) {
+  /// The bar, or `null` when it has nothing to offer: the bar has no disabled
+  /// state, so an action that cannot be used now is left out rather than shown
+  /// as a button that does nothing.
+  Widget? _bar(BuildContext context) {
     final l10n = context.l10n;
     final d = widget.destination;
     final label = d.barLabel?.call(l10n);
-    FloatingNavAction action(AppBarAction a, {bool primary = false}) {
-      final enabled = a.enabled(ref);
-      return FloatingNavAction(
-        icon: a.icon,
-        label: a.label(l10n),
-        primary: primary,
-        // The bar has no disabled state: an action that cannot be used now
-        // does nothing.
-        onPressed: enabled ? () => a.onPressed(context, ref) : () {},
-      );
-    }
+    FloatingNavAction? action(AppBarAction a, {bool primary = false}) =>
+        a.enabled(ref)
+        ? FloatingNavAction(
+            icon: a.icon,
+            label: a.label(l10n),
+            primary: primary,
+            onPressed: () => a.onPressed(context, ref),
+          )
+        : null;
 
     final shell = widget.sectionShell;
     if (d.sections.isNotEmpty && shell != null) {
@@ -95,18 +128,21 @@ class _ServiceShellState extends ConsumerState<ServiceShell> {
         primaryAction: d.primaryAction == null
             ? null
             : action(d.primaryAction!, primary: true),
-        onSelected: (i) =>
-            shell.goBranch(i, initialLocation: i == shell.currentIndex),
+        onSelected: (i) {
+          final shells = widget.sectionShells;
+          if (shells == null || !shells.goTo(d.id, i)) {
+            shell.goBranch(i, initialLocation: i == shell.currentIndex);
+          }
+        },
       );
     }
-    return FloatingNavBar.actions(
-      groupLabel: label,
-      actions: [
-        for (final a in d.barActions) action(a),
-        if (d.barActions.isEmpty && d.primaryAction != null)
-          action(d.primaryAction!, primary: true),
-      ],
-    );
+    final actions = [
+      for (final a in d.barActions) ?action(a),
+      if (d.barActions.isEmpty && d.primaryAction != null)
+        ?action(d.primaryAction!, primary: true),
+    ];
+    if (actions.isEmpty) return null;
+    return FloatingNavBar.actions(groupLabel: label, actions: actions);
   }
 
   @override
@@ -118,26 +154,42 @@ class _ServiceShellState extends ConsumerState<ServiceShell> {
         (_) => _trackSection(shell.currentIndex),
       );
     }
+    if (shell != null) {
+      ref.listen(
+        profileEpochProvider,
+        (_, _) => widget.sectionShells?.markAllStale(
+          widget.destination.id,
+          widget.destination.sections.length,
+        ),
+      );
+    }
+    final bar = _bar(context);
+    // The content keeps its place in the tree whether or not the bar shows,
+    // so hiding the bar never drops its state.
     return Stack(
       children: [
         ValueListenableBuilder<double>(
           valueListenable: _barHeight,
           builder: (context, height, child) => MediaQuery(
-            data: media.copyWith(
-              padding: media.padding.copyWith(
-                bottom: media.padding.bottom + height + ConsolarrSpacing.md,
-              ),
-            ),
+            data: bar == null
+                ? media
+                : media.copyWith(
+                    padding: media.padding.copyWith(
+                      bottom:
+                          media.padding.bottom + height + ConsolarrSpacing.md,
+                    ),
+                  ),
             child: child!,
           ),
           child: widget.child,
         ),
-        PositionedDirectional(
-          start: 0,
-          end: 0,
-          bottom: media.padding.bottom,
-          child: MeasuredBarHeight(height: _barHeight, child: _bar(context)),
-        ),
+        if (bar != null)
+          PositionedDirectional(
+            start: 0,
+            end: 0,
+            bottom: media.padding.bottom,
+            child: MeasuredBarHeight(height: _barHeight, child: bar),
+          ),
       ],
     );
   }

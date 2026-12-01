@@ -12,6 +12,7 @@ import 'package:consolarr/features/sonarr/sonarr_routes.dart';
 import 'package:consolarr/features/torrents/torrents_routes.dart';
 import 'package:consolarr/src/navigation/app_destination.dart';
 import 'package:consolarr/src/navigation/destinations.dart';
+import 'package:consolarr/src/navigation/section_shells.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -37,14 +38,19 @@ GoRouter buildRouter({
   List<AppDestination>? destinations,
 }) {
   final all = destinations ?? appDestinations;
+  final sectionShells = SectionShells();
   return GoRouter(
     initialLocation: initialLocation,
     routes: [
       StatefulShellRoute.indexedStack(
-        builder: (context, state, shell) =>
-            AppShell(navigationShell: shell, destinations: all),
+        builder: (context, state, shell) => AppShell(
+          navigationShell: shell,
+          destinations: all,
+          sectionShells: sectionShells,
+        ),
         branches: [
-          for (final d in all) StatefulShellBranch(routes: _routesOf(d)),
+          for (final d in all)
+            StatefulShellBranch(routes: _routesOf(d, sectionShells)),
         ],
       ),
       // Full-screen flows above the shell: the editor hides the bar so the
@@ -89,7 +95,7 @@ Widget _epochKeyed(Widget Function(BuildContext) child) => Consumer(
 /// The routes of one outer branch. A destination with sections gets a nested
 /// shell (a branch per section, built by `ServiceShell`); a single page with a
 /// bar is wrapped in the same frame; any other is the page itself.
-List<RouteBase> _routesOf(AppDestination d) {
+List<RouteBase> _routesOf(AppDestination d, SectionShells sectionShells) {
   if (d.sections.isEmpty) {
     return [
       GoRoute(
@@ -104,8 +110,12 @@ List<RouteBase> _routesOf(AppDestination d) {
   }
   return [
     StatefulShellRoute.indexedStack(
-      builder: (context, state, shell) =>
-          ServiceShell(destination: d, sectionShell: shell, child: shell),
+      builder: (context, state, shell) => ServiceShell(
+        destination: d,
+        sectionShell: shell,
+        sectionShells: sectionShells,
+        child: shell,
+      ),
       branches: [
         for (var i = 0; i < d.sections.length; i++)
           StatefulShellBranch(

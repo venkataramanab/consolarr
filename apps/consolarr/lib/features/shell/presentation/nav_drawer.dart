@@ -22,6 +22,10 @@ int drawerSelectedIndex(List<AppDestination> destinations, int currentIndex) {
 /// the configured services), the "Add server" entry when no server is
 /// configured, and last the footer destinations (Settings).
 ///
+/// [serversKnown] is false while the server list is loading for the first
+/// time or could not be read: "Add server" is then withheld, because the empty
+/// [servers] does not mean none is configured.
+///
 /// Only the current destination is selected. [onSelect] gets an index into
 /// [destinations]; [onAddServer] runs for the "Add server" entry.
 List<NavDrawerSection> buildNavDrawerSections({
@@ -30,6 +34,7 @@ List<NavDrawerSection> buildNavDrawerSections({
   required int currentIndex,
   required ValueChanged<int> onSelect,
   required VoidCallback onAddServer,
+  bool serversKnown = true,
   List<AppDestination>? destinations,
 }) {
   final all = destinations ?? appDestinations;
@@ -61,7 +66,7 @@ List<NavDrawerSection> buildNavDrawerSections({
     NavDrawerSection(
       items: [
         ...main,
-        if (servers.isEmpty)
+        if (servers.isEmpty && serversKnown)
           NavDrawerItem(
             icon: Icons.add,
             selectedIcon: Icons.add,

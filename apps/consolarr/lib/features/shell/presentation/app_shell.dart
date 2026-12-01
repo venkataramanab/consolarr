@@ -1,14 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'dart:async';
+
 import 'package:consolarr/features/servers/application/profiles_providers.dart';
 import 'package:consolarr/features/servers/domain/server_models.dart';
 import 'package:consolarr/features/servers/presentation/servers_routes.dart';
+import 'package:consolarr/features/settings/application/lock_controller.dart';
 import 'package:consolarr/features/shell/application/shell_providers.dart';
 import 'package:consolarr/features/shell/presentation/nav_drawer.dart';
 import 'package:consolarr/features/shell/presentation/server_switcher_sheet.dart';
 import 'package:consolarr/features/shell/presentation/shell_chrome.dart';
 import 'package:consolarr/src/navigation/app_destination.dart';
 import 'package:consolarr/src/navigation/app_section.dart';
+import 'package:consolarr/src/navigation/section_shells.dart';
 import 'package:consolarr/src/providers.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -35,6 +39,7 @@ class AppShell extends ConsumerStatefulWidget {
   const AppShell({
     required this.navigationShell,
     required this.destinations,
+    required this.sectionShells,
     super.key,
   });
 
@@ -42,6 +47,10 @@ class AppShell extends ConsumerStatefulWidget {
 
   /// The destinations of the router's branches, in branch order.
   final List<AppDestination> destinations;
+
+  /// The nested shells of the services with sections, for back and for
+  /// reporting the section a visit starts on.
+  final SectionShells sectionShells;
 
   @override
   ConsumerState<AppShell> createState() => _AppShellState();
@@ -52,6 +61,21 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   int? _trackedIndex;
 
+  /// The menu button, built once: `ShellChrome` compares it by identity, so a
+  /// new one on every build would rebuild every screen under the shell on each
+  /// navigation.
+  late final Widget _menu = _MenuButton(
+    focusNode: _menuFocus,
+    onPressed: _openDrawer,
+  );
+
+  /// The server switcher for the destination at [_switcherIndex], rebuilt
+  /// only when the destination changes, for the same reason.
+  Widget? _switcher;
+  int? _switcherIndex;
+
+  bool _drawerOpen = false;
+
   /// The profile epoch each branch last showed; a branch visited under a
   /// newer epoch is reset to its root, so no page of the old profile returns.
   final Map<int, int> _shownEpoch = {};
@@ -60,9 +84,14 @@ class _AppShellState extends ConsumerState<AppShell> {
     if (_trackedIndex == index) return;
     _trackedIndex = index;
     final d = widget.destinations[index];
-    // A service with sections reports each section from its own shell.
-    if (d.sections.isNotEmpty) return;
-    final screen = d.screen;
+    // A service with sections reports the section it opens on (it may be any
+    // section, for a link); its own shell reports the changes after that.
+    final sectionIndex = d.sections.isEmpty
+        ? null
+        : widget.sectionShells.currentIndex(d.id) ?? 0;
+    final screen = sectionIndex == null
+        ? d.screen
+        : d.sections[sectionIndex].screen;
     if (screen != null) {
       ref
           .read(eventTrackerProvider)
@@ -90,10 +119,16 @@ class _AppShellState extends ConsumerState<AppShell> {
     // Touch does not focus a button; focus it explicitly so the drawer hands
     // focus back here when it closes.
     _menuFocus.requestFocus();
-    final servers = ref.read(uiServersProvider).value ?? const <ServerEntry>[];
+    // The list as last known: while it loads or after a failed read the
+    // drawer keeps what it had, and never offers "Add server" as if nothing
+    // were configured.
+    final async = ref.read(uiServersProvider);
+    final servers = async.hasValue ? async.requireValue : const <ServerEntry>[];
+    final serversKnown = !async.isLoading && !async.hasError;
     final l10n = context.l10n;
     final router = GoRouter.of(context);
-    showGlassDrawer(
+    _drawerOpen = true;
+    final shown = showGlassDrawer(
       context: context,
       label: l10n.shellDrawerLabel,
       closeLabel: l10n.shellDrawerClose,
@@ -102,6 +137,7 @@ class _AppShellState extends ConsumerState<AppShell> {
         l10n: l10n,
         destinations: widget.destinations,
         servers: servers,
+        serversKnown: serversKnown,
         currentIndex: widget.navigationShell.currentIndex,
         onSelect: (i) {
           if (mounted) _goTo(i);
@@ -109,6 +145,15 @@ class _AppShellState extends ConsumerState<AppShell> {
         onAddServer: () => router.push(ServersRoutes.newServer),
       ),
     );
+    unawaited(shown.whenComplete(() => _drawerOpen = false));
+  }
+
+  /// The lock hides the app but keeps its routes, so a drawer left open would
+  /// still be open after unlock: close it when the lock comes on.
+  void _closeDrawer() {
+    if (!_drawerOpen) return;
+    _drawerOpen = false;
+    Navigator.of(context, rootNavigator: true).pop();
   }
 
   void _onBack(GoRouter router, int current) {
@@ -121,7 +166,10 @@ class _AppShellState extends ConsumerState<AppShell> {
     if (sections.length > 1) {
       final path = router.state.uri.path;
       if (sectionIndexForPath(sections, path) > 0) {
-        router.go(sections.first.path);
+        // Keeps the first section's own page stack.
+        if (!widget.sectionShells.goTo(widget.destinations[current].id, 0)) {
+          router.go(sections.first.path);
+        }
         return;
       }
     }
@@ -133,24 +181,26 @@ class _AppShellState extends ConsumerState<AppShell> {
     final shell = widget.navigationShell;
     final current = shell.currentIndex;
     final epoch = ref.watch(profileEpochProvider);
+    ref.listen(appLockedProvider, (_, locked) {
+      if (locked) _closeDrawer();
+    });
     _shownEpoch[current] = epoch;
     final router = GoRouter.of(context);
     WidgetsBinding.instance.addPostFrameCallback((_) => _trackBranch(current));
 
     final switcherKinds = widget.destinations[current].effectiveSwitcherKinds;
-    final chrome = ShellChrome(
-      leading: IconButton(
-        focusNode: _menuFocus,
-        tooltip: context.l10n.shellMenuTooltip,
-        icon: const Icon(Icons.menu),
-        onPressed: _openDrawer,
-      ),
-      switcher: switcherKinds.isEmpty
+    if (_switcherIndex != current) {
+      _switcherIndex = current;
+      _switcher = switcherKinds.isEmpty
           ? null
           : ServerSwitcherButton(
               kinds: switcherKinds,
               selectionKey: selectedKindKeyFor(widget.destinations[current].id),
-            ),
+            );
+    }
+    final chrome = ShellChrome(
+      leading: _menu,
+      switcher: _switcher,
       child: shell,
     );
 
@@ -179,4 +229,20 @@ class _AppShellState extends ConsumerState<AppShell> {
       },
     );
   }
+}
+
+/// The menu button that opens the drawer.
+class _MenuButton extends StatelessWidget {
+  const _MenuButton({required this.focusNode, required this.onPressed});
+
+  final FocusNode focusNode;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    focusNode: focusNode,
+    tooltip: context.l10n.shellMenuTooltip,
+    icon: const Icon(Icons.menu),
+    onPressed: onPressed,
+  );
 }

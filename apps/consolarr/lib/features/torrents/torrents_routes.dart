@@ -17,8 +17,12 @@ const torrentsRoute = '/torrents';
 
 /// Whether a loaded, reachable torrent list is shown: only then do the bar's
 /// actions have something to act on (the same rule as the top bar's menu).
-bool _torrentsActionable(WidgetRef ref) {
-  final async = ref.watch(torrentListProvider);
+///
+/// Selects the bool, so a poll that leaves it unchanged rebuilds nothing.
+bool _torrentsActionable(WidgetRef ref) =>
+    ref.watch(torrentListProvider.select(_isActionable));
+
+bool _isActionable(AsyncValue<TorrentListState> async) {
   if (async.isLoading || async.hasError) return false;
   final value = async.value;
   return value is TorrentsData && !value.offline;

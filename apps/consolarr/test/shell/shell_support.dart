@@ -90,10 +90,13 @@ Widget shellApp(
   HarnessVariant v, {
   String location = '/',
   List<ServerEntry> servers = const [],
+  AsyncValue<List<ServerEntry>>? serversAsync,
+  Override? serversOverride,
   List<AppDestination>? destinations,
   List<Override> overrides = const [],
   void Function(GoRouter router)? onRouter,
   bool reduceMotion = true,
+  TorrentListNotifier Function() torrentList = LoadedTorrentList.new,
 }) {
   final router = buildRouter(
     initialLocation: location,
@@ -103,8 +106,11 @@ Widget shellApp(
   onRouter?.call(router);
   return ProviderScope(
     overrides: [
-      uiServersProvider.overrideWithValue(AsyncData(servers)),
-      torrentListProvider.overrideWith(LoadedTorrentList.new),
+      serversOverride ??
+          uiServersProvider.overrideWithValue(
+            serversAsync ?? AsyncData(servers),
+          ),
+      torrentListProvider.overrideWith(torrentList),
       ...overrides,
     ],
     child: harnessApp(
