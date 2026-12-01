@@ -17,6 +17,23 @@ imports: components take already-localized strings as parameters.
 * `showNestedMenu` also uses the root navigator; Android back steps out of a
   sub-menu before it closes the menu.
 
+## Drawer and bar actions
+
+* `showGlassDrawer` is the service switcher: a route on the **root**
+  navigator that opens from the start edge (right in RTL), 320dp wide at most
+  (screen width minus 56dp on a narrow phone). Back, Escape and a tap on the
+  barrier dismiss it; focus moves to the selected row and returns to the menu
+  button. There is no edge swipe: Android's back gesture owns both edges, so
+  the menu button is the only entry. Solid under reduced transparency; it
+  fades instead of sliding under reduced motion. Pass `NavDrawerSection`s of
+  `NavDrawerItem`s, plus an optional `header` and a pinned `footer` (the
+  profile switcher). A row closes the drawer, then runs its `onTap`.
+* `FloatingNavBar` takes an optional `primaryAction` (a filled, icon-only
+  `FloatingNavAction` announced as a button, never a tab or selected) and an
+  optional `groupLabel`. `FloatingNavBar.actions` is an action-only bar
+  (labelled buttons, none ever selected). The bar is at most 560dp wide and
+  centred; the labels fit in the width the primary action leaves.
+
 ## Migrating a stand-in filter sheet to `FilterSheet`
 
 | Stand-in | Design system |

@@ -28,6 +28,7 @@ class ConsolarrColorRoles {
     required this.success,
     required this.warning,
     required this.error,
+    required this.scrim,
   });
 
   /// Charcoal tonal surfaces on one blue-slate hue, one teal accent.
@@ -46,6 +47,7 @@ class ConsolarrColorRoles {
     success: Color(0xFF7BD99A),
     warning: Color(0xFFF0C369),
     error: Color(0xFFFF8F8F),
+    scrim: Color(0x8A000000),
   );
 
   /// The same tonal ladder, inverted.
@@ -64,6 +66,7 @@ class ConsolarrColorRoles {
     success: Color(0xFF1B6B3A),
     warning: Color(0xFF8A5A00),
     error: Color(0xFFB3261E),
+    scrim: Color(0x8A000000),
   );
 
   /// High-contrast dark variant: near-white text on deeper surfaces, text and
@@ -83,6 +86,7 @@ class ConsolarrColorRoles {
     success: Color(0xFF9BF0B6),
     warning: Color(0xFFFFD98A),
     error: Color(0xFFFFB3B3),
+    scrim: Color(0xCC000000),
   );
 
   /// High-contrast light variant (AAA on every surface).
@@ -101,6 +105,7 @@ class ConsolarrColorRoles {
     success: Color(0xFF0B4F26),
     warning: Color(0xFF5C3A00),
     error: Color(0xFF8C1A13),
+    scrim: Color(0xCC000000),
   );
 
   /// The roles for [brightness], in the high-contrast variant when asked.
@@ -147,6 +152,10 @@ class ConsolarrColorRoles {
   final Color success;
   final Color warning;
   final Color error;
+
+  /// The dim layer behind a modal drawer or dialog. Darker in the
+  /// high-contrast variants so the page behind it recedes further.
+  final Color scrim;
 
   /// Surfaces text is drawn on, outermost to innermost. [track] is not one of
   /// them: it is a graphic (progress track, skeleton, borders, dividers) and
