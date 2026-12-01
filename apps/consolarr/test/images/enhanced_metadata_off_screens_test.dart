@@ -88,7 +88,6 @@ void main() {
               key: UniqueKey(),
               overrides: [
                 ...meta.screens.overrides,
-                secretStoreProvider.overrideWithValue(meta.secrets),
                 secureHttpClientFactoryProvider.overrideWithValue(factory),
               ],
               child: harnessApp(_v, home),

@@ -4,7 +4,6 @@ import 'package:consolarr/features/settings/application/diagnostics_providers.da
 import 'package:consolarr/features/settings/application/settings_providers.dart';
 import 'package:consolarr/features/settings/domain/app_settings.dart';
 import 'package:consolarr/features/settings/presentation/diagnostics_preview_screen.dart';
-import 'package:consolarr/src/providers.dart';
 import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,6 +23,7 @@ void main() {
         'text with Enhanced metadata ${on ? 'on' : 'off'}', (tester) async {
       final token = 'zq${'k3' * 9}x${DateTime.now().microsecondsSinceEpoch}';
       final h = ScreenHarness(
+        secrets: InMemorySecretStore({TmdbToken.secretKey: token}),
         stored: {
           SettingsKeys.diagnosticsEnabled: '1',
           if (on) SettingsKeys.enhancedMetadata: '1',
@@ -32,12 +32,7 @@ void main() {
       applyVariantView(tester, wide);
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [
-            ...h.overrides,
-            secretStoreProvider.overrideWithValue(
-              InMemorySecretStore({TmdbToken.secretKey: token}),
-            ),
-          ],
+          overrides: [...h.overrides],
           child: harnessApp(wide, const DiagnosticsPreviewScreen()),
         ),
       );

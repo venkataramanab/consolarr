@@ -108,6 +108,7 @@ void main() {
   }) async {
     final lines = <String>[];
     final h = ScreenHarness(
+      secrets: InMemorySecretStore({TmdbToken.secretKey: token}),
       stored: {
         if (enabled) SettingsKeys.enhancedMetadata: '1',
         SettingsKeys.diagnosticsEnabled: '1',
@@ -119,9 +120,6 @@ void main() {
         // Settings, servers, clock, analytics and crash sinks: the fakes every
         // settings screen test uses.
         ...h.overrides,
-        secretStoreProvider.overrideWithValue(
-          InMemorySecretStore({TmdbToken.secretKey: token}),
-        ),
         loggerProvider.overrideWith(
           (ref) => AppLogger(
             sink: (_, m) => lines.add(m),

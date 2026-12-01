@@ -76,7 +76,9 @@ class MetadataHarness {
            ...?extraStored,
          },
          store: store,
-       );
+       ) {
+    screens.secrets = secrets;
+  }
 
   final RecordingSecretStore secrets;
   final ScreenHarness screens;
@@ -115,11 +117,7 @@ class MetadataHarness {
         : null,
   );
 
-  List<Override> get overrides => [
-    ...screens.overrides,
-    secretStoreProvider.overrideWithValue(secrets),
-    clientOverride,
-  ];
+  List<Override> get overrides => [...screens.overrides, clientOverride];
 
   Widget app(HarnessVariant v, Widget home) => ProviderScope(
     overrides: overrides,
