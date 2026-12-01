@@ -40,11 +40,23 @@ In progress: Radarr, Transmission and Deluge support, and torrent actions
 - TLS is always verified, with trust-on-first-use certificate pinning; a
   changed certificate blocks the connection until you re-trust it.
 - No ads.
-- The app contacts only the servers you add. It opens other sites only when
-  you tap a link, in your browser or the site's app, and each link tells that
-  site which title you opened: github.com (source code, issue), www.imdb.com,
-  thetvdb.com, www.themoviedb.org and www.tvmaze.com (series links) and
-  www.youtube.com (movie trailers).
+- By default the app contacts only the servers you add. It opens other sites
+  only when you tap a link, in your browser or the site's app, and each link
+  tells that site which title you opened: github.com (source code, issue),
+  www.imdb.com, thetvdb.com, www.themoviedb.org and www.tvmaze.com (series
+  links), www.youtube.com (trailers) and developer.themoviedb.org (how to get
+  a token, see below).
+- **Enhanced metadata** is opt-in and off by default (Settings, Enhanced
+  metadata). Only when you switch it on, the app contacts three public hosts
+  by itself: image.tmdb.org and artworks.thetvdb.com for pictures your server
+  cannot show (posters of search results, cast photos), and api.themoviedb.org
+  for the cast and trailer of a series, which also needs your own TMDB read
+  access token (the app ships no key). The token is kept only in the Android
+  Keystore and is sent only to api.themoviedb.org, in a request header, never
+  in an address. Those hosts see your IP address and which pictures or
+  series ids you look at; they never see your server address, API keys,
+  searches or library. Without a token, or if TMDB refuses it, the app shows
+  only what your server provides.
 - The F-Droid/foss build contains **no telemetry SDKs at all**.
 - The Play build currently contains no telemetry SDKs either. Any telemetry
   added there in future will be opt-in, off by default, and will never send
