@@ -10,6 +10,14 @@ void main() {
 
   testWidgets('play app launches and shows the home screen', (tester) async {
     app.main();
+    // The app lock keeps the content offstage until the stored settings have
+    // loaded, which is real (not frame-scheduled) async work: pumpAndSettle
+    // returns before it finishes. Wait for the home screen, bounded.
+    final deadline = DateTime.now().add(const Duration(seconds: 60));
+    while (find.byType(Scaffold).evaluate().isEmpty &&
+        DateTime.now().isBefore(deadline)) {
+      await tester.pump(const Duration(milliseconds: 250));
+    }
     await tester.pumpAndSettle();
     expect(find.byType(Scaffold), findsWidgets);
   });
