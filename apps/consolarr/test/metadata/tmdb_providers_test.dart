@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:consolarr/features/settings/application/settings_providers.dart';
 import 'package:consolarr/features/settings/data/settings_store.dart';
 import 'package:consolarr/features/settings/domain/app_settings.dart';
@@ -40,6 +43,35 @@ class _FlakySecrets extends InMemorySecretStore {
   }
 }
 
+/// Holds back every request that carries [heldToken] until [release] is
+/// called, then refuses it (401). Other requests are answered at once.
+class _GatedAdapter implements HttpClientAdapter {
+  _GatedAdapter(this.heldToken);
+
+  final String heldToken;
+  final Completer<void> _gate = Completer<void>();
+  int held = 0;
+
+  void release() => _gate.complete();
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    if ('${options.headers['Authorization']}'.contains(heldToken)) {
+      held++;
+      await _gate.future;
+      return tmdbJson({}, 401);
+    }
+    return tmdbJson({'cast': <Object>[], 'results': <Object>[]});
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
 class _Done extends FirstFrameDone {
   @override
   bool build() => true;
@@ -59,12 +91,15 @@ void main() {
     required _FlakySecrets secrets,
     bool enabled = true,
     ResponseBody Function(RequestOptions)? answer,
+    HttpClientAdapter? adapter,
   }) {
     final dio = Dio(BaseOptions(baseUrl: 'https://${MetadataHosts.tmdbApi}'))
-      ..httpClientAdapter = StubAdapter((o) {
-        requests.add(o);
-        return answer?.call(o) ?? tmdbJson({'success': true});
-      });
+      ..httpClientAdapter =
+          adapter ??
+          StubAdapter((o) {
+            requests.add(o);
+            return answer?.call(o) ?? tmdbJson({'success': true});
+          });
     final c = ProviderContainer(
       overrides: [
         databaseProvider.overrideWithValue(db),
@@ -187,7 +222,7 @@ void main() {
       await loaded(c);
       final n = c.read(tmdbTokenProvider.notifier);
       await c.read(tmdbTokenProvider.future);
-      n.markRejected();
+      n.markRejected(n.generation);
       expect(c.read(tmdbTokenProvider).value, TmdbTokenStatus.rejected);
       await n.save(tokenCanary('n'));
       expect(c.read(tmdbTokenProvider).value, TmdbTokenStatus.saved);
@@ -279,6 +314,45 @@ void main() {
       expect(e.hasContent, isFalse);
       expect(requests.map((r) => r.uri.path), ['/3/find/77']);
     });
+
+    test(
+      'a refusal for the replaced token does not reject the new one',
+      () async {
+        final old = tokenCanary();
+        final gated = _GatedAdapter(old);
+        final c = make(
+          secrets: _FlakySecrets({TmdbToken.secretKey: old}),
+          adapter: gated,
+        );
+        await loaded(c);
+        final n = c.read(tmdbTokenProvider.notifier);
+        await c.read(tmdbTokenProvider.future);
+        final sub = c.listen(
+          tmdbSeriesExtrasProvider((tmdbId: 5, tvdbId: null)),
+          (_, _) {},
+        );
+        addTearDown(sub.close);
+        for (var i = 0; i < 10 && gated.held == 0; i++) {
+          await Future<void>.delayed(Duration.zero);
+        }
+        expect(
+          gated.held,
+          greaterThan(0),
+          reason: 'the old lookup is in flight',
+        );
+
+        await n.save(tokenCanary('n'));
+        gated.release();
+        for (var i = 0; i < 10; i++) {
+          await Future<void>.delayed(Duration.zero);
+        }
+        expect(
+          c.read(tmdbTokenProvider).value,
+          TmdbTokenStatus.saved,
+          reason: 'the 401 was for the token that was replaced meanwhile',
+        );
+      },
+    );
 
     test('one of the two lists failing still shows the other', () async {
       final c = make(

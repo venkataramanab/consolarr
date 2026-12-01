@@ -77,9 +77,15 @@ class TmdbTokenNotifier extends AsyncNotifier<TmdbTokenStatus> {
     ref.invalidate(tmdbSeriesExtrasProvider);
   }
 
-  /// A request with the saved token was refused (401): stop using it.
-  void markRejected() {
-    if (!ref.mounted) return;
+  /// The current change counter of the saved token. A caller takes it before
+  /// it first uses the token and hands it back to [markRejected].
+  int get generation => _generation;
+
+  /// A request with the saved token was refused (401): stop using it. Does
+  /// nothing when the token was saved or removed since [forGeneration] was
+  /// taken: the refusal was for a value that is gone.
+  void markRejected(int forGeneration) {
+    if (!ref.mounted || forGeneration != _generation) return;
     if (state.value == TmdbTokenStatus.saved) {
       state = const AsyncData(TmdbTokenStatus.rejected);
     }
@@ -106,7 +112,7 @@ class TmdbTokenNotifier extends AsyncNotifier<TmdbTokenStatus> {
       return TmdbTokenCheck.ok;
     }
     if (result.failure == TmdbFailure.rejected) {
-      if (typed == null && generation == _generation) markRejected();
+      if (typed == null) markRejected(generation);
       return TmdbTokenCheck.rejected;
     }
     return TmdbTokenCheck.unavailable;
@@ -180,23 +186,26 @@ final tmdbSeriesExtrasProvider = FutureProvider.autoDispose
       // Read, not watched: a refused token is marked while this still runs,
       // and that must not restart the lookup. Changes of the token itself
       // (saved, removed) invalidate the lookups explicitly.
+      final tokens = ref.read(tmdbTokenProvider.notifier);
+      final generation = tokens.generation;
       final token = await ref.read(tmdbTokenProvider.future);
+      if (!ref.mounted) return const TmdbSeriesExtras(TmdbExtrasStatus.off);
       if (token == TmdbTokenStatus.none) {
         return const TmdbSeriesExtras(TmdbExtrasStatus.needsToken);
       }
       if (token == TmdbTokenStatus.rejected) {
         return const TmdbSeriesExtras(TmdbExtrasStatus.rejected);
       }
-      final client = ref.watch(tmdbClientProvider);
+      final client = ref.read(tmdbClientProvider);
       if (client == null) {
         return const TmdbSeriesExtras(TmdbExtrasStatus.off);
       }
 
       // Taken before any await: a 401 must stop the token being used again
-      // even when the screen was left while the request was in flight.
-      final tokens = ref.read(tmdbTokenProvider.notifier);
+      // even when the screen was left while the request was in flight, but
+      // only the token it was sent with (see the generation above).
       TmdbSeriesExtras refused() {
-        tokens.markRejected();
+        tokens.markRejected(generation);
         return const TmdbSeriesExtras(TmdbExtrasStatus.rejected);
       }
 
