@@ -135,7 +135,7 @@ test on API 34.
 - **Tests run in four legs** (`test-shards` in `ci.yml`): every package except
   the app (`melos exec --ignore=consolarr --dir-exists=test`, which includes the
   l10n key check in `packages/l10n`) and the app in three shards
-  (`flutter test --total-shards 3`). The required check "Unit, widget and
+  (`flutter test --total-shards 3 --shard-index 0..2`; the index is 0-based). The required check "Unit, widget and
   golden tests" is a gate job that is green only when all four legs are; a
   failed, skipped or cancelled leg turns it red. Coverage and golden-failure
   artifacts are uploaded per leg.
