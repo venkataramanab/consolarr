@@ -51,5 +51,33 @@
   "healthUnreachable": "غير متصل",
   "@healthUnreachable": {
     "description": "Short health status text: the server cannot be reached."
+  },
+  "shellMenuTooltip": "فتح القائمة",
+  "@shellMenuTooltip": {
+    "description": "Tooltip and accessible label of the top bar menu button that opens the navigation drawer."
+  },
+  "shellDrawerLabel": "القائمة الرئيسية",
+  "@shellDrawerLabel": {
+    "description": "Accessible name of the navigation drawer."
+  },
+  "shellDrawerClose": "إغلاق القائمة",
+  "@shellDrawerClose": {
+    "description": "Accessible name of the area beside the navigation drawer that closes it."
+  },
+  "shellDrawerAddServer": "إضافة خادم",
+  "@shellDrawerAddServer": {
+    "description": "Entry of the navigation drawer, shown when no server is configured yet, that opens the add server form."
+  },
+  "shellActionLimits": "الحدود",
+  "@shellActionLimits": {
+    "description": "Label of the bottom bar button on the torrents screen that opens the speed limits."
+  },
+  "shellActionAdd": "إضافة",
+  "@shellActionAdd": {
+    "description": "Label of the bottom bar button on the torrents screen that adds a torrent."
+  },
+  "shellTorrentBarLabel": "إجراءات التورنت",
+  "@shellTorrentBarLabel": {
+    "description": "Accessible name of the bottom bar of the torrents screen, which holds buttons and no tabs."
   }
 }

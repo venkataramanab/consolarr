@@ -5,11 +5,11 @@ import 'package:consolarr/features/radarr/presentation/radarr_screen.dart';
 import 'package:consolarr/features/sonarr/presentation/home/sonarr_home_screen.dart';
 import 'package:consolarr/features/shell/application/shell_providers.dart';
 import 'package:consolarr/src/navigation/app_destination.dart';
+import 'package:consolarr/src/navigation/app_section.dart';
 import 'package:consolarr/src/navigation/destinations.dart';
 import 'package:consolarr/src/router.dart';
 import 'package:core/core.dart';
 import 'package:design_system/design_system.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -41,6 +41,17 @@ Widget _app(
           selectedIcon: d.selectedIcon,
           label: d.label,
           kinds: d.kinds,
+          // The service screens get their bar of sections in later work; a
+          // stand-in action bar keeps the same floating bar under them, so
+          // the content inset stays covered.
+          barActions: [
+            AppBarAction(
+              id: 'stand_in',
+              icon: Icons.add,
+              label: (l10n) => l10n.shellActionAdd,
+              onPressed: (context, ref) {},
+            ),
+          ],
           builder: (context, state) => screen(),
         )
       else

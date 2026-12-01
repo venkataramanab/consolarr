@@ -53,6 +53,7 @@ class _FloatingTopBarScaffoldState extends State<FloatingTopBarScaffold> {
     final media = MediaQuery.of(context);
     final theme = Theme.of(context);
     final roles = context.roles;
+    final leading = ShellChrome.maybeOf(context)?.leading;
     return Stack(
       children: [
         _BodySlot(
@@ -86,8 +87,11 @@ class _FloatingTopBarScaffoldState extends State<FloatingTopBarScaffold> {
                   MeasuredBarHeight(
                     height: _barHeight,
                     child: GlassBar(
-                      padding: const EdgeInsetsDirectional.only(
-                        start: ConsolarrSpacing.lg,
+                      padding: EdgeInsetsDirectional.only(
+                        // The menu button brings its own padding.
+                        start: leading == null
+                            ? ConsolarrSpacing.lg
+                            : ConsolarrSpacing.xs,
                         end: ConsolarrSpacing.xs,
                       ),
                       child: ConstrainedBox(
@@ -96,6 +100,9 @@ class _FloatingTopBarScaffoldState extends State<FloatingTopBarScaffold> {
                         ),
                         child: Row(
                           children: [
+                            ?leading,
+                            if (leading != null)
+                              const SizedBox(width: ConsolarrSpacing.xs),
                             Expanded(
                               child: Semantics(
                                 header: true,
