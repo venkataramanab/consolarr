@@ -20,6 +20,7 @@ import 'package:consolarr/features/torrents/presentation/speed_limits_sheet.dart
 import 'package:consolarr/features/torrents/presentation/status_tabs.dart';
 import 'package:consolarr/features/torrents/presentation/torrent_detail_sheet.dart';
 import 'package:consolarr/features/torrents/presentation/torrent_row.dart';
+import 'package:consolarr/shared/l10n/discard_prompt.dart';
 import 'package:consolarr/src/providers.dart';
 import 'package:core/core.dart';
 import 'package:design_system/design_system.dart';
@@ -208,7 +209,9 @@ class _TorrentListScreenState extends ConsumerState<TorrentListScreen>
       title: l10n.torSortTitle,
       closeLabel: l10n.torDetailClose,
       detents: GlassSheetDetents.full,
-      builder: (sheetContext) => SortSheet<TorrentSort>(
+      scrollBuilder: (sheetContext, scrollController) => SortSheet<TorrentSort>(
+        scrollController: scrollController,
+        discardPrompt: discardPromptFor(l10n),
         // The glass sheet already shows the title; do not repeat it.
         title: l10n.torSortTitle,
         showTitle: false,

@@ -240,7 +240,7 @@ void main() {
       expect(find.byType(ArrSortFilterBar), findsOneWidget);
       expect(find.text('Filter (1)'), findsOneWidget);
       expect(find.text('Example Movie 2'), findsNothing);
-      await tester.tap(find.byTooltip('Remove filter File'));
+      await tester.tap(find.byTooltip('Filter: Missing, remove'));
       await tester.pumpAndSettle();
       expect(container.read(libraryQueryProvider).filter, MovieFilter.none);
       expect(find.text('Example Movie 2'), findsOneWidget);

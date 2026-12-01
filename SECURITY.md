@@ -45,6 +45,14 @@ current `main` branch is supported. Fixes land on `main`.
   deletes all local data.
 - Session cookies and ids (qBittorrent, Deluge, Transmission) are accepted
   only from a response whose **final hop** is the configured server's origin.
+- Enhanced metadata (opt-in, **off by default**, user's own token): the only
+  hosts the app may contact by itself are `api.themoviedb.org`,
+  `image.tmdb.org` and `artworks.thetvdb.com`
+  (`packages/core/lib/src/metadata_hosts.dart`), through
+  `SecureHttpClientFactory.createPublic`: https only, platform trust only, no
+  redirect off the host, read-only, an allowlist of headers (no server key,
+  cookie, Basic login or custom header), the same size and time limits as the
+  server client. With the setting off no public client exists.
 - CI: gitleaks, osv-scanner, Semgrep, licence checks, SHA-pinned actions and
   least-privilege workflow permissions.
 
@@ -71,4 +79,4 @@ repository root (`app` = `apps/consolarr/lib`).
 | MASVS-CODE-2 | Input validation, no unsafe parsing | DONE | `ServerProfile.parse`, tolerant row parsers (`packages/core/lib/src/parsed_rows.dart`), response size caps and deadlines in the secure client |
 | MASVS-RESILIENCE-1 | Obfuscation / release hardening | WIP | R8 + `--obfuscate` enabled; verified per release |
 | MASVS-PRIVACY-1 | Data minimisation, no tracking by default | DONE | Consent gate and typed crash payload (`packages/observability/lib/src/{consent_gating,crash_payload}.dart`), closed-enum event catalog with feature prefixes and bucketed counts, no SDKs (`apps/consolarr/test/no_telemetry_test.dart`) |
-| MASVS-PRIVACY-2 | Transparent third-party contact | DONE | Every host opened on a tap is listed in the About statement and the README; a test fails when one is missing (`apps/consolarr/test/about/external_hosts_test.dart`) |
+| MASVS-PRIVACY-2 | Transparent third-party contact | DONE | Every host opened on a tap is listed in the About statement and the README; a test fails when one is missing (`apps/consolarr/test/about/external_hosts_test.dart`). The public metadata hosts are a separate closed list, unreachable while the setting is off; naming them in the statement is E2's check (skipped test, TODO) |

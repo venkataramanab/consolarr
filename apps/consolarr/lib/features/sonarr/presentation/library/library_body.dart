@@ -9,8 +9,10 @@ import 'package:consolarr/features/sonarr/presentation/formatters.dart';
 import 'package:consolarr/features/sonarr/presentation/library/library_filters.dart';
 import 'package:consolarr/features/sonarr/presentation/series_views.dart';
 import 'package:consolarr/features/sonarr/sonarr_routes.dart';
-import 'package:consolarr/src/providers.dart';
+import 'package:consolarr/shared/l10n/discard_prompt.dart';
+import 'package:consolarr/shared/presentation/empty_sliver.dart';
 import 'package:consolarr/shared/widgets/inline_retry_row.dart';
+import 'package:consolarr/src/providers.dart';
 import 'package:core/core.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -282,8 +284,8 @@ class _LibraryBodyState extends ConsumerState<LibraryBody> {
         ),
       SliverToBoxAdapter(child: header()),
       if (visible.count == 0 && !visible.computing)
-        SliverFillRemaining(
-          hasScrollBody: true,
+        emptySliver(
+          padding: padding,
           child: _emptyResult(context, query, data.snapshot.series.isEmpty),
         )
       else
@@ -312,7 +314,8 @@ class _LibraryBodyState extends ConsumerState<LibraryBody> {
               ),
             ],
           ),
-      SliverToBoxAdapter(child: SizedBox(height: padding.bottom)),
+      if (visible.count != 0 || visible.computing)
+        SliverToBoxAdapter(child: SizedBox(height: padding.bottom)),
     ];
 
     // The scroll view sits below the top bar (not under it) so the pinned
@@ -371,22 +374,25 @@ class _LibraryBodyState extends ConsumerState<LibraryBody> {
       context: context,
       title: l10n.sonarrLibrarySortSheetTitle,
       closeLabel: l10n.sonarrLibraryClose,
-      builder: (sheetContext) => SortSheet<SeriesSortKey>(
-        title: l10n.sonarrLibrarySortSheetTitle,
-        options: sortOptions(l10n),
-        selected: query.sortKey,
-        ascending: query.ascending,
-        ascendingLabel: l10n.sonarrLibrarySortAscending,
-        descendingLabel: l10n.sonarrLibrarySortDescending,
-        saveAsDefaultLabel: l10n.sonarrLibrarySaveDefault,
-        applyLabel: l10n.sonarrLibraryApply,
-        onApply: (key, ascending, save) {
-          ref
-              .read(libraryQueryProvider.notifier)
-              .applySort(key, ascending: ascending, saveAsDefault: save);
-          Navigator.of(sheetContext).pop();
-        },
-      ),
+      scrollBuilder: (sheetContext, scrollController) =>
+          SortSheet<SeriesSortKey>(
+            scrollController: scrollController,
+            discardPrompt: discardPromptFor(l10n),
+            title: l10n.sonarrLibrarySortSheetTitle,
+            options: sortOptions(l10n),
+            selected: query.sortKey,
+            ascending: query.ascending,
+            ascendingLabel: l10n.sonarrLibrarySortAscending,
+            descendingLabel: l10n.sonarrLibrarySortDescending,
+            saveAsDefaultLabel: l10n.sonarrLibrarySaveDefault,
+            applyLabel: l10n.sonarrLibraryApply,
+            onApply: (key, ascending, save) {
+              ref
+                  .read(libraryQueryProvider.notifier)
+                  .applySort(key, ascending: ascending, saveAsDefault: save);
+              Navigator.of(sheetContext).pop();
+            },
+          ),
     );
   }
 
@@ -400,7 +406,9 @@ class _LibraryBodyState extends ConsumerState<LibraryBody> {
       context: context,
       title: l10n.sonarrLibraryFilterSheetTitle,
       closeLabel: l10n.sonarrLibraryClose,
-      builder: (sheetContext) => FilterSheet(
+      scrollBuilder: (sheetContext, scrollController) => FilterSheet(
+        scrollController: scrollController,
+        discardPrompt: discardPromptFor(l10n),
         title: l10n.sonarrLibraryFilterSheetTitle,
         sections: filterSections(l10n, lookups),
         selection: filterSelection(query.filter),

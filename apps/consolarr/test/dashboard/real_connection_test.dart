@@ -20,6 +20,10 @@ import '../servers/ui/support.dart' as ui;
 import 'support.dart';
 
 class _Factory implements SecureHttpClientFactory {
+  @override
+  Dio createPublic(PublicHost host) =>
+      throw UnsupportedError('no public hosts in this test');
+
   _Factory(this.servers);
 
   final Map<String, FakeServer> servers;

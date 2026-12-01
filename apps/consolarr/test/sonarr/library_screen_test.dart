@@ -197,7 +197,7 @@ void main() {
     );
     expect(find.text('Avocado'), findsOneWidget);
     expect(find.text('Alpha'), findsNothing);
-    await tester.tap(find.byTooltip('Remove filter: Unmonitored'));
+    await tester.tap(find.byTooltip('Filter: Unmonitored, remove'));
     await tester.pumpAndSettle();
     expect(find.text('Alpha'), findsOneWidget);
   });

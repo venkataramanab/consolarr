@@ -1313,7 +1313,7 @@
   "@sonarrLibraryTypeAnime": {
     "description": "Series type option."
   },
-  "sonarrLibraryRemoveFilter": "Remove filter: {name}",
+  "sonarrLibraryRemoveFilter": "Filter: {name}, remove",
   "@sonarrLibraryRemoveFilter": {
     "description": "Accessible name of the remove button on an active filter chip.",
     "placeholders": {

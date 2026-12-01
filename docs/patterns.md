@@ -209,13 +209,48 @@ mechanical follow-up. Do not add further cross-feature imports.
   `src/Radarr.Http/Authentication/UiAuthorizationPolicyProvider.cs` (lines
   29-47), `MediaCover/MediaCoverService.cs` in Radarr core (line 98); Sonarr
   has the same controller. The redirect policy is unchanged.
-* **`MediaCoverProxy` images are unavailable.** Lookup results that are not
-  added yet and cast photos use `{urlBase}/MediaCoverProxy/{hash}/{file}`, a
-  UI-only route with no API equivalent. `SecureNetworkImage` never requests
+* **`MediaCoverProxy` images load from the server only.** Lookup results that
+  are not added yet and cast photos use `{urlBase}/MediaCoverProxy/{hash}/{file}`,
+  a UI-only route with no API equivalent. `SecureNetworkImage` never requests
   it: the placeholder shows, and `LoggingInterceptor.artworkProxyUnavailable`
   logs one info line per connection (`artwork_proxy_unavailable kind=radarr`).
-  A later opt-in setting will load these from the public image CDN; until then
-  `remoteUrl` stays unused.
+  **Only** with the opt-in Enhanced metadata setting on (SET-16, off by
+  default, no UI before E2) such an image loads from a public image host
+  instead: `artworkImage` returns a `PublicNetworkImage` only when the address
+  and every fallback are proxy routes **and** `publicArtworkUriFor` accepts the
+  server's `remoteUrl` (`MetadataHosts.imageUri`: https, an image host, default
+  port, no credentials, query or fragment, a known path shape). Anything the
+  server can serve stays on the server. Only the entry of the **same cover
+  type** is used (a poster never falls back to a banner or fanart: the
+  placeholder shows instead), and a raster TMDB `original` is fetched as `w500`
+  (posters, covers), `w780` (fanart, banners) or `w185` (headshots) with the
+  file path unchanged (`MetadataHosts.sizedImageUri`; the
+  `/t/p/{size}/{file}` form is in TMDB's "Images Basics" documentation). SVG
+  is never accepted. The setting is a provider
+  (`enhancedMetadataEnabledProvider`); while it is off
+  `publicArtworkSourceProvider` is `null`, no public client is ever created and
+  a test (`enhanced_metadata_off_test.dart`) records zero connections.
+* **Public hosts.** `PublicHost` (core) is the closed enum of the three hosts
+  the app may contact by itself, separate from the tap-only `ExternalHosts`.
+  `SecureHttpClientFactory.createPublic(host)` returns a client bound to one of
+  them: platform trust only (no pin, no trust prompt, a bad certificate is
+  `tls_untrusted`), https to that host on the default port only, GET and HEAD
+  only, no redirect off the origin (`off_host`), the server client's timeouts
+  and size cap, and a header allowlist (`Accept*`, `User-Agent`; the only
+  credential is the user's own `Authorization: Bearer`, and only on
+  `api.themoviedb.org`). No server key, cookie, Basic login or custom header
+  can reach it, and a secret-looking query parameter is refused on **every**
+  hop, redirects included. Trust is the platform's only: the extra roots of
+  `additionalTrustedRootsPem` (for self-hosted servers) never apply to it. The
+  response must have an allowed image content type (JPEG, PNG, WebP, GIF)
+  **and** the magic bytes of that very type (`image/png` carrying JPEG bytes
+  is refused), and the 8 MiB
+  artwork cap and the decode-at-display-size wrapper apply as for server
+  images. `remoteUrl` is kept on `ArrImage` (untrusted text) but is never
+  written to the cache.
+* Public requests in logs: `public tmdb_images GET t·p·w500·{seg} failed
+  category=... status=...` (the host by its closed code, a file name is
+  `{seg}`; successes are not logged).
 * Artwork routes in logs: `GET api·v3·mediacover·{id}·poster_jpg` (the
   `mediacover` word is in the `routeShape` vocabulary; no scrubber carve-out).
 
@@ -337,6 +372,14 @@ in `EmptyArrLists`.
   `Directionality(textDirection: TextDirection.ltr)`. Clipboard copies, copied
   semantics values, data, logs and analytics stay raw. Tests assert the
   isolated text in `ar` and the raw clipboard value.
+  **One more exception, for editable fields:** a field whose content is a URL
+  or a path (server address, path prefix, torrent link) sets
+  `textDirection: TextDirection.ltr` on that `TextField` only. Typing into such
+  a field in an `ar` layout would otherwise reorder the slashes, dots and the
+  scheme as you type. The label, hint, helper and error text keep following
+  the locale, the stored value is exactly what was typed (nothing is wrapped
+  or rewritten), and fields that hold prose (a name) are left alone. Every such
+  field has an `ar` widget test.
 * **One numeral system per locale.** `ar` keeps the locale default of the
   pinned intl data (Western digits; `ar_EG` would be Arabic-Indic), so counts,
   sizes, speeds, dates and ids all match. Every `int`/`num`/`double`/`DateTime`
@@ -362,6 +405,28 @@ in `EmptyArrLists`.
   the layout (for example, glass sheets use `ConsolarrBlur.sheetTintOpacity`,
   floated field labels use the strongest text colour, and the unit switch of
   the limits sheet stacks under the field on narrow widths).
+* **Sort and filter sheets** open with `showGlassSheet(scrollBuilder: (context,
+  controller) => SortSheet(scrollController: controller, discardPrompt: ...))`
+  (same for `FilterSheet`). The options scroll; **Apply is a sticky footer**
+  below them, padded by `glassSheetBottomInset` (the tallest of
+  `viewPadding`, `padding` and `systemGestureInsets` at the bottom), so it
+  is visible without scrolling and never sits under the system bar or the
+  gesture handle. **Unapplied choices are never dropped silently: we chose
+  "Discard changes?" over applying live** (a live apply would make "Save as
+  default" and Apply meaningless and re-sort a 10,000 row library on every
+  tap). While the draft differs from what was applied, the close button,
+  Escape, system Back, a tap on the scrim and a drag down all ask first
+  (`DiscardPrompt`, strings in `shared/l10n`, `discardPromptFor(l10n)`); a
+  draft that is back at its start closes at once. Content reports its draft to
+  the sheet through `GlassSheetScope` / `GlassSheetGuard`.
+* **Bottom bar labels.** The floating nav bar shows its labels at the
+  `navLabel` token (10, bold, always the strongest text colour) and only when
+  every one fits whole in its slot; otherwise the whole bar is icons only
+  (full names in the semantics, tooltip on long press). At 360x800, scale 1.0,
+  `en`, all six labels, "Dashboard" included, show in full (a widget test
+  pins it); icons only is for where they truly cannot fit (`ar` or `en_XA` at
+  2.0 on 320). Keep nav labels short. Only the open tab is `selected` (never
+  a "Selected" hint on every item).
 * Shared strings (connection errors, common actions) live in
   `lib/shared/l10n`. `reserved_keys.txt` lists keys declared ahead of use: the
   key test tolerates them unused and fails once one is used (remove its line).
@@ -407,6 +472,15 @@ Per-feature files so parallel work does not collide:
   plus `expectAccessible`; stress variant: 320x568, scale 2.0, `ar` and
   `en_XA`. Every design-system widget needs a sample in `componentSamples()`
   (a test enforces it). Goldens only where listed in the PR.
+* **`test_harness` is the accessibility gate, so it is not configurable.** No
+  `analysis_options` file may exist under `packages/test_harness` (CI
+  `check_suppressions.sh`), and no rule is switched off or suppressed there
+  beyond the allowlisted fixture strings. `expectTextContrast` reads the
+  rendered pixels and judges a `Text.rich` **span by span**, each by its own
+  colour, size and weight over the boxes it paints: the root style or a
+  readable neighbouring span never vouches for another. Any change to the
+  guideline needs a failing-first self-test in `accessibility_test.dart`, and
+  the existing self-tests and the full app matrix must still pass unchanged.
 * **Provider-transition tests** (switching servers, credential edits) use the
   real providers and a real screen, not hand-built fake states.
 * Network scenarios use the harness `FaultInjectingAdapter`.

@@ -55,6 +55,25 @@ Map<String, Widget Function()> componentSamples() => {
       ),
     ),
   ),
+  'PosterBadge': () => const Padding(
+    padding: EdgeInsets.all(16),
+    child: Wrap(
+      spacing: 4,
+      runSpacing: 4,
+      children: [
+        PosterBadge(
+          icon: Icons.error_outline,
+          tone: StatusTone.warning,
+          label: longText,
+        ),
+        PosterBadge(
+          icon: Icons.local_movies_outlined,
+          tone: StatusTone.info,
+          semanticsLabel: 'In cinemas',
+        ),
+      ],
+    ),
+  ),
   'MediaListTile': () => Padding(
     padding: const EdgeInsets.all(16),
     child: MediaListTile(

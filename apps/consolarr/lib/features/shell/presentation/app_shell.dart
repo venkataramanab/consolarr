@@ -118,7 +118,6 @@ class _AppShellState extends ConsumerState<AppShell> {
                         icon: appDestinations[i].icon,
                         selectedIcon: appDestinations[i].selectedIcon,
                         label: appDestinations[i].label(l10n),
-                        semanticsHint: l10n.navSelectedHint,
                       ),
                   ],
                   onSelected: (position) {

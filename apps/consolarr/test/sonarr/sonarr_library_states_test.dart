@@ -134,6 +134,7 @@ void main() {
       tester,
     ) async {
       final v = _phone();
+      final handle = tester.ensureSemantics();
       applyVariantView(tester, v);
       await tester.pumpWidget(
         libraryApp(
@@ -150,8 +151,12 @@ void main() {
       expect(find.text('Example Show 1'), findsOneWidget);
       expect(find.text('Continuing'), findsOneWidget);
       expect(find.text('Ended'), findsOneWidget);
-      expect(find.text('Unmonitored'), findsOneWidget);
+      // The unmonitored badge is an icon only (a thin strip on the poster):
+      // its name is in the tile's semantics label, not in the visible text.
+      expect(find.text('Unmonitored'), findsNothing);
+      expect(find.bySemanticsLabel(RegExp('Unmonitored')), findsOneWidget);
       expect(find.textContaining('8/10'), findsWidgets);
+      handle.dispose();
     });
 
     testWidgets('list shows facts and a screen-reader label', (tester) async {

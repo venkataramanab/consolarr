@@ -13,7 +13,8 @@ import 'package:consolarr/features/radarr/domain/wanted.dart';
 import 'package:consolarr/features/servers/application/server_connection.dart';
 import 'package:consolarr/features/settings/application/lock_controller.dart';
 import 'package:consolarr/shared/logging/log_events.dart';
-import 'package:consolarr/src/images/secure_image_provider.dart';
+import 'package:consolarr/src/images/public_artwork.dart';
+import 'package:consolarr/src/images/public_artwork_providers.dart';
 import 'package:consolarr/src/providers.dart';
 import 'package:core/core.dart';
 import 'package:dio/dio.dart';
@@ -523,20 +524,30 @@ final rootFoldersProvider = FutureProvider<List<ArrRootFolder>>(
 
 /// Where artwork comes from: the active server's secure client.
 class ArtworkSource {
-  ArtworkSource({required this.dio, required RadarrApi api}) : _api = api;
+  ArtworkSource({
+    required this.dio,
+    required RadarrApi api,
+    PublicArtworkSource? publicSource,
+  }) : _api = api,
+       _public = publicSource;
 
   final Dio dio;
   final RadarrApi _api;
 
+  /// Only while Enhanced metadata is on (otherwise null: no public image can
+  /// be built).
+  final PublicArtworkSource? _public;
+
   ImageProvider? image(RadarrMovie movie, ArrImageType type) {
     final uri = _api.artworkUri(movie, type);
     if (uri == null) return null;
-    return SecureNetworkImage(
+    return artworkImage(
       dio: dio,
       uri: uri,
       fallbackUris: type == ArrImageType.poster
           ? _posterFallbacks(movie, uri)
           : const [],
+      publicArtwork: _public?.forImages(movie.images, type),
     );
   }
 
@@ -561,7 +572,11 @@ class ArtworkSource {
 final artworkSourceProvider = Provider<ArtworkSource?>((ref) {
   final context = ref.watch(radarrContextProvider).value;
   if (context == null) return null;
-  return ArtworkSource(dio: context.dio, api: context.api);
+  return ArtworkSource(
+    dio: context.dio,
+    api: context.api,
+    publicSource: ref.watch(publicArtworkSourceProvider),
+  );
 });
 
 // --- Movie detail (RAD-08/09) ----------------------------------------------

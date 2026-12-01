@@ -36,6 +36,7 @@ class LoggingInterceptor extends Interceptor {
     this.pathPrefix = '',
     this.kind,
     this.serverId,
+    this.publicHost,
     Set<String>? announcedProxyServers,
     int Function()? nowMs,
   }) : _announcedProxyServers = announcedProxyServers ?? <String>{},
@@ -53,6 +54,13 @@ class LoggingInterceptor extends Interceptor {
   /// The id of the server, only as a key for the once-per-session line below;
   /// it is never logged.
   final String? serverId;
+
+  /// Set on the client of a public metadata or image host (never on a server
+  /// connection): its lines start with `public` and the host's closed code
+  /// (`public tmdb_images GET t·p·w500·{seg} -> 200`), so they are told apart
+  /// from requests to the user's server. The host name itself is never
+  /// logged.
+  final PublicHost? publicHost;
 
   /// The servers whose proxy line was already logged, held by the caller for
   /// the whole app session so a rebuilt interceptor does not log it again.
@@ -85,9 +93,13 @@ class LoggingInterceptor extends Interceptor {
   static bool _isArtwork(String shape) {
     final root = shape.split(routeSeparator).first;
     return root == 'MediaCover' ||
+        shape.startsWith(_publicImageShape) ||
         root == 'MediaCoverProxy' ||
         shape.startsWith(_apiCoverShape);
   }
+
+  /// The shape every image of the public image host starts with.
+  static final _publicImageShape = ['t', 'p'].join(routeSeparator);
 
   /// The shape of the API-key route every cover request now goes through.
   static final _apiCoverShape = [
@@ -99,8 +111,12 @@ class LoggingInterceptor extends Interceptor {
   String _shape(RequestOptions o) =>
       routeShape(o.uri.path, pathPrefix: pathPrefix);
 
+  String get _publicTag =>
+      publicHost == null ? '' : 'public ${publicHost!.code} ';
+
   String _route(RequestOptions o) =>
-      '${_method(o.method)} ${routeShape(o.uri.path, pathPrefix: pathPrefix)}';
+      '$_publicTag${_method(o.method)} '
+      '${routeShape(o.uri.path, pathPrefix: pathPrefix)}';
 
   static String _method(String m) {
     final upper = m.toUpperCase();
@@ -176,7 +192,8 @@ class LoggingInterceptor extends Interceptor {
         ? 'json'
         : 'other';
     _logger.warning(
-      'artwork GET ${routeShape(uri.path, pathPrefix: pathPrefix)} rejected '
+      'artwork $_publicTag'
+      'GET ${routeShape(uri.path, pathPrefix: pathPrefix)} rejected '
       'category=not_an_image status=${status ?? 0} type=$type',
     );
   }
@@ -187,7 +204,8 @@ class LoggingInterceptor extends Interceptor {
   void artworkMissing(Uri uri, {required int tried}) {
     if (!_wantsDebug) return;
     _logger.debug(
-      'artwork GET ${routeShape(uri.path, pathPrefix: pathPrefix)} missing '
+      'artwork $_publicTag'
+      'GET ${routeShape(uri.path, pathPrefix: pathPrefix)} missing '
       'category=not_found status=404 tried=$tried',
     );
   }

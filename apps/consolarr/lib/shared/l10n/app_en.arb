@@ -127,6 +127,22 @@
   "@connErrorInvalidInputHint": {
     "description": "Fix hint shown under the message for a connection problem: form input rejected locally (credentials or query in address, bad path)."
   },
+  "sheetDiscardTitle": "Discard changes?",
+  "@sheetDiscardTitle": {
+    "description": "Title of the confirmation shown when a sort or filter sheet is closed while it holds choices that were not applied."
+  },
+  "sheetDiscardMessage": "Your choices have not been applied.",
+  "@sheetDiscardMessage": {
+    "description": "Body of the discard confirmation of a sort or filter sheet: the edits will be lost."
+  },
+  "sheetDiscardConfirm": "Discard",
+  "@sheetDiscardConfirm": {
+    "description": "Button label of the discard confirmation: close the sheet and drop the unapplied choices."
+  },
+  "sheetKeepEditing": "Keep editing",
+  "@sheetKeepEditing": {
+    "description": "Button label of the discard confirmation: go back to the sheet and keep the choices."
+  },
   "commonCancel": "Cancel",
   "@commonCancel": {
     "description": "Button label: dismiss without changing anything."

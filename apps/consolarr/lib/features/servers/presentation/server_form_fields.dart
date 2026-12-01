@@ -115,6 +115,8 @@ class ServerFormFields extends StatelessWidget {
             _SectionHeading(l10n.serverSectionAddress),
             TextField(
               controller: c.address,
+              // A URL is left to right in every locale; only this field.
+              textDirection: TextDirection.ltr,
               keyboardType: TextInputType.url,
               textInputAction: TextInputAction.next,
               autocorrect: false,
@@ -135,6 +137,7 @@ class ServerFormFields extends StatelessWidget {
             const SizedBox(height: ConsolarrSpacing.md),
             TextField(
               controller: c.pathPrefix,
+              textDirection: TextDirection.ltr,
               autocorrect: false,
               enableSuggestions: false,
               textInputAction: TextInputAction.next,

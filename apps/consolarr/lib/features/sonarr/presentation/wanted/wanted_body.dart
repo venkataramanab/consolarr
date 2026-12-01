@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'package:consolarr/shared/presentation/empty_sliver.dart';
 import 'package:arr_api/arr_api.dart';
 import 'package:consolarr/shared/l10n/join_parts.dart';
 import 'package:consolarr/features/arr_common/presentation/group_header_row.dart';
@@ -193,7 +194,8 @@ class _ListState extends ConsumerState<_List> {
 
     if (data.episodes.isEmpty) {
       slivers.add(
-        SliverFillRemaining(
+        emptySliver(
+          padding: padding,
           child: EmptyState(
             icon: upcoming ? Icons.event_available_outlined : Icons.task_alt,
             headline: upcoming
@@ -207,7 +209,8 @@ class _ListState extends ConsumerState<_List> {
       );
     } else if (groups.isEmpty) {
       slivers.add(
-        SliverFillRemaining(
+        emptySliver(
+          padding: padding,
           child: EmptyState(
             icon: Icons.filter_alt_off_outlined,
             headline: l10n.sonarrWantedFilterEmptyHeadline,
@@ -284,7 +287,9 @@ class _ListState extends ConsumerState<_List> {
         );
       }
     }
-    slivers.add(SliverToBoxAdapter(child: SizedBox(height: padding.bottom)));
+    if (data.episodes.isNotEmpty && groups.isNotEmpty) {
+      slivers.add(SliverToBoxAdapter(child: SizedBox(height: padding.bottom)));
+    }
     return CustomScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: slivers,

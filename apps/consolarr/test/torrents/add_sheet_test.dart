@@ -53,6 +53,26 @@ Future<FakeTorrentClient> _pump(
 Finder get _link => find.byType(TextField).first;
 
 void main() {
+  testWidgets('ar: the link field edits left to right, the text is unchanged', (
+    tester,
+  ) async {
+    const ar = HarnessVariant(
+      size: Size(360, 800),
+      textScale: 1,
+      locale: Locale('ar'),
+      brightness: Brightness.dark,
+    );
+    await _pump(tester, variant: ar);
+    await tester.enterText(_link, _magnet);
+    await tester.pumpAndSettle();
+    final editable = tester.widget<EditableText>(
+      find.descendant(of: _link, matching: find.byType(EditableText)),
+    );
+    expect(editable.textDirection, TextDirection.ltr);
+    expect(tester.widget<TextField>(_link).controller!.text, _magnet);
+    expectNoFrameworkExceptions(tester);
+  });
+
   testWidgets('empty: nothing sendable, no error shown', (tester) async {
     await _pump(tester);
     expect(find.text('Add'), findsOneWidget);
