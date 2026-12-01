@@ -496,6 +496,133 @@ void main() {
     });
   });
 
+  group('deleting the active profile hands over like a switch', () {
+    var baseEpoch = 0;
+    var baseSwitchLines = 0;
+    int switchLines() =>
+        lines().where((l) => l.startsWith('profile_switch')).length;
+
+    Future<ServiceKind?> live() => TorrentsPrefs(db).readLiveSelectedKind();
+
+    /// Home (active) has chosen qBittorrent, work has chosen Transmission.
+    Future<({String home, String work})> chosen() async {
+      final ids = await twoProfiles();
+      final prefs = TorrentsPrefs(db);
+      final switcher = c.read(profileSwitcherProvider);
+      await switcher.switchTo(ids.work);
+      await prefs.writeLiveSelectedKind(ServiceKind.transmission);
+      await switcher.switchTo(ids.home);
+      await prefs.writeLiveSelectedKind(ServiceKind.qbittorrent);
+      // The set-up switches count; only what follows is under test.
+      navigator.roots = 0;
+      baseEpoch = c.read(profileEpochProvider);
+      baseSwitchLines = switchLines();
+      return (home: ids.home, work: ids.work);
+    }
+
+    test('the repository alone moves the live torrent kind to the fallback '
+        'profile\'s own choice', () async {
+      final ids = await chosen();
+      final outcome = await c
+          .read(connectionProfileRepositoryProvider)
+          .delete(ids.home, MoveServersTo(ids.work));
+      expect(outcome, ProfileDeleteOutcome.deleted);
+      expect(await live(), ServiceKind.transmission);
+    });
+
+    test('a fallback profile without a choice shows none, never the deleted '
+        'profile\'s', () async {
+      final ids = await twoProfiles();
+      await TorrentsPrefs(db).writeLiveSelectedKind(ServiceKind.deluge);
+      await c
+          .read(connectionProfileRepositoryProvider)
+          .delete(ids.home, MoveServersTo(ids.work));
+      expect(await live(), isNull);
+    });
+
+    test('the switcher also drops images, bumps the epoch, goes to the root '
+        'and logs once', () async {
+      final ids = await chosen();
+      images.putIfAbsent(
+        'old',
+        () => OneFrameImageStreamCompleter(Completer<ImageInfo>().future),
+      );
+
+      final outcome = await c
+          .read(profileSwitcherProvider)
+          .deleteProfile(ids.home, MoveServersTo(ids.work));
+
+      expect(outcome, ProfileDeleteOutcome.deleted);
+      expect(
+        (await c.read(connectionProfileRepositoryProvider).watchActive().first)
+            .id,
+        ids.work,
+      );
+      expect(await live(), ServiceKind.transmission);
+      expect(images.pendingImageCount, 0);
+      expect(images.liveImageCount, 0);
+      expect(c.read(profileEpochProvider), baseEpoch + 1);
+      expect(navigator.roots, 1);
+      expect(switchLines(), baseSwitchLines + 1);
+    });
+
+    test('the old profile\'s clients close with force', () async {
+      final ids = await twoProfiles();
+      final keep = c.listen(
+        activeConnectionProvider(ServiceKind.sonarr),
+        (_, _) {},
+      );
+      addTearDown(keep.close);
+      await c.read(activeConnectionProvider(ServiceKind.sonarr).future);
+
+      await c
+          .read(profileSwitcherProvider)
+          .deleteProfile(ids.home, const DeleteServers());
+
+      final after = (await c.read(
+        activeConnectionProvider(ServiceKind.sonarr).future,
+      ))!;
+      expect(after.profile.id, ids.workServer);
+      expect(factory.adapters[ids.homeServer]!.closedForce, isTrue);
+    });
+
+    test(
+      'deleting a profile that is not active changes nothing on screen',
+      () async {
+        final ids = await chosen();
+        images.putIfAbsent(
+          'kept',
+          () => OneFrameImageStreamCompleter(Completer<ImageInfo>().future),
+        );
+        final outcome = await c
+            .read(profileSwitcherProvider)
+            .deleteProfile(ids.work, MoveServersTo(ids.home));
+        expect(outcome, ProfileDeleteOutcome.deleted);
+        expect(await live(), ServiceKind.qbittorrent);
+        expect(images.pendingImageCount, 1);
+        expect(c.read(profileEpochProvider), baseEpoch);
+        expect(navigator.roots, 0);
+        expect(switchLines(), baseSwitchLines);
+      },
+    );
+
+    test('a refused delete hands nothing over', () async {
+      final ids = await chosen();
+      final switcher = c.read(profileSwitcherProvider);
+      expect(
+        await switcher.deleteProfile(ids.home, MoveServersTo(ids.home)),
+        ProfileDeleteOutcome.invalidTarget,
+      );
+      expect(
+        await switcher.deleteProfile('no-such-profile', const DeleteServers()),
+        ProfileDeleteOutcome.unknownProfile,
+      );
+      expect(await live(), ServiceKind.qbittorrent);
+      expect(c.read(profileEpochProvider), baseEpoch);
+      expect(navigator.roots, 0);
+    });
+  });
+
   group('selected torrent kind per profile', () {
     Future<ServiceKind?> live() => TorrentsPrefs(db).readLiveSelectedKind();
 

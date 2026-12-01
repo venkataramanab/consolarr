@@ -32,6 +32,10 @@ abstract interface class ConnectionProfileRepository {
   Future<void> reorder(List<String> idsInOrder);
 
   /// Makes [id] the active profile; an unknown id is ignored.
+  ///
+  /// Storage only. It does not clear images, bump the profile epoch, go back
+  /// to the root, close the old clients or hand the live torrent kind over.
+  /// UI callers must go through `ProfileSwitcher.switchTo`.
   Future<void> setActive(String id);
 
   Stream<ProfileStartupMode> watchStartupMode();
@@ -44,5 +48,9 @@ abstract interface class ConnectionProfileRepository {
   /// unknown server or profile.
   Future<void> moveServer(String serverId, String profileId);
 
+  /// Deletes a profile. When it was the active one, the fallback profile
+  /// becomes active and the live torrent kind is handed over in the same
+  /// transaction, but nothing on screen is reset. UI callers must go through
+  /// `ProfileSwitcher.deleteProfile`.
   Future<ProfileDeleteOutcome> delete(String id, ProfileDeletion servers);
 }

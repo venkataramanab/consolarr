@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:consolarr/features/servers/application/profiles_providers.dart';
 import 'package:consolarr/features/servers/application/server_connection.dart';
+import 'package:consolarr/features/servers/domain/connection_profile.dart';
 import 'package:consolarr/features/settings/application/lock_controller.dart';
 import 'package:consolarr/features/torrents/data/torrents_prefs.dart';
 import 'package:consolarr/shared/logging/log_events.dart';
@@ -98,7 +99,40 @@ class ProfileSwitcher {
       await prefs.restoreSelectedKindOf(id);
     });
     if (!_ref.mounted) return ProfileSwitchResult.switched;
+    _handOver(profiles: profiles.length);
+    return ProfileSwitchResult.switched;
+  }
 
+  /// Deletes [id] like `ConnectionProfileRepository.delete`. When it was the
+  /// active profile, the fallback becomes active and everything a switch drops
+  /// is dropped too (the repository already moved the live torrent kind to the
+  /// fallback's own choice, in the same transaction). Queued behind running
+  /// switches and deletes. Never hands over for a refused delete or for a
+  /// profile that was not active.
+  Future<ProfileDeleteOutcome> deleteProfile(
+    String id,
+    ProfileDeletion servers,
+  ) {
+    final run = _tail.then((_) => _delete(id, servers));
+    _tail = run.then<void>((_) {}, onError: (Object _) {});
+    return run;
+  }
+
+  Future<ProfileDeleteOutcome> _delete(
+    String id,
+    ProfileDeletion servers,
+  ) async {
+    final repo = _ref.read(connectionProfileRepositoryProvider);
+    final wasActive = (await repo.watchActive().first).id == id;
+    final outcome = await repo.delete(id, servers);
+    if (outcome != ProfileDeleteOutcome.deleted || !wasActive) return outcome;
+    if (!_ref.mounted) return outcome;
+    _handOver(profiles: (await repo.watchAll().first).length);
+    return outcome;
+  }
+
+  /// What follows a change of the active profile, after storage is written.
+  void _handOver({required int profiles}) {
     // Do not wait for the database stream to notice: the old clients close now.
     for (final kind in ServiceKind.values) {
       _ref.invalidate(activeConnectionProvider(kind));
@@ -109,7 +143,6 @@ class ProfileSwitcher {
       ..clearLiveImages();
     _ref.read(profileEpochProvider.notifier).bump();
     _ref.read(profileNavigatorProvider).goToRoot();
-    logProfileSwitch(_ref.read(loggerProvider), profiles: profiles.length);
-    return ProfileSwitchResult.switched;
+    logProfileSwitch(_ref.read(loggerProvider), profiles: profiles);
   }
 }
