@@ -11,6 +11,7 @@ export 'src/contrast.dart';
 export 'src/effects.dart';
 export 'src/floating_nav_bar.dart';
 export 'src/glass_bar.dart';
+export 'src/glass_drawer.dart';
 export 'src/glass_sheet.dart';
 export 'src/label_separators.dart';
 export 'src/media_list_tile.dart';
