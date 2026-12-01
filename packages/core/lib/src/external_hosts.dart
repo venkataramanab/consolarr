@@ -19,8 +19,26 @@ abstract final class ExternalHosts {
   static const tmdb = 'www.themoviedb.org';
   static const tvMaze = 'www.tvmaze.com';
 
+  /// The page that explains how to get a TMDB read-access token (Enhanced
+  /// metadata settings). Opened only on a tap.
+  static const tmdbDeveloper = 'developer.themoviedb.org';
+
   /// All of them; the privacy statement must name each one.
-  static const all = <String>[github, youtube, imdb, tvdb, tmdb, tvMaze];
+  static const all = <String>[
+    github,
+    youtube,
+    imdb,
+    tvdb,
+    tmdb,
+    tvMaze,
+    tmdbDeveloper,
+  ];
+
+  /// "How to get a read-access token": the documented authentication page.
+  static final tmdbTokenHelp = Uri.https(
+    tmdbDeveloper,
+    '/docs/authentication-application',
+  );
 
   /// Whether [uri] may be handed to another app: `https`, one of [all], no
   /// credentials in it and no custom port. Both launchers check this at
