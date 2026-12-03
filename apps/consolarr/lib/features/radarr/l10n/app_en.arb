@@ -12,21 +12,25 @@
   "@radarrTitle": {
     "description": "Title of the Radarr screen and its floating top bar."
   },
+  "radarrBarLabel": "Movie sections",
+  "@radarrBarLabel": {
+    "description": "Accessible name of Radarr's bottom bar, which holds the sections library, calendar, queue and missing, and an add button."
+  },
   "radarrTabLibrary": "Library",
   "@radarrTabLibrary": {
-    "description": "Sub-navigation tab that shows the movie library."
+    "description": "Label of the Radarr bottom bar section that shows the movie library."
   },
   "radarrTabCalendar": "Calendar",
   "@radarrTabCalendar": {
-    "description": "Sub-navigation tab that shows movie release dates."
+    "description": "Label of the Radarr bottom bar section that shows movie release dates."
   },
   "radarrTabQueue": "Queue",
   "@radarrTabQueue": {
-    "description": "Sub-navigation tab that shows active downloads."
+    "description": "Label of the Radarr bottom bar section that shows active downloads."
   },
   "radarrTabMissing": "Missing",
   "@radarrTabMissing": {
-    "description": "Sub-navigation tab that shows missing and upcoming movies."
+    "description": "Label of the Radarr bottom bar section that shows missing and upcoming movies."
   },
   "radarrLoadingLabel": "Loading movies",
   "@radarrLoadingLabel": {

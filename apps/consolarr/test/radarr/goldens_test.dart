@@ -3,7 +3,7 @@
 import 'package:arr_api/arr_api.dart';
 import 'package:consolarr/features/radarr/presentation/movie_detail_screen.dart';
 import 'package:consolarr/features/radarr/presentation/queue_page.dart';
-import 'package:consolarr/features/radarr/presentation/radarr_screen.dart';
+import 'package:consolarr/features/radarr/presentation/radarr_sections.dart';
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -58,7 +58,7 @@ void main() {
       tester,
       _v('en', Brightness.dark),
       FakeRadarrApi(moviesResult: Result.ok(movies)),
-      const RadarrScreen(),
+      const RadarrLibraryScreen(),
       'radarr_library_grid_en_dark_360x800.png',
     );
   });
@@ -79,7 +79,7 @@ void main() {
           AppError(ErrorCategory.networkUnreachable),
         ),
       ),
-      const RadarrScreen(),
+      const RadarrLibraryScreen(),
       'radarr_library_list_offline_ar_light_360x800.png',
       cache: cache,
       mode: RadarrLibraryMode.list,
@@ -141,10 +141,7 @@ void main() {
             sizeLeft: 0,
           ),
         ]),
-      const QueuePage(
-        padding: EdgeInsets.fromLTRB(16, 60, 16, 88),
-        active: false,
-      ),
+      const QueuePage(padding: EdgeInsets.fromLTRB(16, 60, 16, 88)),
       'radarr_queue_en_dark_360x800.png',
     );
   });

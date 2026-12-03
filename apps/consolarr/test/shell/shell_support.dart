@@ -45,8 +45,16 @@ List<AppDestination> stubDestinations({
       screen: d.screen,
       switcherKind: d.switcherKind,
       switcherKinds: d.switcherKinds,
-      sections: sections[d.id] ?? d.sections,
-      primaryAction: d.primaryAction,
+      sections:
+          sections[d.id] ?? [for (final s in d.sections) _stubSection(d, s)],
+      primaryAction: d.primaryAction == null
+          ? null
+          : AppBarAction(
+              id: d.primaryAction!.id,
+              icon: d.primaryAction!.icon,
+              label: d.primaryAction!.label,
+              onPressed: (context, ref) {},
+            ),
       barActions: d.barActions,
       barLabel: d.barLabel,
       drawerPlacement: d.drawerPlacement,
@@ -66,6 +74,20 @@ List<AppDestination> stubDestinations({
           screen?.call(d) ?? stubScreen('Screen ${d.id}'),
     ),
 ];
+
+/// A real section (label, icon, path, screen name) with a stub screen: the
+/// bar looks as it does in the app, without the service's own providers.
+AppSection _stubSection(AppDestination d, AppSection s) => AppSection(
+  id: s.id,
+  path: s.path,
+  icon: s.icon,
+  selectedIcon: s.selectedIcon,
+  label: s.label,
+  screen: s.screen,
+  builder: (context, state) => stubScreen(
+    s.path == d.route ? 'Screen ${d.id}' : 'Screen ${d.id} ${s.id}',
+  ),
+);
 
 Widget stubScreen(String title) => FloatingTopBarScaffold(
   title: title,

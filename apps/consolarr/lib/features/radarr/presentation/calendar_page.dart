@@ -6,7 +6,6 @@ import 'package:consolarr/features/radarr/application/radarr_providers.dart';
 import 'package:consolarr/features/radarr/domain/dates.dart';
 import 'package:consolarr/features/radarr/presentation/common.dart';
 import 'package:consolarr/features/radarr/presentation/navigation.dart';
-import 'package:consolarr/features/radarr/presentation/screen_view.dart';
 import 'package:consolarr/shared/polling/poll_visibility.dart';
 import 'package:consolarr/shared/time/current_day.dart';
 import 'package:consolarr/src/providers.dart';
@@ -16,7 +15,6 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:l10n/l10n.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:observability/observability.dart';
 
 /// Calendar (RAD-10): cinema, digital and physical dates by day, filtered by
 /// type. Cached for the offline view.
@@ -142,7 +140,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage>
         ),
       };
     }
-    return RadarrScreenView(screen: ScreenName.radarrCalendar, child: body);
+    return body;
   }
 
   Widget _list(

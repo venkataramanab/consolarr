@@ -94,8 +94,7 @@ void main() {
   testWidgets('matrix: queue and its removal dialog', (tester) async {
     await pumpMatrix(
       tester,
-      (v) =>
-          radarrApp(v, _api(), const QueuePage(padding: _pad, active: false)),
+      (v) => radarrApp(v, _api(), const QueuePage(padding: _pad)),
       variants: _all,
       verify: (v) async {
         await expectAccessible(tester);
