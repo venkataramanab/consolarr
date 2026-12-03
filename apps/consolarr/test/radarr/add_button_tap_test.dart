@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import 'package:consolarr/features/radarr/presentation/add_movie_screen.dart';
-import 'package:consolarr/features/radarr/presentation/radarr_screen.dart';
+import 'package:consolarr/features/radarr/presentation/radarr_sections.dart';
 import 'package:consolarr/features/radarr/radarr_routes.dart';
 import 'package:consolarr/features/shell/application/shell_providers.dart';
 import 'package:consolarr/src/navigation/app_destination.dart';
@@ -62,7 +62,13 @@ Widget _app(HarnessVariant v, FakeRadarrApi api) {
   );
 }
 
-Finder get _plus => find.byTooltip('Add movie');
+/// The bar's Add button: it appears once the Radarr connection has resolved.
+Finder get _plus => find.descendant(
+  of: find.byType(FloatingNavBar),
+  matching: find.byWidgetPredicate(
+    (w) => w is Tooltip && w.message == 'Add movie',
+  ),
+);
 
 const _phone = HarnessVariant(
   size: Size(360, 800),
@@ -79,9 +85,11 @@ void main() {
   ) async {
     applyVariantView(tester, _phone);
     await tester.pumpWidget(_app(_phone, api()));
-    // One frame in: the library is still loading, the bar has not been
-    // measured yet.
+    // The connection resolves in the first frames: the library is still
+    // loading and the bar has not been measured yet.
     await tester.pump();
+    await tester.pump();
+    expect(find.byType(AddMovieScreen), findsNothing);
     expect(_plus, findsOneWidget);
     await tester.tap(_plus);
     await tester.pumpAndSettle();
@@ -117,10 +125,10 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byType(AddMovieScreen), findsNothing);
-    expect(find.byType(RadarrScreen), findsOneWidget);
+    expect(find.byType(RadarrLibraryScreen), findsOneWidget);
   });
 
-  testWidgets('"+" is a 48dp target that nothing covers, in every variant', (
+  testWidgets('"+" is a 48dp button that nothing covers, in every variant', (
     tester,
   ) async {
     for (final v in harnessMatrix()) {
@@ -129,16 +137,14 @@ void main() {
         KeyedSubtree(key: ValueKey(v.label), child: _app(v, api())),
       );
       await tester.pumpAndSettle();
-      final plus = find.byType(IconButton).evaluate().isEmpty
-          ? null
-          : find.descendant(
-              of: find.byType(GlassBar).first,
-              matching: find.byIcon(Icons.add),
-            );
-      expect(plus, isNotNull, reason: v.label);
-      expect(plus!.hitTestable(), findsOneWidget, reason: v.label);
+      final plus = find.descendant(
+        of: find.byType(FloatingNavBar),
+        matching: find.byIcon(Icons.add),
+      );
+      expect(plus, findsOneWidget, reason: v.label);
+      expect(plus.hitTestable(), findsOneWidget, reason: v.label);
       final size = tester.getSize(
-        find.ancestor(of: plus, matching: find.byType(IconButton)).first,
+        find.ancestor(of: plus, matching: find.byType(Tooltip)).first,
       );
       expect(size.shortestSide, greaterThanOrEqualTo(48), reason: v.label);
     }

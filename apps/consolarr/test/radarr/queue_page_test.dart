@@ -19,7 +19,7 @@ final _both = [...phone, ...stress];
 bool _en(HarnessVariant v) => v.locale == const Locale('en');
 
 Widget _page(HarnessVariant v, FakeRadarrApi api) =>
-    radarrApp(v, api, const QueuePage(padding: _pad, active: false));
+    radarrApp(v, api, const QueuePage(padding: _pad));
 
 FakeRadarrApi _api(List<ArrQueueItem> items) => FakeRadarrApi(
   moviesResult: Result.ok([fakeMovie(7, title: 'Library Title')]),

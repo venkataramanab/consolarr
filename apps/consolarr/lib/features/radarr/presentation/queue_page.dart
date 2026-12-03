@@ -7,22 +7,20 @@ import 'package:consolarr/features/radarr/application/radarr_providers.dart';
 import 'package:consolarr/features/radarr/presentation/common.dart';
 import 'package:consolarr/features/radarr/presentation/navigation.dart';
 import 'package:consolarr/features/radarr/presentation/poller.dart';
-import 'package:consolarr/features/radarr/presentation/screen_view.dart';
 import 'package:consolarr/src/providers.dart';
 import 'package:core/core.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:l10n/l10n.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:observability/observability.dart';
 
 /// Queue (RAD-11): active downloads with progress in words, status chips and
-/// the removal flow. Polls only while [active] and the app is in front.
+/// the removal flow. Polls only while its section is the visible one, the app
+/// is in front and unlocked (`VisiblePoller`).
 class QueuePage extends ConsumerWidget {
-  const QueuePage({required this.padding, required this.active, super.key});
+  const QueuePage({required this.padding, super.key});
 
   final EdgeInsets padding;
-  final bool active;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -77,10 +75,7 @@ class QueuePage extends ConsumerWidget {
         ),
       };
     }
-    return RadarrScreenView(
-      screen: ScreenName.radarrQueue,
-      child: VisiblePoller(active: active, onTick: refresh, child: body),
-    );
+    return VisiblePoller(active: true, onTick: refresh, child: body);
   }
 }
 

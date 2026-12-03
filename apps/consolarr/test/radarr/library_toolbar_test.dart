@@ -8,7 +8,7 @@ import 'package:consolarr/features/radarr/application/radarr_providers.dart';
 import 'package:consolarr/features/radarr/domain/library_query.dart';
 import 'package:consolarr/features/radarr/presentation/library_page.dart';
 import 'package:consolarr/features/radarr/presentation/movie_views.dart';
-import 'package:consolarr/features/radarr/presentation/radarr_screen.dart';
+import 'package:consolarr/features/radarr/presentation/radarr_sections.dart';
 import 'package:core/core.dart';
 import 'package:dio/dio.dart';
 import 'package:design_system/design_system.dart';
@@ -49,7 +49,7 @@ abstract final class Dio0 {
 }
 
 ProviderContainer _container(WidgetTester tester) =>
-    ProviderScope.containerOf(tester.element(find.byType(RadarrScreen)));
+    ProviderScope.containerOf(tester.element(find.byType(RadarrLibraryScreen)));
 
 void main() {
   group('filter chips (pure)', () {
@@ -129,7 +129,7 @@ void main() {
       // pumpMatrix fails on any overflow or framework exception.
       await pumpMatrix(
         tester,
-        (v) => radarrApp(v, api, const RadarrScreen()),
+        (v) => radarrApp(v, api, const RadarrLibraryScreen()),
         variants: max,
         verify: (v) async {
           final tile = tester.getSize(find.byType(PosterCard).first);
@@ -149,7 +149,7 @@ void main() {
       final api = FakeRadarrApi(moviesResult: Result.ok(fakeMovies(5)));
       await pumpMatrix(
         tester,
-        (v) => radarrApp(v, api, const RadarrScreen()),
+        (v) => radarrApp(v, api, const RadarrLibraryScreen()),
         variants: phone,
       );
       final container = _container(tester);
@@ -169,7 +169,7 @@ void main() {
       final api = FakeRadarrApi(moviesResult: Result.ok(fakeMovies(5)));
       await pumpMatrix(
         tester,
-        (v) => radarrApp(v, api, const RadarrScreen()),
+        (v) => radarrApp(v, api, const RadarrLibraryScreen()),
         variants: phone,
       );
       final container = _container(tester);
@@ -199,7 +199,7 @@ void main() {
       );
       await pumpMatrix(
         tester,
-        (v) => radarrApp(v, api, const RadarrScreen()),
+        (v) => radarrApp(v, api, const RadarrLibraryScreen()),
         variants: phone,
       );
       // The jump control belongs to the title and year sorts; the library
@@ -229,7 +229,7 @@ void main() {
       );
       await pumpMatrix(
         tester,
-        (v) => radarrApp(v, api, const RadarrScreen()),
+        (v) => radarrApp(v, api, const RadarrLibraryScreen()),
         variants: phone,
       );
       final container = _container(tester);
@@ -254,7 +254,7 @@ void main() {
       final api = _NoNamesApi(moviesResult: Result.ok(fakeMovies(4)));
       await pumpMatrix(
         tester,
-        (v) => radarrApp(v, api, const RadarrScreen()),
+        (v) => radarrApp(v, api, const RadarrLibraryScreen()),
         variants: [...phone, ...stress],
         verify: (v) async {
           if (v.textScale == 1) {
@@ -277,7 +277,7 @@ void main() {
       final api = _NoNamesApi(moviesResult: Result.ok(fakeMovies(4)));
       await pumpMatrix(
         tester,
-        (v) => radarrApp(v, api, const RadarrScreen()),
+        (v) => radarrApp(v, api, const RadarrLibraryScreen()),
         variants: phone,
       );
       await _container(tester)
@@ -295,7 +295,7 @@ void main() {
         ..moviesResult = Result.ok(fakeMovies(2));
       await pumpMatrix(
         tester,
-        (v) => radarrApp(v, api, const RadarrScreen()),
+        (v) => radarrApp(v, api, const RadarrLibraryScreen()),
         variants: phone,
       );
       final before = calls;
@@ -319,7 +319,7 @@ void main() {
         radarrApp(
           phone.single,
           api,
-          const RadarrScreen(),
+          const RadarrLibraryScreen(),
           movieRunner: <T>(T Function() c) async {
             ran++;
             await gate.future;
@@ -350,7 +350,7 @@ void main() {
         (v) => radarrApp(
           v,
           api,
-          const RadarrScreen(),
+          const RadarrLibraryScreen(),
           movieRunner: <T>(T Function() c) async {
             ran++;
             return c();
@@ -372,7 +372,7 @@ void main() {
         (v) => radarrApp(
           v,
           api,
-          const RadarrScreen(),
+          const RadarrLibraryScreen(),
           artwork: _CountingSource(() => builds++),
         ),
         variants: phone,

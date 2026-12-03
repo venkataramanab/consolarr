@@ -76,6 +76,10 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   bool _drawerOpen = false;
 
+  /// The drawer's own route, captured from inside it, so closing it removes
+  /// exactly that route and never whatever else is on top of the navigator.
+  Route<Object?>? _drawerRoute;
+
   /// The profile epoch each branch last showed; a branch visited under a
   /// newer epoch is reset to its root, so no page of the old profile returns.
   final Map<int, int> _shownEpoch = {};
@@ -109,10 +113,13 @@ class _AppShellState extends ConsumerState<AppShell> {
     final shell = widget.navigationShell;
     final epoch = ref.read(profileEpochProvider);
     final stale = (_shownEpoch[index] ?? epoch) != epoch;
-    shell.goBranch(
-      index,
-      initialLocation: index == shell.currentIndex || stale,
-    );
+    final reset = index == shell.currentIndex || stale;
+    shell.goBranch(index, initialLocation: reset);
+    // The reset shows the service's first section at its root: that section
+    // holds nothing of an earlier profile now. Its mark would otherwise
+    // reset it a second time when the user returns to it from another
+    // section, dropping a page pushed since.
+    if (reset) widget.sectionShells.markFresh(widget.destinations[index].id, 0);
   }
 
   void _openDrawer() {
@@ -132,7 +139,10 @@ class _AppShellState extends ConsumerState<AppShell> {
       context: context,
       label: l10n.shellDrawerLabel,
       closeLabel: l10n.shellDrawerClose,
-      header: const NavDrawerHeader(),
+      header: _DrawerRouteProbe(
+        onRoute: (route) => _drawerRoute = route,
+        child: const NavDrawerHeader(),
+      ),
       sections: buildNavDrawerSections(
         l10n: l10n,
         destinations: widget.destinations,
@@ -145,15 +155,23 @@ class _AppShellState extends ConsumerState<AppShell> {
         onAddServer: () => router.push(ServersRoutes.newServer),
       ),
     );
-    unawaited(shown.whenComplete(() => _drawerOpen = false));
+    unawaited(
+      shown.whenComplete(() {
+        _drawerOpen = false;
+        _drawerRoute = null;
+      }),
+    );
   }
 
   /// The lock hides the app but keeps its routes, so a drawer left open would
   /// still be open after unlock: close it when the lock comes on.
   void _closeDrawer() {
-    if (!_drawerOpen) return;
+    final route = _drawerRoute;
+    if (!_drawerOpen || route == null) return;
     _drawerOpen = false;
-    Navigator.of(context, rootNavigator: true).pop();
+    _drawerRoute = null;
+    // Not `pop()`: another route may sit above the drawer by now.
+    if (route.isActive) route.navigator?.removeRoute(route);
   }
 
   void _onBack(GoRouter router, int current) {
@@ -245,4 +263,27 @@ class _MenuButton extends StatelessWidget {
     icon: const Icon(Icons.menu),
     onPressed: onPressed,
   );
+}
+
+/// Reports the route of the drawer it is built in, once it is mounted.
+class _DrawerRouteProbe extends StatefulWidget {
+  const _DrawerRouteProbe({required this.onRoute, required this.child});
+
+  final void Function(Route<Object?> route) onRoute;
+  final Widget child;
+
+  @override
+  State<_DrawerRouteProbe> createState() => _DrawerRouteProbeState();
+}
+
+class _DrawerRouteProbeState extends State<_DrawerRouteProbe> {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route != null) widget.onRoute(route);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

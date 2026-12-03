@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'dart:async';
+
 import 'package:consolarr/features/servers/domain/server_models.dart';
 import 'package:consolarr/features/settings/application/lock_controller.dart';
 import 'package:consolarr/features/shell/application/shell_providers.dart';
@@ -113,6 +115,46 @@ void main() {
   testWidgets('a loaded empty list still offers Add server', (tester) async {
     await _open(tester, const AsyncData(<ServerEntry>[]));
     expect(_labels(tester), contains('Add server'));
+  });
+
+  testWidgets('locking closes the drawer itself, not a route above it', (
+    tester,
+  ) async {
+    final lock = NotifierProvider<_Lock, bool>(_Lock.new);
+    applyVariantView(tester, phone);
+    await tester.pumpWidget(
+      shellApp(
+        phone,
+        servers: _known,
+        overrides: [appLockedProvider.overrideWith((ref) => ref.watch(lock))],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(menuButton);
+    await tester.pumpAndSettle();
+    final drawer = find.byType(GlassDrawer);
+    expect(drawer, findsOneWidget);
+    final navigator = Navigator.of(tester.element(drawer), rootNavigator: true);
+
+    // Something else lands on the same navigator above the open drawer.
+    unawaited(
+      navigator.push<void>(
+        MaterialPageRoute<void>(builder: (_) => const Text('Above the drawer')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Above the drawer'), findsOneWidget);
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.text('Above the drawer')),
+    );
+    container.read(lock.notifier).locked = true;
+    await tester.pumpAndSettle();
+    expect(find.text('Above the drawer'), findsOneWidget, reason: 'not popped');
+
+    navigator.pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(GlassDrawer), findsNothing, reason: 'drawer was closed');
   });
 
   testWidgets('locking the app closes an open drawer, and it stays closed '

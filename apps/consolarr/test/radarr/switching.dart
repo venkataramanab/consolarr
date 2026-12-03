@@ -81,7 +81,6 @@ class GatedApi extends FakeRadarrApi {
   Completer<void>? removeGate;
   Completer<void>? grabGate;
   Completer<void>? commandGate;
-  int queueCalls = 0;
   int movieCalls = 0;
   int grabCalls = 0;
   int addCalls = 0;
@@ -115,12 +114,6 @@ class GatedApi extends FakeRadarrApi {
       minimumAvailability: minimumAvailability,
       tags: tags,
     );
-  }
-
-  @override
-  Future<Result<List<ArrQueueItem>>> queue() async {
-    queueCalls++;
-    return super.queue();
   }
 
   @override
