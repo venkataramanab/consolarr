@@ -129,3 +129,22 @@ debug builds of both apps with assertions on the **merged** Android manifest
 release APK size gate (20 MiB). Release builds without `key.properties` are
 refused unless debug signing is explicitly allowed (CI does). A nightly workflow runs an emulator smoke
 test on API 34.
+
+### CI layout notes
+
+- **Tests run in four legs** (`test-shards` in `ci.yml`): every package except
+  the app (`melos exec --ignore=consolarr --dir-exists=test`, which includes the
+  l10n key check in `packages/l10n`) and the app in three shards
+  (`flutter test --total-shards 3 --shard-index 0..2`; the index is 0-based). The required check "Unit, widget and
+  golden tests" is a gate job that is green only when all four legs are; a
+  failed, skipped or cancelled leg turns it red. Coverage and golden-failure
+  artifacts are uploaded per leg.
+- **The Android NDK and CMake are cached** (`.github/actions/android-ndk-cache`).
+  The NDK version is read from the pinned Flutter SDK and the key from
+  `.fvmrc`. Only pushes to `main` save the cache; pull requests, the signing
+  dry run and the nightly only restore it. To confirm it works, open a build
+  job of a pull request opened after a run on `main` has saved the cache: the
+  "Restore the Android NDK and CMake" step reports a cache hit and the build log
+  has no "Installing NDK" line. `release.yml` does not use it.
+- Runs on `main` are never cancelled (they write the cache); superseded pull
+  request runs are.
