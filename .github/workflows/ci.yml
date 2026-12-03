@@ -32,7 +32,7 @@ jobs:
       # against the base.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
+          fetch-depth: ${{ github.event_name == 'pull_request' && 3 || 1 }}
           persist-credentials: false
 
       # Docs-only pull requests skip the heavy steps below (the job still runs
@@ -98,7 +98,7 @@ jobs:
       # against the base.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
+          fetch-depth: ${{ github.event_name == 'pull_request' && 3 || 1 }}
           persist-credentials: false
 
       # Docs-only pull requests skip the heavy steps below (the job still runs
@@ -302,7 +302,7 @@ jobs:
       # against the base.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
+          fetch-depth: ${{ github.event_name == 'pull_request' && 3 || 1 }}
           persist-credentials: false
 
       # Docs-only pull requests skip the heavy steps below (the job still runs

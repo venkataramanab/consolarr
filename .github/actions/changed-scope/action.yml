@@ -16,4 +16,7 @@ runs:
     - name: Classify the changed files
       id: scope
       shell: bash
-      run: bash tools/ci/changed_scope.sh >> "$GITHUB_OUTPUT"
+      run: |
+        # TEMP (reverted): classify only the PR head commit, to exercise the fast path inside a PR that itself changes code.
+        git checkout --quiet --detach HEAD^2
+        bash tools/ci/changed_scope.sh >> "$GITHUB_OUTPUT"
