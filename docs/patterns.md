@@ -215,7 +215,7 @@ mechanical follow-up. Do not add further cross-feature imports.
   it: the placeholder shows, and `LoggingInterceptor.artworkProxyUnavailable`
   logs one info line per connection (`artwork_proxy_unavailable kind=radarr`).
   **Only** with the opt-in Enhanced metadata setting on (SET-16, off by
-  default, no UI before E2) such an image loads from a public image host
+  default; Settings, Enhanced metadata) such an image loads from a public image host
   instead: `artworkImage` returns a `PublicNetworkImage` only when the address
   and every fallback are proxy routes **and** `publicArtworkUriFor` accepts the
   server's `remoteUrl` (`MetadataHosts.imageUri`: https, an image host, default
@@ -248,9 +248,27 @@ mechanical follow-up. Do not add further cross-feature imports.
   artwork cap and the decode-at-display-size wrapper apply as for server
   images. `remoteUrl` is kept on `ArrImage` (untrusted text) but is never
   written to the cache.
+* **TMDB API (series cast and trailers).** `TmdbClient`
+  (`lib/src/metadata/tmdb_client.dart`) is the only code that sends the user's
+  token: a client from `createPublic(PublicHost.tmdbApi)`, a relative path
+  (the host is never written in code), the token read from the secret store
+  (`app/tmdb_token`) for each call and put only in `Authorization: Bearer`.
+  Every failure is a closed `TmdbFailure` (`rejected`: no token or 401;
+  `unavailable`: anything else), so no status text, body or header can reach a
+  log or a crash report. `tmdbSeriesExtrasProvider` is lazy (only while a
+  series detail screen watches it), does nothing while the setting is off, and
+  with no token or after a 401 makes no authenticated request; the screen then
+  shows the server's data and one small hint. Movie cast comes from the user's
+  Radarr (`api/v3/credit`); only its photos use the image host. Documented
+  endpoints only (developer.themoviedb.org): Validate Key, Find by ID, TV
+  Series Credits and TV Series Videos.
 * Public requests in logs: `public tmdb_images GET t·p·w500·{seg} failed
   category=... status=...` (the host by its closed code, a file name is
   `{seg}`; successes are not logged).
+* TMDB routes in logs: `public tmdb_api GET {id}·tv·{id}·credits` (the API
+  version and every id shape as `{id}`; `authentication`, `find`, `tv`,
+  `credits`, `videos` and Radarr's `credit` are route words; no title or
+  token can appear).
 * Artwork routes in logs: `GET api·v3·mediacover·{id}·poster_jpg` (the
   `mediacover` word is in the `routeShape` vocabulary; no scrubber carve-out).
 

@@ -215,6 +215,14 @@ class SettingsNotifier extends Notifier<AppSettings> {
     key: SettingsKeys.diagnosticsLevel,
     stored: level.name,
   );
+
+  Future<bool> setEnhancedMetadata(bool value) => _commit(
+    value,
+    read: (s) => s.enhancedMetadata,
+    write: (s, v) => s.copyWith(enhancedMetadata: v),
+    key: SettingsKeys.enhancedMetadata,
+    stored: value ? '1' : '0',
+  );
 }
 
 final settingsProvider = NotifierProvider<SettingsNotifier, AppSettings>(

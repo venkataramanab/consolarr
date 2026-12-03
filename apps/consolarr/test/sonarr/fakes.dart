@@ -315,6 +315,7 @@ SonarrSeriesDetail fakeDetail(
   bool monitored = true,
   String? overview = 'An example overview.',
   int seasons = 2,
+  int? tmdbId,
 }) => SonarrSeriesDetail.fromJson({
   'id': id,
   'title': 'Example Show $id',
@@ -333,6 +334,7 @@ SonarrSeriesDetail fakeDetail(
   'ratings': {'votes': 100, 'value': 8.2},
   'imdbId': 'tt0000001',
   'tvdbId': 1000 + id,
+  'tmdbId': ?tmdbId,
   'images': [
     {'coverType': 'poster', 'url': '/MediaCover/$id/poster.jpg'},
     {'coverType': 'fanart', 'url': '/MediaCover/$id/fanart.jpg'},

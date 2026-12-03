@@ -1,6 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 name: Setup Flutter workspace
 description: Installs the Flutter version pinned in .fvmrc and resolves the workspace.
+inputs:
+  codegen:
+    description: >-
+      Run the code generation step. Jobs that only need resolved dependencies
+      (the licence check) pass 'false'.
+    required: false
+    default: 'true'
 runs:
   using: composite
   steps:
@@ -32,5 +39,6 @@ runs:
     # *.g.dart; the event catalog and the merged localizations are git-ignored
     # too). Every job that analyzes, tests or builds needs it.
     - name: Generate code (events, localizations, drift; git-ignored)
+      if: inputs.codegen == 'true'
       shell: bash
       run: dart run melos run codegen

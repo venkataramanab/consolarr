@@ -7,6 +7,7 @@ import 'package:arr_api/src/arr_client_base.dart';
 import 'package:arr_api/src/arr_common.dart';
 import 'package:arr_api/src/json_read.dart';
 import 'package:arr_api/src/models.dart';
+import 'package:arr_api/src/radarr/radarr_credit.dart';
 import 'package:arr_api/src/radarr/radarr_models.dart';
 import 'package:arr_api/src/shared/arr_command.dart';
 import 'package:arr_api/src/shared/arr_history.dart';
@@ -23,6 +24,9 @@ ParsedRows<RadarrMovie> _parseMovies(String body) => parseMovieList(body);
 
 ParsedRows<ArrRelease> _parseReleases(String body) =>
     parseArrList(jsonDecode(body), ArrRelease.fromJson);
+
+List<RadarrCredit> _parseCredits(String body) =>
+    parseRadarrCast(jsonDecode(body));
 
 /// A paged `records` envelope, or (older servers) a bare array.
 ArrPage<ArrQueueItem> _parseQueuePage(String body) {
@@ -334,6 +338,20 @@ class RadarrClient extends ArrClientBase
   @override
   Uri? artworkUri(RadarrMovie movie, ArrImageType type) =>
       artworkUriFor(movie.images, type);
+
+  @override
+  Future<Result<List<RadarrCredit>>> credits(int movieId) => guard(() async {
+    if (movieId <= 0) throw const _Invalid();
+    final response = await dio.getUri<String>(
+      uri('api/v3/credit').replace(queryParameters: {'movieId': '$movieId'}),
+      options: Options(responseType: ResponseType.plain),
+    );
+    return decodeOffIsolate(runner, response.data ?? '', _parseCredits);
+  });
+
+  @override
+  Uri? creditPhotoUri(RadarrCredit credit) =>
+      artworkUriFor(credit.images, ArrImageType.headshot);
 }
 
 class _Unsupported implements Exception {
