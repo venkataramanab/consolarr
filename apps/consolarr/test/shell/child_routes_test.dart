@@ -80,7 +80,7 @@ Widget _app(GoRouter router) => ProviderScope(
 );
 
 void main() {
-  testWidgets('a child route resolves under its branch, bar visible', (
+  testWidgets('a child route resolves under its branch, menu button there', (
     tester,
   ) async {
     applyVariantView(tester, _v);
@@ -88,10 +88,10 @@ void main() {
     await tester.pumpWidget(_app(router));
     await tester.pumpAndSettle();
     expect(find.text('Inner 7'), findsWidgets);
-    expect(find.byType(FloatingNavBar), findsOneWidget);
+    expect(find.byIcon(Icons.menu), findsOneWidget);
   });
 
-  testWidgets('a child route with the root navigator key hides the bar', (
+  testWidgets('a child route with the root navigator key covers the shell', (
     tester,
   ) async {
     applyVariantView(tester, _v);
@@ -99,7 +99,7 @@ void main() {
     await tester.pumpWidget(_app(router));
     await tester.pumpAndSettle();
     expect(find.text('Full screen'), findsWidgets);
-    expect(find.byType(FloatingNavBar), findsNothing);
+    expect(find.byIcon(Icons.menu), findsNothing);
   });
 
   testWidgets('back pops the child first, then goes Home at the branch root', (

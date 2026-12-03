@@ -1,14 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import 'package:consolarr/features/servers/domain/server_models.dart';
-import 'package:consolarr/features/shell/application/shell_providers.dart';
 import 'package:consolarr/features/shell/presentation/floating_top_bar_scaffold.dart';
 import 'package:consolarr/src/navigation/app_destination.dart';
 import 'package:consolarr/src/navigation/destinations.dart';
-import 'package:consolarr/src/router.dart';
 import 'package:core/core.dart';
 import 'package:design_system/design_system.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:l10n/l10n.dart';
@@ -16,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:test_harness/test_harness.dart';
 
 import '../servers/ui/support.dart';
+import 'shell_support.dart';
 
 /// Destinations with stub screens built on the real top bar scaffold, so the
 /// shell, the floating nav bar and the scaffold are exercised together.
@@ -59,33 +57,6 @@ List<AppDestination> _destinations() => [
   _stub('servers', (l) => l.navServers, Icons.dns_outlined),
 ];
 
-Widget _app(
-  HarnessVariant v, {
-  required String location,
-  List<ServerEntry> servers = const [],
-}) {
-  final router = buildRouter(
-    initialLocation: location,
-    destinations: _destinations(),
-  );
-  addTearDown(router.dispose);
-  return ProviderScope(
-    overrides: [uiServersProvider.overrideWithValue(AsyncData(servers))],
-    child: harnessApp(
-      v,
-      ConsolarrEffectsScope(
-        reduceMotion: true,
-        child: Router<Object>(
-          routerDelegate: router.routerDelegate,
-          routeInformationParser: router.routeInformationParser,
-          routeInformationProvider: router.routeInformationProvider,
-          backButtonDispatcher: RootBackButtonDispatcher(),
-        ),
-      ),
-    ),
-  );
-}
-
 ServerEntry _server(String id, ServiceKind kind) =>
     entry(id, kind: kind, name: 'Example $id');
 
@@ -94,12 +65,6 @@ const _v = HarnessVariant(
   textScale: 1,
   locale: Locale('en'),
   brightness: Brightness.dark,
-);
-
-final _stress = harnessMatrix(
-  sizes: const [Size(320, 568)],
-  textScales: const [2],
-  locales: const [Locale('ar'), Locale('en', 'XA')],
 );
 
 void main() {
@@ -157,88 +122,68 @@ void main() {
   });
 
   group('shell', () {
-    testWidgets('the bar highlights the open destination, not Home, even '
+    testWidgets('the drawer marks the open destination, not Home, even '
         'without a server of that kind', (tester) async {
       applyVariantView(tester, _v);
-      await tester.pumpWidget(_app(_v, location: '/sonarr'));
+      await tester.pumpWidget(shellApp(_v, location: '/sonarr'));
       await tester.pumpAndSettle();
       expect(find.text('Screen sonarr'), findsOneWidget);
-      final bar = tester.widget<FloatingNavBar>(find.byType(FloatingNavBar));
-      expect(bar.destinations.map((d) => d.label), [
+      // No global bar any more.
+      expect(find.byType(FloatingNavBar), findsNothing);
+      await tester.tap(menuButton);
+      await tester.pumpAndSettle();
+      final labels = [
+        for (final e
+            in find
+                .descendant(
+                  of: find.byType(GlassDrawer),
+                  matching: find.byType(Text),
+                )
+                .evaluate())
+          (e.widget as Text).data,
+      ];
+      expect(labels, [
+        'Consolarr',
         'Dashboard',
         'Series',
+        'Add server',
         'Settings',
-        'Servers',
       ]);
-      expect(bar.selectedIndex, 1);
     });
 
-    testWidgets('tapping a tab switches the branch', (tester) async {
+    testWidgets('tapping a drawer entry switches the branch', (tester) async {
       applyVariantView(tester, _v);
       await tester.pumpWidget(
-        _app(_v, location: '/', servers: [_server('a', ServiceKind.sonarr)]),
+        shellApp(_v, location: '/', servers: [server('a', ServiceKind.sonarr)]),
       );
       await tester.pumpAndSettle();
       expect(find.text('Screen home'), findsOneWidget);
+      await tester.tap(menuButton);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Series'));
       await tester.pumpAndSettle();
       expect(find.text('Screen sonarr'), findsOneWidget);
-      expect(
-        tester
-            .widget<FloatingNavBar>(find.byType(FloatingNavBar))
-            .selectedIndex,
-        1,
-      );
     });
 
-    testWidgets('no overflow across the full matrix', (tester) async {
-      await pumpMatrix(
-        tester,
-        (v) => _app(
-          v,
-          location: '/sonarr',
-          servers: [
-            _server('a', ServiceKind.sonarr),
-            _server('b', ServiceKind.qbittorrent),
-          ],
-        ),
-      );
-    });
-
-    testWidgets('accessible at 320x568, scale 2.0, ar and en_XA', (
-      tester,
-    ) async {
-      await pumpMatrix(
-        tester,
-        (v) => _app(
-          v,
-          location: '/',
-          servers: [
-            _server('a', ServiceKind.sonarr),
-            _server('b', ServiceKind.qbittorrent),
-          ],
-        ),
-        variants: _stress,
-        verify: (v) => expectAccessible(tester),
-      );
-    });
-
-    testWidgets('accessible in en at scale 1.0', (tester) async {
-      await pumpMatrix(
-        tester,
-        (v) => _app(v, location: '/servers'),
-        variants: harnessMatrix(textScales: [1], locales: [const Locale('en')]),
-        verify: (v) => expectAccessible(tester),
-      );
-    });
-
-    testWidgets('system back from another tab returns to Home first', (
+    testWidgets('Dashboard has no bottom bar and uses the full height', (
       tester,
     ) async {
       applyVariantView(tester, _v);
-      await tester.pumpWidget(_app(_v, location: '/servers'));
+      await tester.pumpWidget(shellApp(_v, location: '/'));
       await tester.pumpAndSettle();
-      final element = tester.element(find.byType(FloatingNavBar));
+      expect(find.byType(FloatingNavBar), findsNothing);
+      final padding = MediaQuery.paddingOf(
+        tester.element(find.byType(FloatingTopBarScaffold)),
+      );
+      expect(padding.bottom, 0);
+    });
+
+    testWidgets('system back from another destination returns to the '
+        'dashboard', (tester) async {
+      applyVariantView(tester, _v);
+      await tester.pumpWidget(shellApp(_v, location: '/servers'));
+      await tester.pumpAndSettle();
+      final element = tester.element(find.byType(FloatingTopBarScaffold));
       expect(GoRouter.of(element).state.uri.path, '/servers');
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();

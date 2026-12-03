@@ -11,18 +11,20 @@ import 'package:consolarr/features/settings/presentation/privacy_screen.dart';
 import 'package:consolarr/features/settings/presentation/settings_screen.dart';
 import 'package:consolarr/features/settings/settings_paths.dart';
 import 'package:consolarr/src/navigation/app_destination.dart';
+import 'package:consolarr/src/navigation/app_section.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:observability/observability.dart';
 
-/// Settings tab: always offered. The sub-screens are child routes inside the
-/// shell (the bar stays visible).
+/// Settings: always offered, listed last in the drawer. The sub-screens are
+/// child routes inside the shell.
 final settingsDestination = AppDestination(
   id: 'settings',
   route: SettingsPaths.hub,
   icon: Icons.settings_outlined,
   selectedIcon: Icons.settings,
   label: (l10n) => l10n.navSettings,
+  drawerPlacement: DrawerPlacement.footer,
   screen: ScreenName.settings,
   builder: (context, state) => const SettingsScreen(),
   children: [

@@ -5,12 +5,16 @@ import 'package:consolarr/features/dashboard/dashboard_routes.dart';
 import 'package:consolarr/features/servers/presentation/onboarding_screen.dart';
 import 'package:consolarr/features/servers/presentation/server_editor_screen.dart';
 import 'package:consolarr/features/servers/presentation/servers_routes.dart';
+import 'package:consolarr/features/servers/application/profiles_providers.dart';
 import 'package:consolarr/features/shell/presentation/app_shell.dart';
+import 'package:consolarr/features/shell/presentation/service_shell.dart';
 import 'package:consolarr/features/sonarr/sonarr_routes.dart';
 import 'package:consolarr/features/torrents/torrents_routes.dart';
 import 'package:consolarr/src/navigation/app_destination.dart';
 import 'package:consolarr/src/navigation/destinations.dart';
+import 'package:consolarr/src/navigation/section_shells.dart';
 import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -33,18 +37,20 @@ GoRouter buildRouter({
   String initialLocation = AppRoutes.home,
   List<AppDestination>? destinations,
 }) {
+  final all = destinations ?? appDestinations;
+  final sectionShells = SectionShells();
   return GoRouter(
     initialLocation: initialLocation,
     routes: [
       StatefulShellRoute.indexedStack(
-        builder: (context, state, shell) => AppShell(navigationShell: shell),
+        builder: (context, state, shell) => AppShell(
+          navigationShell: shell,
+          destinations: all,
+          sectionShells: sectionShells,
+        ),
         branches: [
-          for (final d in destinations ?? appDestinations)
-            StatefulShellBranch(
-              routes: [
-                GoRoute(path: d.route, builder: d.builder, routes: d.children),
-              ],
-            ),
+          for (final d in all)
+            StatefulShellBranch(routes: _routesOf(d, sectionShells)),
         ],
       ),
       // Full-screen flows above the shell: the editor hides the bar so the
@@ -75,6 +81,59 @@ GoRouter buildRouter({
     ],
     navigatorKey: rootNavigatorKey,
   );
+}
+
+/// A page of a branch is keyed by the profile epoch, so a profile switch
+/// drops its widget state (search text, scroll position).
+Widget _epochKeyed(Widget Function(BuildContext) child) => Consumer(
+  builder: (context, ref, _) => KeyedSubtree(
+    key: ValueKey<int>(ref.watch(profileEpochProvider)),
+    child: child(context),
+  ),
+);
+
+/// The routes of one outer branch. A destination with sections gets a nested
+/// shell (a branch per section, built by `ServiceShell`); a single page with a
+/// bar is wrapped in the same frame; any other is the page itself.
+List<RouteBase> _routesOf(AppDestination d, SectionShells sectionShells) {
+  if (d.sections.isEmpty) {
+    return [
+      GoRoute(
+        path: d.route,
+        builder: (context, state) {
+          final page = _epochKeyed((context) => d.builder(context, state));
+          return d.hasBar ? ServiceShell(destination: d, child: page) : page;
+        },
+        routes: d.children,
+      ),
+    ];
+  }
+  return [
+    StatefulShellRoute.indexedStack(
+      builder: (context, state, shell) => ServiceShell(
+        destination: d,
+        sectionShell: shell,
+        sectionShells: sectionShells,
+        child: shell,
+      ),
+      branches: [
+        for (var i = 0; i < d.sections.length; i++)
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: d.sections[i].path,
+                builder: (context, state) => _epochKeyed(
+                  (context) => d.sections[i].builder(context, state),
+                ),
+                // The destination's child routes (detail, add) belong to the
+                // first section, the service root.
+                routes: [if (i == 0) ...d.children, ...d.sections[i].children],
+              ),
+            ],
+          ),
+      ],
+    ),
+  ];
 }
 
 ServiceKind? _kindFrom(String? name) {
