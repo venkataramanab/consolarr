@@ -146,5 +146,26 @@ test on API 34.
   job of a pull request opened after a run on `main` has saved the cache: the
   "Restore the Android NDK and CMake" step reports a cache hit and the build log
   has no "Installing NDK" line. `release.yml` does not use it.
+- **The sqlite3 hook output is cached** (`.github/actions/hooks-cache`). The
+  `sqlite3` package's build hook downloads a prebuilt library from GitHub
+  Releases and checks it against SHA-256 hashes pinned in the package; that
+  download intermittently fails ("Unexpected response code: 618
+  jwt:expired"). The Dart hooks runner keeps hook outputs, and that download,
+  in `.dart_tool/hooks_runner` at the workspace root
+  (`shared/sqlite3/build/download-*/libsqlite3.*`). The directory is restored
+  in every job that runs `flutter test` or builds (test legs, both build
+  jobs, the signing dry run, the nightly), keyed on `pubspec.lock`, `.fvmrc`,
+  OS and architecture. The hook finds the library, re-checks its SHA-256 and
+  skips the download; a mismatch downloads again. Entries are `tests` (host
+  library) and `android` (host plus the Android ABIs). Only pushes to `main`
+  save them (one leg per key), so a pull request restores a cache that only
+  `main` wrote, and a pull request that changes `pubspec.lock` downloads
+  until it is merged. `release.yml` does not use it: the signed release build
+  always downloads fresh and verifies the hashes. To confirm a hit, open
+  a job on a pull request opened after a run on `main` saved the cache: the
+  "Restore the Dart hook outputs" step reports a cache hit. Locally,
+  restoring `.dart_tool/hooks_runner` into a clean checkout and running
+  `flutter test` with an unreachable proxy still passes, and without the
+  directory it fails with "attepted to download".
 - Runs on `main` are never cancelled (they write the cache); superseded pull
   request runs are.

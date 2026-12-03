@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Restore the Dart hook outputs
+description: >-
+  Restores `.dart_tool/hooks_runner`, where the Dart hooks runner keeps hook
+  outputs and the prebuilt SQLite libraries that the `sqlite3` build hook
+  downloads from GitHub Releases (and checks against SHA-256 hashes pinned in
+  the package). Without it every run downloads them, and the download fails
+  intermittently. Restore only: the caller saves it on pushes to main. Run it
+  right after checkout, before the Flutter setup.
+inputs:
+  flavor:
+    description: >-
+      Which jobs share the cache entry: 'tests' (host library only) or
+      'android' (host plus the Android ABIs).
+    required: true
+outputs:
+  cache-hit:
+    description: "'true' on an exact key match."
+    value: ${{ steps.restore.outputs.cache-hit }}
+  key:
+    description: The cache key, for the caller's save step.
+    value: ${{ steps.plan.outputs.key }}
+runs:
+  using: composite
+  steps:
+    # The key follows what decides the hook outputs: the sqlite3 version (in
+    # pubspec.lock) and the Flutter/Dart SDK (in .fvmrc). The hook re-checks
+    # the SHA-256 of a cached library and downloads again if it differs.
+    - name: Work out the cache key
+      id: plan
+      shell: bash
+      env:
+        FLAVOR: ${{ inputs.flavor }}
+        KEY_PREFIX: dart-hooks-${{ inputs.flavor }}-${{ runner.os }}-${{ runner.arch }}
+        LOCK_HASH: ${{ hashFiles('pubspec.lock', '.fvmrc') }}
+      run: |
+        set -euo pipefail
+        case "$FLAVOR" in
+          tests|android) ;;
+          *) echo "::error::Unknown hooks cache flavor."; exit 1 ;;
+        esac
+        echo "key=${KEY_PREFIX}-${LOCK_HASH}-v1" >> "$GITHUB_OUTPUT"
+
+    - name: Restore the Dart hook outputs
+      id: restore
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .dart_tool/hooks_runner
+        key: ${{ steps.plan.outputs.key }}
