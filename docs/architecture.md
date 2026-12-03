@@ -150,7 +150,7 @@ test on API 34.
   run through `.github/actions/changed-scope`). On a `pull_request` the static,
   test-leg and build jobs check out two commits and classify
   `git diff --name-only --no-renames HEAD^1 HEAD` (the merge commit against the
-  base). Only if every changed file is `docs/**`, a `*.md` other than a
+  base). Only if every changed file is `docs/**`, a root `*.md` other than
   `README.md`, an issue or pull request template, `.agents/**`, `.claude/**`,
   `.mcp.json` or `LICENSE` is `code` false. Any error, an empty diff, any other
   path or a push gives true. The jobs still run and keep their names; only
@@ -169,8 +169,11 @@ test on API 34.
   (`shared/sqlite3/build/download-*/libsqlite3.*`). The directory is restored
   in every job that runs `flutter test` or builds (test legs, both build
   jobs, the signing dry run, the nightly), keyed on `pubspec.lock`, `.fvmrc`,
-  OS and architecture. The hook finds the library, re-checks its SHA-256 and
-  skips the download; a mismatch downloads again. Entries are `tests` (host
+  OS and architecture. On an exact hit the hooks runner skips the hook and
+  reuses the cached output without re-checking the library: the entry is
+  trusted because only pushes to `main` write it (the same model as the NDK
+  cache). The pinned SHA-256 is checked only when the hook re-runs, for example
+  after an input or lockfile change. Entries are `tests` (host
   library) and `android` (host plus the Android ABIs). Only pushes to `main`
   save them (one leg per key), so a pull request restores a cache that only
   `main` wrote, and a pull request that changes `pubspec.lock` downloads

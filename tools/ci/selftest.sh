@@ -231,6 +231,8 @@ expect_scope false "every kind together" docs/a.md .mcp.json LICENSE .claude/set
 expect_scope true "README.md (an app test reads it)" README.md
 expect_scope true "a nested README.md" packages/design_system/assets/fonts/README.md
 expect_scope true "docs plus one Dart file" docs/a.md apps/consolarr/lib/main.dart
+expect_scope true "markdown under packages/" packages/core/assets/notes.md
+expect_scope true "markdown under apps/" apps/consolarr/CHANGELOG.md
 expect_scope true "a Dart file" packages/core/lib/core.dart
 expect_scope true "a workflow" .github/workflows/ci.yml
 expect_scope true "a CI script" tools/ci/check_spdx.sh

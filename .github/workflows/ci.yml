@@ -110,7 +110,8 @@ jobs:
       # The sqlite3 build hook downloads a prebuilt library from GitHub
       # Releases, which fails intermittently. Restore the hook outputs that a
       # push to main saved; the hook then finds the library and skips the
-      # download (it re-checks the pinned SHA-256 either way).
+      # download. The entry is trusted because only pushes to main write it;
+      # the pinned SHA-256 is checked only when the hook re-runs.
       - name: Restore the Dart hook outputs
         id: hooks
         if: steps.scope.outputs.code != 'false'

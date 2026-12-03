@@ -24,8 +24,11 @@ runs:
   using: composite
   steps:
     # The key follows what decides the hook outputs: the sqlite3 version (in
-    # pubspec.lock) and the Flutter/Dart SDK (in .fvmrc). The hook re-checks
-    # the SHA-256 of a cached library and downloads again if it differs.
+    # pubspec.lock) and the Flutter/Dart SDK (in .fvmrc). On an exact hit the
+    # hooks runner skips the hook and reuses the cached output without
+    # re-checking the library, so the entry is trusted because only pushes to
+    # main write it (the same model as the NDK cache). The pinned SHA-256 is
+    # checked only when the hook re-runs, for example after an input change.
     - name: Work out the cache key
       id: plan
       shell: bash

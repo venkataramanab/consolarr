@@ -21,9 +21,13 @@ is_docs_path() {
   case "$1" in
     # An app test reads README.md, so a README anywhere counts as code.
     README.md | */README.md) return 1 ;;
-    docs/* | *.md) return 0 ;;
+    docs/*) return 0 ;;
     .github/ISSUE_TEMPLATE/* | .github/pull_request_template.md) return 0 ;;
     .agents/* | .claude/* | .mcp.json | LICENSE) return 0 ;;
+    # Markdown counts only at the repository root: a markdown file under
+    # apps/ or packages/ could be an asset or a test input.
+    */*) return 1 ;;
+    *.md) return 0 ;;
     *) return 1 ;;
   esac
 }
