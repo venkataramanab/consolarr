@@ -109,6 +109,14 @@ class ProfileSwitcher {
   /// fallback's own choice, in the same transaction). Queued behind running
   /// switches and deletes. Never hands over for a refused delete or for a
   /// profile that was not active.
+  ///
+  /// Refused while the app is locked ([ProfileDeleteOutcome.locked]), like a
+  /// switch, and checked again after the async read. A disposed switcher
+  /// answers [ProfileDeleteOutcome.cancelled] and touches nothing.
+  ///
+  /// Whether the profile was the active one is reported by the repository
+  /// from inside the delete transaction, so a switch that lands meanwhile
+  /// cannot make it stale.
   Future<ProfileDeleteOutcome> deleteProfile(
     String id,
     ProfileDeletion servers,
@@ -122,13 +130,24 @@ class ProfileSwitcher {
     String id,
     ProfileDeletion servers,
   ) async {
+    if (!_ref.mounted) return ProfileDeleteOutcome.cancelled;
+    if (_ref.read(appLockedProvider)) return ProfileDeleteOutcome.locked;
     final repo = _ref.read(connectionProfileRepositoryProvider);
-    final wasActive = (await repo.watchActive().first).id == id;
-    final outcome = await repo.delete(id, servers);
-    if (outcome != ProfileDeleteOutcome.deleted || !wasActive) return outcome;
-    if (!_ref.mounted) return outcome;
-    _handOver(profiles: (await repo.watchAll().first).length);
-    return outcome;
+    final remembered = await repo.watchAll().first;
+    // Checked again after the read: the lock can engage, or the provider can
+    // go away, while it runs. Nothing has been deleted yet.
+    if (!_ref.mounted) return ProfileDeleteOutcome.cancelled;
+    if (_ref.read(appLockedProvider)) return ProfileDeleteOutcome.locked;
+    if (!remembered.any((p) => p.id == id)) {
+      return ProfileDeleteOutcome.unknownProfile;
+    }
+    final result = await repo.deleteWithResult(id, servers);
+    if (result.outcome != ProfileDeleteOutcome.deleted || !result.wasActive) {
+      return result.outcome;
+    }
+    if (!_ref.mounted) return result.outcome;
+    _handOver(profiles: remembered.length - 1);
+    return result.outcome;
   }
 
   /// What follows a change of the active profile, after storage is written.

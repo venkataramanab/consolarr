@@ -109,6 +109,37 @@ enum ProfileDeleteOutcome {
 
   /// [MoveServersTo] named the deleted profile or one that does not exist.
   invalidTarget,
+
+  /// The app is locked: a delete is refused, never deferred. Nothing changed.
+  /// Only `ProfileSwitcher.deleteProfile` returns this; the repository does
+  /// not know about the lock.
+  locked,
+
+  /// The switcher was disposed before the delete could run (or while it was
+  /// reading): nothing changed. Only `ProfileSwitcher.deleteProfile` returns
+  /// this.
+  cancelled,
+}
+
+/// How a delete ended, with what only the delete itself can know.
+@immutable
+class ProfileDeleteResult {
+  const ProfileDeleteResult(this.outcome, {this.wasActive = false});
+
+  final ProfileDeleteOutcome outcome;
+
+  /// The deleted profile was the active one **at the moment it was deleted**,
+  /// read inside the same transaction. `false` for a refused delete.
+  final bool wasActive;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ProfileDeleteResult &&
+      other.outcome == outcome &&
+      other.wasActive == wasActive;
+
+  @override
+  int get hashCode => Object.hash(outcome, wasActive);
 }
 
 /// Which profile the app opens on launch.

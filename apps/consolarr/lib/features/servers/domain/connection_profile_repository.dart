@@ -53,4 +53,13 @@ abstract interface class ConnectionProfileRepository {
   /// transaction, but nothing on screen is reset. UI callers must go through
   /// `ProfileSwitcher.deleteProfile`.
   Future<ProfileDeleteOutcome> delete(String id, ProfileDeletion servers);
+
+  /// Like [delete], and also says whether the deleted profile was the active
+  /// one at the moment it was deleted (decided inside the same transaction,
+  /// so a concurrent switch cannot make it stale). `ProfileSwitcher` decides
+  /// whether to hand over from this, never from an earlier read.
+  Future<ProfileDeleteResult> deleteWithResult(
+    String id,
+    ProfileDeletion servers,
+  );
 }

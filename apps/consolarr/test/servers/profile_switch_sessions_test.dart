@@ -311,6 +311,9 @@ void main() {
       addTearDown(keep.close);
 
       final old = (await c.read(torrentClientProvider.future))!;
+      expect(spies, hasLength(1));
+      expect(old, same(spies.single), reason: 'the recording client is live');
+      expect(spies.single.forgotten, 0, reason: 'nothing forgotten yet');
       expect((await old.listTorrents()).isOk, isTrue);
       expect(
         homeOrigin.cookies.whereType<String>().any(
@@ -332,7 +335,12 @@ void main() {
         ),
         isFalse,
       );
+      // The client that carried the old cookie is the one told to forget its
+      // session, exactly once; the new one is not touched.
+      expect(spies, hasLength(2));
+      expect(spies.first, same(old));
       expect(spies.first.forgotten, 1);
+      expect(spies.last.forgotten, 0);
     });
   });
 

@@ -250,12 +250,18 @@ class DriftConnectionProfileRepository implements ConnectionProfileRepository {
   Future<ProfileDeleteOutcome> delete(
     String id,
     ProfileDeletion servers,
+  ) async => (await deleteWithResult(id, servers)).outcome;
+
+  @override
+  Future<ProfileDeleteResult> deleteWithResult(
+    String id,
+    ProfileDeletion servers,
   ) async {
     // A pre-check, so the per-server deletion below never runs for a delete
     // that is refused anyway. It is not authoritative: another delete can land
     // before the transaction, which checks again.
     final early = _refusal(await _rows(), id, servers);
-    if (early != null) return early;
+    if (early != null) return ProfileDeleteResult(early);
 
     if (servers is DeleteServers) {
       // The one existing deletion path: secrets, pins, markers, cache, state.
@@ -275,7 +281,7 @@ class DriftConnectionProfileRepository implements ConnectionProfileRepository {
       // deletes at once cannot both pass on a stale list.
       final profiles = await _rows();
       final refused = _refusal(profiles, id, servers);
-      if (refused != null) return refused;
+      if (refused != null) return ProfileDeleteResult(refused);
       final target = switch (servers) {
         MoveServersTo(:final profileId) => profileId,
         DeleteServers() => null,
@@ -329,7 +335,10 @@ class DriftConnectionProfileRepository implements ConnectionProfileRepository {
       if (stored?.value == id) {
         await _putState(ProfileStateKeys.startup, ProfileStateKeys.startupLast);
       }
-      return ProfileDeleteOutcome.deleted;
+      return ProfileDeleteResult(
+        ProfileDeleteOutcome.deleted,
+        wasActive: activeId == id,
+      );
     });
   }
 }
