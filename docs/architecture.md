@@ -146,6 +146,20 @@ test on API 34.
   job of a pull request opened after a run on `main` has saved the cache: the
   "Restore the Android NDK and CMake" step reports a cache hit and the build log
   has no "Installing NDK" line. `release.yml` does not use it.
+- **Docs-only pull requests skip the heavy steps** (`tools/ci/changed_scope.sh`,
+  run through `.github/actions/changed-scope`). On a `pull_request` the static,
+  test-leg and build jobs check out two commits and classify
+  `git diff --name-only --no-renames HEAD^1 HEAD` (the merge commit against the
+  base). Only if every changed file is `docs/**`, a `*.md` other than a
+  `README.md`, an issue or pull request template, `.agents/**`, `.claude/**`,
+  `.mcp.json` or `LICENSE` is `code` false. Any error, an empty diff, any other
+  path or a push gives true. The jobs still run and keep their names; only
+  Flutter setup, analysis, tests and builds are skipped (the steps test
+  `code != 'false'`, so a missing output runs them). The supply-chain job
+  (gitleaks over the full history, repo guard, Semgrep, osv, licences), the
+  workflow lint, and the SPDX, suppression and analysis-options checks always
+  run. `README.md` counts as code because an app test reads it. The gate "Unit,
+  widget and golden tests" is unchanged: green only if every leg succeeded.
 - **The sqlite3 hook output is cached** (`.github/actions/hooks-cache`). The
   `sqlite3` package's build hook downloads a prebuilt library from GitHub
   Releases and checks it against SHA-256 hashes pinned in the package; that

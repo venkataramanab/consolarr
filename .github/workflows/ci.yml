@@ -28,18 +28,31 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
+      # Two commits on pull requests: the scope check diffs the merge commit
+      # against the base.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
           persist-credentials: false
+
+      # Docs-only pull requests skip the heavy steps below (the job still runs
+      # and reports under the same name). Anything unclear counts as code.
+      - name: Classify the changed files
+        id: scope
+        uses: ./.github/actions/changed-scope
       - uses: ./.github/actions/setup-flutter
+        if: steps.scope.outputs.code != 'false'
 
       - name: Format check
+        if: steps.scope.outputs.code != 'false'
         run: dart format --output=none --set-exit-if-changed .
 
       - name: Analyze (VGA lints + consolarr_lints; infos are fatal)
+        if: steps.scope.outputs.code != 'false'
         run: dart analyze --fatal-infos .
 
       - name: Custom lint rule tests
+        if: steps.scope.outputs.code != 'false'
         working-directory: tools/consolarr_lints
         run: |
           dart pub get
@@ -47,8 +60,10 @@ jobs:
           dart test
 
       - name: Custom lints are loaded in the analyzer (canary)
+        if: steps.scope.outputs.code != 'false'
         run: bash tools/ci/lint_canary.sh
 
+      # These three never depend on the scope check: they run on every change.
       - name: SPDX headers
         run: bash tools/ci/check_spdx.sh
 
@@ -59,6 +74,7 @@ jobs:
         run: bash tools/ci/check_analysis_options.sh
 
       - name: CI guard self-tests (guards fail on planted violations)
+        if: steps.scope.outputs.code != 'false'
         run: bash tools/ci/selftest.sh
 
   # The test suite runs as four parallel legs: every package except the app,
@@ -78,9 +94,18 @@ jobs:
           - { leg: app-2, name: app 2/3, shard: 1 }
           - { leg: app-3, name: app 3/3, shard: 2 }
     steps:
+      # Two commits on pull requests: the scope check diffs the merge commit
+      # against the base.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
           persist-credentials: false
+
+      # Docs-only pull requests skip the heavy steps below (the job still runs
+      # and reports under the same name). Anything unclear counts as code.
+      - name: Classify the changed files
+        id: scope
+        uses: ./.github/actions/changed-scope
 
       # The sqlite3 build hook downloads a prebuilt library from GitHub
       # Releases, which fails intermittently. Restore the hook outputs that a
@@ -88,21 +113,23 @@ jobs:
       # download (it re-checks the pinned SHA-256 either way).
       - name: Restore the Dart hook outputs
         id: hooks
+        if: steps.scope.outputs.code != 'false'
         uses: ./.github/actions/hooks-cache
         with:
           flavor: tests
       - uses: ./.github/actions/setup-flutter
+        if: steps.scope.outputs.code != 'false'
 
       # Same set as `melos run test` (every workspace package with a test
       # directory), minus the app, which the shard legs run. Includes
       # packages/l10n, whose test/l10n_keys_test.dart is the l10n key check
       # (missing keys, unused keys, descriptions, drift).
       - name: Tests with coverage (all packages except the app, goldens included)
-        if: matrix.leg == 'packages'
+        if: matrix.leg == 'packages' && steps.scope.outputs.code != 'false'
         run: dart run melos exec --ignore=consolarr --dir-exists=test -- flutter test --coverage
 
       - name: Tests with coverage (app, shard ${{ matrix.name }}, goldens included)
-        if: matrix.leg != 'packages'
+        if: matrix.leg != 'packages' && steps.scope.outputs.code != 'false'
         working-directory: apps/consolarr
         env:
           SHARD: ${{ matrix.shard }}
@@ -118,7 +145,7 @@ jobs:
           key: ${{ steps.hooks.outputs.key }}
 
       - name: Upload coverage
-        if: always()
+        if: always() && steps.scope.outputs.code != 'false'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-lcov-${{ matrix.leg }}
@@ -138,7 +165,9 @@ jobs:
           if-no-files-found: ignore
 
   # The required check. Runs even when a leg failed, was cancelled or skipped,
-  # and passes only if every leg succeeded.
+  # and passes only if every leg succeeded. On a docs-only pull request the
+  # legs still run and succeed with their heavy steps skipped; a leg that is
+  # itself skipped or cancelled is still red.
   test:
     name: Unit, widget and golden tests
     needs: [test-shards]
@@ -269,19 +298,32 @@ jobs:
       matrix:
         app: [consolarr, consolarr_play]
     steps:
+      # Two commits on pull requests: the scope check diffs the merge commit
+      # against the base.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
           persist-credentials: false
+
+      # Docs-only pull requests skip the heavy steps below (the job still runs
+      # and reports under the same name). Anything unclear counts as code.
+      - name: Classify the changed files
+        id: scope
+        uses: ./.github/actions/changed-scope
+
       - name: Restore the Dart hook outputs
+        if: steps.scope.outputs.code != 'false'
         id: hooks
         uses: ./.github/actions/hooks-cache
         with:
           flavor: android
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: steps.scope.outputs.code != 'false'
         with:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        if: steps.scope.outputs.code != 'false'
         with:
           # Open-source provider (plain actions/cache); the default "enhanced"
           # provider is a proprietary download we do not run.
@@ -293,11 +335,13 @@ jobs:
           dependency-graph: disabled
           add-job-summary-as-pr-comment: never
       - uses: ./.github/actions/setup-flutter
+        if: steps.scope.outputs.code != 'false'
 
       # Restores the NDK and CMake that Gradle would download (about 80 s).
       # Only pushes to main save them, so pull requests (forks included) read
       # a cache that only main wrote.
       - name: Restore the Android NDK and CMake
+        if: steps.scope.outputs.code != 'false'
         id: ndk
         uses: ./.github/actions/android-ndk-cache
 
@@ -307,11 +351,12 @@ jobs:
       # 1-day, debug-signed test artifacts, for pushes to main and same-repo
       # PRs only. Fork PRs and Dependabot PRs upload nothing.
       - name: Debug APK
+        if: steps.scope.outputs.code != 'false'
         working-directory: apps/${{ matrix.app }}
         run: flutter build apk --debug
 
       - name: Save the Android NDK and CMake (main only, one leg, on a cache miss)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.app == 'consolarr' && steps.ndk.outputs.cache-hit != 'true'
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.app == 'consolarr' && steps.ndk.outputs.cache-hit != 'true') && steps.scope.outputs.code != 'false'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -322,19 +367,21 @@ jobs:
       # The debug build runs the sqlite3 hook for every Android ABI. One leg
       # saves (a key can be created once); main only, as for the NDK.
       - name: Save the Dart hook outputs (main only, on a cache miss)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.app == 'consolarr' && steps.hooks.outputs.cache-hit != 'true'
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.app == 'consolarr' && steps.hooks.outputs.cache-hit != 'true') && steps.scope.outputs.code != 'false'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .dart_tool/hooks_runner
           key: ${{ steps.hooks.outputs.key }}
 
       - name: Merged manifest is hardened (debug)
+        if: steps.scope.outputs.code != 'false'
         working-directory: apps/${{ matrix.app }}
         run: >-
           python3 ../../tools/ci/check_merged_manifest.py
           build/app/intermediates/merged_manifests/debug/processDebugManifest/AndroidManifest.xml
 
       - name: Release build without opt-in is refused (no key.properties)
+        if: steps.scope.outputs.code != 'false'
         working-directory: apps/${{ matrix.app }}
         run: |
           if flutter build apk --release --target-platform android-arm64 >"$RUNNER_TEMP/refused.log" 2>&1; then
@@ -344,6 +391,7 @@ jobs:
           grep -q "Release build refused" "$RUNNER_TEMP/refused.log"
 
       - name: Release APK (arm64, R8, obfuscated)
+        if: steps.scope.outputs.code != 'false'
         working-directory: apps/${{ matrix.app }}
         env:
           ORG_GRADLE_PROJECT_consolarr.allowDebugSigning: "true"
@@ -353,12 +401,14 @@ jobs:
           --obfuscate --split-debug-info=build/debug-info
 
       - name: Merged manifest is hardened (release)
+        if: steps.scope.outputs.code != 'false'
         working-directory: apps/${{ matrix.app }}
         run: >-
           python3 ../../tools/ci/check_merged_manifest.py --release
           build/app/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml
 
       - name: APK size gate (20 MiB)
+        if: steps.scope.outputs.code != 'false'
         working-directory: apps/${{ matrix.app }}
         run: bash ../../tools/ci/check_apk_size.sh build/app/outputs/flutter-apk/app-release.apk 20
 
@@ -368,7 +418,7 @@ jobs:
       # path: no debug-info, keystores, key.properties or dart-defines.
       - name: Stage test APKs
         id: stage
-        if: (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && github.actor != 'dependabot[bot]'
+        if: ((github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && github.actor != 'dependabot[bot]') && steps.scope.outputs.code != 'false'
         working-directory: apps/${{ matrix.app }}
         env:
           APP: ${{ matrix.app }}
@@ -404,7 +454,7 @@ jobs:
           echo "short=${short}" >> "$GITHUB_OUTPUT"
 
       - name: Upload test APKs
-        if: (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && github.actor != 'dependabot[bot]'
+        if: ((github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && github.actor != 'dependabot[bot]') && steps.scope.outputs.code != 'false'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: consolarr-${{ matrix.app }}-test-apk-${{ github.sha }}
