@@ -9,6 +9,7 @@ abstract final class SettingsPaths {
   static const lock = '/settings/lock';
   static const privacy = '/settings/privacy';
   static const language = '/settings/language';
+  static const profiles = '/settings/profiles';
   static const metadata = '/settings/metadata';
   static const accessibility = '/settings/accessibility';
   static const diagnostics = '/settings/diagnostics';

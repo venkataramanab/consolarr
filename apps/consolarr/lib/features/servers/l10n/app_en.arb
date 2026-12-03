@@ -591,5 +591,49 @@
         "description": "Name of the service, Sonarr or Radarr."
       }
     }
+  },
+  "profileDefaultName": "Default",
+  "@profileDefaultName": {
+    "description": "Name shown for the built-in profile, whose stored name is empty."
+  },
+  "serversProfileLabel": "Profile",
+  "@serversProfileLabel": {
+    "description": "Small label above the active profile name in the servers list header."
+  },
+  "serversProfileManage": "Manage profiles",
+  "@serversProfileManage": {
+    "description": "Button in the servers list header that opens the profile manager."
+  },
+  "serverActionMoveToProfile": "Move to profile…",
+  "@serverActionMoveToProfile": {
+    "description": "Row action that moves a server to another profile."
+  },
+  "serverMoveTitle": "Move \u2068{name}\u2069 to",
+  "@serverMoveTitle": {
+    "description": "Title of the dialog that picks the profile a server moves to.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Server display name."
+      }
+    }
+  },
+  "serverMoveBody": "Its saved key, password and trusted certificate move with it. Nothing needs to be entered again.",
+  "@serverMoveBody": {
+    "description": "Reassurance in the move-server dialog."
+  },
+  "serverMoved": "Moved to \u2068{profile}\u2069",
+  "@serverMoved": {
+    "description": "Snackbar after a server was moved to another profile.",
+    "placeholders": {
+      "profile": {
+        "type": "String",
+        "description": "The profile's display name."
+      }
+    }
+  },
+  "serverMoveFailed": "The server could not be moved. Try again.",
+  "@serverMoveFailed": {
+    "description": "Snackbar when moving a server did not work."
   }
 }
