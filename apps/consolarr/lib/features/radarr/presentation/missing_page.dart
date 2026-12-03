@@ -7,14 +7,12 @@ import 'package:consolarr/features/radarr/domain/availability.dart';
 import 'package:consolarr/features/radarr/domain/wanted.dart';
 import 'package:consolarr/features/radarr/presentation/common.dart';
 import 'package:consolarr/features/radarr/presentation/navigation.dart';
-import 'package:consolarr/features/radarr/presentation/screen_view.dart';
 import 'package:consolarr/src/providers.dart';
 import 'package:core/core.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:l10n/l10n.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:observability/observability.dart';
 
 /// The scope selector's state.
 final wantedScopeProvider = NotifierProvider<_ScopeNotifier, WantedScope>(
@@ -91,7 +89,7 @@ class MissingPage extends ConsumerWidget {
         ),
       };
     }
-    return RadarrScreenView(screen: ScreenName.radarrMissing, child: body);
+    return body;
   }
 
   Widget _list(

@@ -5,7 +5,7 @@ import 'dart:async';
 import 'package:arr_api/arr_api.dart';
 import 'package:consolarr/features/radarr/application/radarr_providers.dart';
 import 'package:consolarr/features/radarr/domain/library_query.dart';
-import 'package:consolarr/features/radarr/presentation/radarr_screen.dart';
+import 'package:consolarr/features/radarr/presentation/radarr_sections.dart';
 import 'package:core/core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -54,7 +54,7 @@ void main() {
         expect(states, contains(name));
         await pumpMatrix(
           tester,
-          (v) => radarrApp(v, states[name]!(), const RadarrScreen()),
+          (v) => radarrApp(v, states[name]!(), const RadarrLibraryScreen()),
           variants: harnessMatrix(),
           verify: (v) => expectAccessible(tester),
         );
@@ -67,7 +67,7 @@ void main() {
       testWidgets(entry.key, (tester) async {
         await pumpMatrix(
           tester,
-          (v) => radarrApp(v, entry.value(), const RadarrScreen()),
+          (v) => radarrApp(v, entry.value(), const RadarrLibraryScreen()),
           variants: [...phone, ...stress],
           verify: (v) => expectAccessible(tester),
         );
@@ -79,7 +79,7 @@ void main() {
     final api = _LoadingApi();
     await pumpMatrix(
       tester,
-      (v) => radarrApp(v, api, const RadarrScreen()),
+      (v) => radarrApp(v, api, const RadarrLibraryScreen()),
       variants: phone,
     );
     expect(find.bySemanticsLabel('Loading movies'), findsOneWidget);
@@ -103,7 +103,7 @@ void main() {
     );
     await pumpMatrix(
       tester,
-      (v) => radarrApp(v, api, const RadarrScreen(), cache: cache),
+      (v) => radarrApp(v, api, const RadarrLibraryScreen(), cache: cache),
       variants: [...phone, ...stress],
       verify: (v) async {
         if (v.textScale == 1) {
@@ -118,7 +118,7 @@ void main() {
   testWidgets('empty library offers to add a movie', (tester) async {
     await pumpMatrix(
       tester,
-      (v) => radarrApp(v, FakeRadarrApi(), const RadarrScreen()),
+      (v) => radarrApp(v, FakeRadarrApi(), const RadarrLibraryScreen()),
       variants: phone,
     );
     expect(find.text('No movies yet'), findsOneWidget);
@@ -131,7 +131,7 @@ void main() {
       (v) => radarrApp(
         v,
         FakeRadarrApi(moviesResult: Result.ok(fakeMovies(3))),
-        const RadarrScreen(),
+        const RadarrLibraryScreen(),
       ),
       variants: phone,
     );
@@ -149,12 +149,12 @@ void main() {
       (v) => radarrApp(
         v,
         FakeRadarrApi(moviesResult: Result.ok(fakeMovies(3))),
-        const RadarrScreen(),
+        const RadarrLibraryScreen(),
       ),
       variants: phone,
     );
     final container = ProviderScope.containerOf(
-      tester.element(find.byType(RadarrScreen)),
+      tester.element(find.byType(RadarrLibraryScreen)),
     );
     await container
         .read(libraryQueryProvider.notifier)
@@ -177,7 +177,7 @@ void main() {
     );
     await pumpMatrix(
       tester,
-      (v) => radarrApp(v, api, const RadarrScreen()),
+      (v) => radarrApp(v, api, const RadarrLibraryScreen()),
       variants: harnessMatrix(
         sizes: const [Size(320, 568), Size(412, 915)],
         textScales: const [2.2, 2.6, 3.0],
@@ -193,7 +193,7 @@ void main() {
     final api = FakeRadarrApi(moviesResult: Result.ok(fakeMovies(4)));
     await pumpMatrix(
       tester,
-      (v) => radarrApp(v, api, const RadarrScreen()),
+      (v) => radarrApp(v, api, const RadarrLibraryScreen()),
       variants: phone,
     );
     expect(find.text('Example Movie 1'), findsOneWidget);
@@ -207,7 +207,7 @@ void main() {
     final api = FakeRadarrApi(moviesResult: Result.ok(fakeMovies(10000)));
     await pumpMatrix(
       tester,
-      (v) => radarrApp(v, api, const RadarrScreen()),
+      (v) => radarrApp(v, api, const RadarrLibraryScreen()),
       variants: phone,
     );
     final tiles =
@@ -233,12 +233,14 @@ void main() {
     );
     await pumpMatrix(
       tester,
-      (v) => radarrApp(v, api, const RadarrScreen()),
+      (v) => radarrApp(v, api, const RadarrLibraryScreen()),
       variants: phone,
     );
     // The jump control belongs to the title and year sorts; the library
     // opens on date added, so switch to title first.
-    await ProviderScope.containerOf(tester.element(find.byType(RadarrScreen)))
+    await ProviderScope.containerOf(
+          tester.element(find.byType(RadarrLibraryScreen)),
+        )
         .read(libraryQueryProvider.notifier)
         .setSort(MovieSortKey.title, ascending: true);
     await tester.pumpAndSettle();

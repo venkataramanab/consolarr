@@ -10,7 +10,7 @@ import 'package:consolarr/features/radarr/domain/library_query.dart';
 import 'package:consolarr/features/radarr/domain/release_query.dart';
 import 'package:consolarr/features/radarr/domain/wanted.dart';
 import 'package:consolarr/features/radarr/presentation/movie_views.dart';
-import 'package:consolarr/features/radarr/presentation/radarr_screen.dart';
+import 'package:consolarr/features/radarr/presentation/radarr_sections.dart';
 import 'package:core/core.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -63,7 +63,7 @@ void main() {
           Consumer(
             builder: (context, ref, _) {
               container = ProviderScope.containerOf(context);
-              return const RadarrScreen();
+              return const RadarrLibraryScreen();
             },
           ),
           includeContext: false,
@@ -153,7 +153,7 @@ void main() {
           Consumer(
             builder: (context, ref, _) {
               ref.watch(grabStatusProvider);
-              return const RadarrScreen();
+              return const RadarrLibraryScreen();
             },
           ),
           artwork: _CountingSource(() => builds++),
@@ -162,7 +162,7 @@ void main() {
       );
       final before = builds;
       final container = ProviderScope.containerOf(
-        tester.element(find.byType(RadarrScreen)),
+        tester.element(find.byType(RadarrLibraryScreen)),
       );
       // Unrelated provider traffic (a grab). A finished search refreshes the
       // library on purpose, so a search is not "unrelated".
