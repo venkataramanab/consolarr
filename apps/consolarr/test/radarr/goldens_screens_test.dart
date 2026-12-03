@@ -151,7 +151,7 @@ void main() {
     await _golden(
       tester,
       en,
-      const QueuePage(padding: _pad, active: false),
+      const QueuePage(padding: _pad),
       'radarr_removal_dialog_en_dark_360x800.png',
       after: () => tester.tap(find.byIcon(Icons.delete_outline).first),
     );
@@ -161,7 +161,7 @@ void main() {
     await _golden(
       tester,
       _stressVariant,
-      const QueuePage(padding: _pad, active: false),
+      const QueuePage(padding: _pad),
       'radarr_queue_ar_light_320x568_x2.png',
     );
   });

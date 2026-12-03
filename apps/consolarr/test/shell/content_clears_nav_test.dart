@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import 'package:arr_api/arr_api.dart';
-import 'package:consolarr/features/radarr/presentation/radarr_screen.dart';
+import 'package:consolarr/features/radarr/presentation/radarr_sections.dart';
+import 'package:consolarr/features/radarr/radarr_routes.dart';
 import 'package:consolarr/features/sonarr/presentation/home/sonarr_home_screen.dart';
 import 'package:consolarr/features/shell/application/shell_providers.dart';
 import 'package:consolarr/src/navigation/app_destination.dart';
@@ -22,18 +23,23 @@ import '../servers/ui/support.dart';
 import '../sonarr/fakes.dart';
 import '../sonarr/support.dart' show fakeSeries;
 
-/// The real shell (real bar, measured inset) around the real Radarr screen.
+/// The real shell (real bar, measured inset) around the real Radarr screen;
+/// the other services get a stand-in action bar.
 Widget _app(
   HarnessVariant v,
   FakeRadarrApi api, {
   String id = 'radarr',
-  Widget Function() screen = RadarrScreen.new,
+  Widget Function() screen = RadarrLibraryScreen.new,
   ServiceKind kind = ServiceKind.radarr,
   List<Override> extra = const [],
+  String? location,
 }) {
   final destinations = [
     for (final d in appDestinations)
-      if (d.id == id)
+      // Radarr has its own bar of sections: the real destination is used.
+      if (d.id == id && id == 'radarr')
+        radarrDestination
+      else if (d.id == id)
         AppDestination(
           id: d.id,
           route: d.route,
@@ -66,7 +72,8 @@ Widget _app(
         ),
   ];
   final router = buildRouter(
-    initialLocation: appDestinations.firstWhere((d) => d.id == id).route,
+    initialLocation:
+        location ?? appDestinations.firstWhere((d) => d.id == id).route,
     destinations: destinations,
   );
   addTearDown(router.dispose);
@@ -216,10 +223,12 @@ void main() {
           }
           applyVariantView(tester, v);
           await tester.pumpWidget(
-            KeyedSubtree(key: ValueKey(v.label), child: _app(v, api)),
+            KeyedSubtree(
+              key: ValueKey(v.label),
+              child: _app(v, api, location: radarrSections[index].path),
+            ),
           );
           await tester.pumpAndSettle();
-          await _goToPage(tester, v, index);
           await _expectClears(tester, v);
           expectNoFrameworkExceptions(tester, context: v.label);
         }

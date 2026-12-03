@@ -41,6 +41,7 @@ class FakeRadarrApi with EmptyArrLists implements RadarrApi {
   final List<ArrQualityProfile> profiles;
   final List<String> calls = [];
   int moviesCalls = 0;
+  int queueCalls = 0;
   int commandCalls = 0;
 
   @override
@@ -109,7 +110,10 @@ class FakeRadarrApi with EmptyArrLists implements RadarrApi {
   }
 
   @override
-  Future<Result<List<ArrQueueItem>>> queue() async => queueResult;
+  Future<Result<List<ArrQueueItem>>> queue() async {
+    queueCalls++;
+    return queueResult;
+  }
 
   @override
   Future<Result<void>> removeQueueItem(
@@ -286,6 +290,7 @@ List<Override> radarrOverrides(
   bool includeContext = true,
   MovieRunner? movieRunner,
   DateTime Function()? clock,
+  Override? appLocked,
 }) {
   final context = contextFor(api, cache: cache);
   return [
@@ -293,7 +298,7 @@ List<Override> radarrOverrides(
       radarrContextProvider.overrideWith((ref) async => context),
     radarrPrefsProvider.overrideWithValue(prefs ?? MemoryPrefs()),
     clockProvider.overrideWithValue(clock ?? () => fixedNow),
-    appLockedProvider.overrideWithValue(false),
+    appLocked ?? appLockedProvider.overrideWithValue(false),
     commandPollIntervalProvider.overrideWithValue(Duration.zero),
     // Big libraries are filtered inline: a real isolate never completes under
     // the widget tester's fake clock.

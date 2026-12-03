@@ -2,7 +2,7 @@
 
 import 'package:consolarr/features/radarr/application/radarr_providers.dart';
 import 'package:consolarr/features/radarr/domain/library_query.dart';
-import 'package:consolarr/features/radarr/presentation/radarr_screen.dart';
+import 'package:consolarr/features/radarr/presentation/radarr_sections.dart';
 import 'package:core/core.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,7 +16,7 @@ import 'support.dart';
 const _gestureZone = 32.0;
 
 ProviderContainer _container(WidgetTester tester) =>
-    ProviderScope.containerOf(tester.element(find.byType(RadarrScreen)));
+    ProviderScope.containerOf(tester.element(find.byType(RadarrLibraryScreen)));
 
 Future<void> _openLibrary(WidgetTester tester, HarnessVariant v) async {
   tester.view
@@ -32,7 +32,7 @@ Future<void> _openLibrary(WidgetTester tester, HarnessVariant v) async {
     ]),
   );
   applyVariantView(tester, v);
-  await tester.pumpWidget(radarrApp(v, api, const RadarrScreen()));
+  await tester.pumpWidget(radarrApp(v, api, const RadarrLibraryScreen()));
   await tester.pumpAndSettle();
 }
 

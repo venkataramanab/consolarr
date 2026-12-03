@@ -3,7 +3,7 @@
 import 'package:consolarr/features/radarr/application/radarr_providers.dart';
 import 'package:consolarr/features/radarr/domain/library_query.dart';
 import 'package:consolarr/features/radarr/presentation/library_page.dart';
-import 'package:consolarr/features/radarr/presentation/radarr_screen.dart';
+import 'package:consolarr/features/radarr/presentation/radarr_sections.dart';
 import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -66,10 +66,10 @@ void main() {
         brightness: Brightness.dark,
       );
       applyVariantView(tester, v);
-      await tester.pumpWidget(radarrApp(v, api, const RadarrScreen()));
+      await tester.pumpWidget(radarrApp(v, api, const RadarrLibraryScreen()));
       await tester.pumpAndSettle();
       final container = ProviderScope.containerOf(
-        tester.element(find.byType(RadarrScreen)),
+        tester.element(find.byType(RadarrLibraryScreen)),
       );
       await container.read(libraryQueryProvider.notifier).setFilter(filter);
       await tester.pumpAndSettle();
@@ -97,11 +97,11 @@ void main() {
       );
       await pumpMatrix(
         tester,
-        (v) => radarrApp(v, api, const RadarrScreen()),
+        (v) => radarrApp(v, api, const RadarrLibraryScreen()),
         variants: [...phone, ...stress],
         verify: (v) async {
           final container = ProviderScope.containerOf(
-            tester.element(find.byType(RadarrScreen)),
+            tester.element(find.byType(RadarrLibraryScreen)),
           );
           await container.read(libraryQueryProvider.notifier).setFilter(filter);
           await tester.pumpAndSettle();

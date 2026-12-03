@@ -12,6 +12,10 @@
   "@radarrTitle": {
     "description": "Title of the Radarr screen and its floating top bar."
   },
+  "radarrBarLabel": "أقسام الأفلام",
+  "@radarrBarLabel": {
+    "description": "Accessible name of Radarr's bottom bar, which holds the sections library, calendar, queue and missing, and an add button."
+  },
   "radarrTabLibrary": "المكتبة",
   "@radarrTabLibrary": {
     "description": "Sub-navigation tab that shows the movie library."
