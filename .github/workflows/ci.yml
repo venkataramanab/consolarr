@@ -14,8 +14,12 @@ permissions:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  # Pull requests cancel their superseded runs. Runs on main never do: they
-  # write the NDK cache, so each one must finish.
+  # Pull requests cancel their superseded runs. A running job on main is never
+  # cancelled: those jobs write the caches, so each must finish. A main run
+  # still waiting in the queue can be replaced by a newer push; that is fine,
+  # because the newer run tests newer code and saves the same caches. (Adding
+  # the commit SHA to the group would instead let main runs race to save one
+  # cache key, which is what the "already being created" warning was.)
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -306,8 +310,8 @@ jobs:
         working-directory: apps/${{ matrix.app }}
         run: flutter build apk --debug
 
-      - name: Save the Android NDK and CMake (main only, on a cache miss)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.ndk.outputs.cache-hit != 'true'
+      - name: Save the Android NDK and CMake (main only, one leg, on a cache miss)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.app == 'consolarr' && steps.ndk.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |

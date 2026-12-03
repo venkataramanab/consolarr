@@ -167,5 +167,10 @@ test on API 34.
   restoring `.dart_tool/hooks_runner` into a clean checkout and running
   `flutter test` with an unreachable proxy still passes, and without the
   directory it fails with "attepted to download".
-- Runs on `main` are never cancelled (they write the cache); superseded pull
-  request runs are.
+- A running job on `main` is never cancelled (those jobs write the caches). A
+  `main` run still queued can be replaced by a newer push, which is fine: the
+  newer run saves the same caches. Putting the commit SHA in the group would
+  let `main` runs race to save one key, so it is not done. Superseded pull
+  request runs are cancelled. Only one build leg (`consolarr`) saves the NDK
+  cache, and one test leg (`app 1/3`) the hook outputs, because a key can be
+  created once.
