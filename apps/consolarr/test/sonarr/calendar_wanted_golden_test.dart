@@ -2,10 +2,11 @@
 
 import 'package:arr_api/arr_api.dart';
 import 'package:consolarr/features/sonarr/application/calendar_providers.dart';
-import 'package:consolarr/features/sonarr/presentation/calendar/calendar_tab.dart';
+import 'package:consolarr/features/sonarr/presentation/calendar/calendar_body.dart';
 import 'package:consolarr/features/sonarr/presentation/wanted/wanted_body.dart';
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:test_harness/test_harness.dart';
 
@@ -65,7 +66,8 @@ void main() {
       tabApp(
         dark,
         api: calendar,
-        body: (context, padding) => calendarTab.body(context, padding),
+        body: (context, padding) =>
+            CalendarBody(padding: padding, onOpenServers: _toServers),
       ),
     );
     await tester.pumpAndSettle();
@@ -82,7 +84,8 @@ void main() {
         arLight,
         api: calendar,
         extra: [calendarViewProvider.overrideWith(_MonthView.new)],
-        body: (context, padding) => calendarTab.body(context, padding),
+        body: (context, padding) =>
+            CalendarBody(padding: padding, onOpenServers: _toServers),
       ),
     );
     await tester.pumpAndSettle();
@@ -121,3 +124,6 @@ void main() {
     );
   });
 }
+
+void _toServers(BuildContext context) =>
+    GoRouter.maybeOf(context)?.go('/servers');

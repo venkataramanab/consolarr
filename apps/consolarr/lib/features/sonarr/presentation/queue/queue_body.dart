@@ -5,9 +5,9 @@ import 'package:consolarr/features/arr_common/presentation/queue_row_builder.dar
 import 'package:consolarr/features/arr_common/presentation/removal_dialog.dart';
 import 'package:consolarr/features/sonarr/application/queue_providers.dart';
 import 'package:consolarr/features/sonarr/presentation/formatters.dart';
-import 'package:consolarr/features/sonarr/presentation/screen_tracking.dart';
 import 'package:consolarr/features/sonarr/sonarr_routes.dart';
 import 'package:consolarr/shared/errors/connection_error_message.dart';
+import 'package:consolarr/shared/polling/poll_visibility.dart';
 import 'package:consolarr/src/providers.dart';
 import 'package:core/core.dart';
 import 'package:design_system/design_system.dart';
@@ -15,14 +15,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:l10n/l10n.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:observability/observability.dart';
 
 /// Shown in the confirm dialog; a proper noun, not translated.
 const _serviceName = 'Sonarr';
 
 /// Body of the queue tab (SON-14): pull to refresh, every state, removal.
 ///
-/// Tells the notifier whether it is on screen so a hidden tab does not poll.
+/// Tells the notifier whether it is on screen so a hidden section does not
+/// poll: another section, another service, a page pushed above and the app
+/// lock all cancel the timer (`PollVisibility`). It reports no
+/// `screen_viewed`: the shell reports one per entry into the section.
 class QueueBody extends ConsumerStatefulWidget {
   const QueueBody({required this.padding, this.onOpenServers, super.key});
 
@@ -33,13 +35,18 @@ class QueueBody extends ConsumerStatefulWidget {
   ConsumerState<QueueBody> createState() => _QueueBodyState();
 }
 
-class _QueueBodyState extends ConsumerState<QueueBody> {
+class _QueueBodyState extends ConsumerState<QueueBody>
+    with WidgetsBindingObserver, PollVisibility<QueueBody> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    ref.read(queueProvider.notifier).visible = TickerMode.valuesOf(context)
-        .enabled;
+    _report();
   }
+
+  @override
+  void onVisibilityChanged({required bool visible}) => _report();
+
+  void _report() => ref.read(queueProvider.notifier).visible = isVisible;
 
   @override
   Widget build(BuildContext context) {
@@ -63,10 +70,7 @@ class _QueueBodyState extends ConsumerState<QueueBody> {
     // Riverpod keeps the previous server's value through a reload and an
     // error: look at loading and error first.
     if (queue.isLoading) {
-      return TrackScreen(
-        screen: ScreenName.sonarrQueue,
-        child: _Skeleton(padding: padding),
-      );
+      return _Skeleton(padding: padding);
     }
     if (queue.hasError) {
       final error = queue.error;
@@ -79,40 +83,37 @@ class _QueueBodyState extends ConsumerState<QueueBody> {
       );
     }
     final state = queue.value;
-    return TrackScreen(
-      screen: ScreenName.sonarrQueue,
-      child: switch (state) {
-        null => _Skeleton(padding: padding),
-        QueueNoServer() => statePane(
+    return switch (state) {
+      null => _Skeleton(padding: padding),
+      QueueNoServer() => statePane(
+        EmptyState(
+          icon: Icons.dns_outlined,
+          headline: l10n.sonarrNoServerHeadline,
+          message: l10n.sonarrNoServerMessage,
+          actionLabel: l10n.sonarrNoServerAction,
+          onAction: () {
+            final open = widget.onOpenServers;
+            if (open != null) {
+              open();
+            } else {
+              GoRouter.maybeOf(context)?.go('/servers');
+            }
+          },
+        ),
+      ),
+      QueueFailure(:final error) => statePane(_error(l10n, error, refresh)),
+      QueueData(:final items) when items.isEmpty && !state.isOffline =>
+        statePane(
           EmptyState(
-            icon: Icons.dns_outlined,
-            headline: l10n.sonarrNoServerHeadline,
-            message: l10n.sonarrNoServerMessage,
-            actionLabel: l10n.sonarrNoServerAction,
-            onAction: () {
-              final open = widget.onOpenServers;
-              if (open != null) {
-                open();
-              } else {
-                GoRouter.maybeOf(context)?.go('/servers');
-              }
-            },
+            icon: Icons.download_done_outlined,
+            headline: l10n.sonarrQueueEmptyHeadline,
+            message: l10n.sonarrQueueEmptyMessage,
+            actionLabel: l10n.sonarrRetry,
+            onAction: refresh,
           ),
         ),
-        QueueFailure(:final error) => statePane(_error(l10n, error, refresh)),
-        QueueData(:final items) when items.isEmpty && !state.isOffline =>
-          statePane(
-            EmptyState(
-              icon: Icons.download_done_outlined,
-              headline: l10n.sonarrQueueEmptyHeadline,
-              message: l10n.sonarrQueueEmptyMessage,
-              actionLabel: l10n.sonarrRetry,
-              onAction: refresh,
-            ),
-          ),
-        QueueData() => withRefresh(_list(context, state, refresh)),
-      },
-    );
+      QueueData() => withRefresh(_list(context, state, refresh)),
+    };
   }
 
   Widget _error(

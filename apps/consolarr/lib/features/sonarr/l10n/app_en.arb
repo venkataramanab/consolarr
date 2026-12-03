@@ -375,7 +375,7 @@
   },
   "sonarrTabQueue": "Queue",
   "@sonarrTabQueue": {
-    "description": "Label of the Queue tab inside the Sonarr area."
+    "description": "Label of the Sonarr bottom bar section that shows active downloads."
   },
   "sonarrQueueLoadingLabel": "Loading queue",
   "@sonarrQueueLoadingLabel": {
@@ -813,11 +813,11 @@
   },
   "sonarrTabCalendar": "Calendar",
   "@sonarrTabCalendar": {
-    "description": "Label of the Sonarr tab that shows upcoming episodes."
+    "description": "Label of the Sonarr bottom bar section that shows upcoming episodes."
   },
   "sonarrTabMissing": "Missing",
   "@sonarrTabMissing": {
-    "description": "Label of the Sonarr tab that lists wanted and missing episodes."
+    "description": "Label of the Sonarr bottom bar section that lists wanted and missing episodes."
   },
   "sonarrCalendarLoading": "Loading calendar",
   "@sonarrCalendarLoading": {
@@ -1153,11 +1153,11 @@
   },
   "sonarrTabLibrary": "Library",
   "@sonarrTabLibrary": {
-    "description": "Label of the library tab in the Sonarr area's tab strip."
+    "description": "Label of the Sonarr bottom bar section that shows the series library."
   },
-  "sonarrTabsLabel": "Sonarr sections",
-  "@sonarrTabsLabel": {
-    "description": "Accessible name of the tab strip that switches between library, calendar, queue and missing."
+  "sonarrBarLabel": "Sonarr sections",
+  "@sonarrBarLabel": {
+    "description": "Accessible name of Sonarr's bottom bar, which holds the sections library, calendar, queue and missing, and an add button."
   },
   "sonarrLibrarySearchHint": "Search your series",
   "@sonarrLibrarySearchHint": {
@@ -1169,7 +1169,7 @@
   },
   "sonarrLibraryAddTooltip": "Add a series",
   "@sonarrLibraryAddTooltip": {
-    "description": "Tooltip of the top bar button that opens the add-series flow."
+    "description": "Name of the bottom bar button that opens the add-series flow, also its long-press tooltip."
   },
   "sonarrLibrarySortChip": "Sort: {key}",
   "@sonarrLibrarySortChip": {
