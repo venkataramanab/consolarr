@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Restore the Android NDK and CMake
+description: >-
+  Restores the NDK and CMake that Gradle would otherwise download on every run
+  (about 80 s). Restore only: the caller saves it on pushes to main. Run it
+  after setup-flutter, which provides the Flutter SDK the NDK version is read
+  from.
+outputs:
+  cache-hit:
+    description: "'true' on an exact key match."
+    value: ${{ steps.restore.outputs.cache-hit }}
+  key:
+    description: The cache key, for the caller's save step.
+    value: ${{ steps.plan.outputs.key }}
+  ndk-path:
+    description: Directory of the cached NDK.
+    value: ${{ steps.plan.outputs.ndk_path }}
+  cmake-path:
+    description: Directory of the cached CMake.
+    value: ${{ steps.plan.outputs.cmake_path }}
+runs:
+  using: composite
+  steps:
+    # The apps use `flutter.ndkVersion`, so the NDK version is whatever the
+    # pinned Flutter SDK declares. The key is derived from .fvmrc as well, so a
+    # Flutter bump rotates the cache.
+    - name: Work out the NDK and CMake paths
+      id: plan
+      shell: bash
+      env:
+        SDK_ROOT: /usr/local/lib/android/sdk
+        # AGP's default CMake; not declared anywhere in this repository.
+        CMAKE_VERSION: 3.22.1
+      run: |
+        set -euo pipefail
+        kt="$FLUTTER_ROOT/packages/flutter_tools/gradle/src/main/kotlin/FlutterExtension.kt"
+        ndk="$(sed -n 's/.*val ndkVersion: String = "\([0-9.]*\)".*/\1/p' "$kt")"
+        if ! [[ "$ndk" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          echo "::error::Could not read the NDK version from the Flutter SDK."
+          exit 1
+        fi
+        {
+          echo "ndk_path=$SDK_ROOT/ndk/$ndk"
+          echo "cmake_path=$SDK_ROOT/cmake/$CMAKE_VERSION"
+          echo "key=android-ndk-cmake-${{ hashFiles('.fvmrc') }}-v1"
+        } >> "$GITHUB_OUTPUT"
+
+    - name: Restore the NDK and CMake
+      id: restore
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ${{ steps.plan.outputs.ndk_path }}
+          ${{ steps.plan.outputs.cmake_path }}
+        key: ${{ steps.plan.outputs.key }}

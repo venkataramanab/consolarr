@@ -43,6 +43,10 @@ jobs:
           add-job-summary-as-pr-comment: never
       - uses: ./.github/actions/setup-flutter
 
+      # Restore only; pushes to main write the cache (see ci.yml).
+      - name: Restore the Android NDK and CMake
+        uses: ./.github/actions/android-ndk-cache
+
       - name: Run the release path with a throwaway keystore
         run: |
           set -euo pipefail
