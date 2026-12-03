@@ -232,9 +232,7 @@ class UiHarness {
     this.health = const {},
     this.neverLoads = false,
     this.listError = false,
-    this.profiles = const [
-      ConnectionProfile(id: defaultProfileId, name: '', sortOrder: 0),
-    ],
+    this.profiles,
     this.activeProfileId = defaultProfileId,
   }) : repo = FakeServerRepository(servers),
        tester = tester ?? FakeTester();
@@ -250,9 +248,10 @@ class UiHarness {
   final bool neverLoads;
   final bool listError;
 
-  /// The profiles the list screen knows about (just the built-in one by
-  /// default) and which of them is active.
-  final List<ConnectionProfile> profiles;
+  /// The profiles the list screen knows about and which of them is active.
+  /// `null` leaves them loading forever, so the list shows no profile header
+  /// (the state the screen was in before profiles existed).
+  final List<ConnectionProfile>? profiles;
   final String activeProfileId;
 
   List<Override> get overrides => [
@@ -270,10 +269,15 @@ class UiHarness {
       serversProvider.overrideWith(
         (ref) => Stream<List<ServerEntry>>.error(StateError('read failed')),
       ),
-    profilesProvider.overrideWith((ref) => Stream.value(profiles)),
+    profilesProvider.overrideWith(
+      (ref) => profiles == null
+          ? StreamController<List<ConnectionProfile>>().stream
+          : Stream.value(profiles!),
+    ),
     activeProfileProvider.overrideWith(
-      (ref) =>
-          Stream.value(profiles.firstWhere((p) => p.id == activeProfileId)),
+      (ref) => profiles == null
+          ? StreamController<ConnectionProfile>().stream
+          : Stream.value(profiles!.firstWhere((p) => p.id == activeProfileId)),
     ),
     serverHealthProvider.overrideWith((ref, id) {
       final h = health[id];
