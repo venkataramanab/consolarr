@@ -32,7 +32,7 @@ jobs:
       # against the base.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: ${{ github.event_name == 'pull_request' && 3 || 1 }}
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
           persist-credentials: false
 
       # Docs-only pull requests skip the heavy steps below (the job still runs
@@ -98,7 +98,7 @@ jobs:
       # against the base.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: ${{ github.event_name == 'pull_request' && 3 || 1 }}
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
           persist-credentials: false
 
       # Docs-only pull requests skip the heavy steps below (the job still runs
@@ -134,13 +134,6 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
         run: flutter test --coverage --total-shards 3 --shard-index "$SHARD"
-
-      - name: TEMP list the hook outputs
-        if: steps.scope.outputs.code != 'false'
-        run: |
-          du -sh .dart_tool/hooks_runner
-          find .dart_tool/hooks_runner -maxdepth 5 \( -name 'libsqlite3*' -o -name 'download-*' -o -name shared \) | sort
-          sha256sum .dart_tool/hooks_runner/shared/sqlite3/build/*/*/libsqlite3* .dart_tool/hooks_runner/shared/sqlite3/build/download-*/libsqlite3* 2>/dev/null || true
 
       # One leg saves (a key can be created once). Only pushes to main write
       # the cache, so pull requests (forks included) read what main wrote.
@@ -309,7 +302,7 @@ jobs:
       # against the base.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: ${{ github.event_name == 'pull_request' && 3 || 1 }}
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
           persist-credentials: false
 
       # Docs-only pull requests skip the heavy steps below (the job still runs
@@ -370,13 +363,6 @@ jobs:
             ${{ steps.ndk.outputs.ndk-path }}
             ${{ steps.ndk.outputs.cmake-path }}
           key: ${{ steps.ndk.outputs.key }}
-
-      - name: TEMP list the hook outputs
-        if: steps.scope.outputs.code != 'false'
-        run: |
-          du -sh .dart_tool/hooks_runner
-          find .dart_tool/hooks_runner -maxdepth 5 \( -name 'libsqlite3*' -o -name 'download-*' -o -name shared \) | sort
-          sha256sum .dart_tool/hooks_runner/shared/sqlite3/build/*/*/libsqlite3* .dart_tool/hooks_runner/shared/sqlite3/build/download-*/libsqlite3* 2>/dev/null || true
 
       # The debug build runs the sqlite3 hook for every Android ABI. One leg
       # saves (a key can be created once); main only, as for the NDK.
