@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import 'package:consolarr/features/about/app_info.dart';
+import 'package:consolarr/features/servers/application/profiles_providers.dart';
 import 'package:consolarr/features/servers/application/servers_providers.dart';
 import 'package:consolarr/features/servers/domain/server_models.dart';
 import 'package:consolarr/features/settings/application/services_check.dart';
@@ -119,8 +120,15 @@ class DiagnosticsBundleNotifier extends AsyncNotifier<DiagnosticsBundle> {
     // shows the error state) instead of being built unscrubbed.
     final servers = await ref.watch(serversProvider.future);
     final everyServer = await ref.watch(_everyServerProvider.future);
+    final profiles = await ref.watch(profilesProvider.future);
     final repo = ref.watch(serverRepositoryProvider);
     final known = <String>[];
+    // Profile names are user text, like server names: scrubbed wherever they
+    // might have reached a log line. The scrubber itself is unchanged.
+    // The built-in profile has an empty name; nothing to scrub there.
+    for (final p in profiles) {
+      if (p.name.isNotEmpty) known.add(p.name);
+    }
     for (final s in everyServer) {
       known
         ..add(s.profile.name)
@@ -178,10 +186,13 @@ class DiagnosticsBundleNotifier extends AsyncNotifier<DiagnosticsBundle> {
       flavor: flavor,
       crashReportsConsent: consent.crashReports,
       analyticsConsent: consent.analytics,
+      profileCount: profiles.length,
     );
     List<DiagnosticsServiceEntry> servicesFor(ServicesCheckState check) =>
         serviceEntries(
-          servers,
+          // Counts cover every profile; only the active profile's servers
+          // were ever checked, so the others read as not checked.
+          everyServer,
           check,
           known: resolved,
           lastMajors: ref.read(lastMajorsProvider),

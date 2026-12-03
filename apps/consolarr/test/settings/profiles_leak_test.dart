@@ -5,6 +5,8 @@
 // host or key reaches a log line, a breadcrumb, an analytics event or the
 // diagnostics bundle. The canaries are built at run time.
 
+import 'dart:convert';
+
 import 'package:consolarr/features/servers/application/profiles_providers.dart';
 import 'package:consolarr/features/servers/application/servers_providers.dart';
 import 'package:consolarr/features/servers/domain/connection_profile.dart';
@@ -163,6 +165,8 @@ void main() {
       'breadcrumbs': trail.join('\n'),
       'events': events.join('\n'),
       'bundle': bundle.text,
+      'share text': utf8.decode(bundle.bytes),
+      'issue summary': bundle.summaryText,
     };
     for (final sink in sinks.entries) {
       for (final canary in canaries) {
