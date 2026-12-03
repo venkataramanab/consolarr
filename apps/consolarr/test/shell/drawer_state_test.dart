@@ -188,4 +188,36 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(GlassDrawer), findsOneWidget);
   });
+
+  testWidgets('locking before the drawer has built still closes it', (
+    tester,
+  ) async {
+    final lock = NotifierProvider<_Lock, bool>(_Lock.new);
+    applyVariantView(tester, phone);
+    await tester.pumpWidget(
+      shellApp(
+        phone,
+        servers: _known,
+        overrides: [appLockedProvider.overrideWith((ref) => ref.watch(lock))],
+      ),
+    );
+    await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(Scaffold).first),
+    );
+    // The tap pushes the drawer route; nothing has built it yet.
+    await tester.tap(menuButton);
+    expect(find.byType(GlassDrawer), findsNothing);
+    container.read(lock.notifier).locked = true;
+    await tester.pumpAndSettle();
+    expect(find.byType(GlassDrawer), findsNothing, reason: 'closed at once');
+
+    container.read(lock.notifier).locked = false;
+    await tester.pumpAndSettle();
+    expect(find.byType(GlassDrawer), findsNothing);
+    // The state was reset: the drawer opens again.
+    await tester.tap(menuButton);
+    await tester.pumpAndSettle();
+    expect(find.byType(GlassDrawer), findsOneWidget);
+  });
 }

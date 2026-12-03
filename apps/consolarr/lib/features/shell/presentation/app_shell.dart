@@ -80,6 +80,9 @@ class _AppShellState extends ConsumerState<AppShell> {
   /// exactly that route and never whatever else is on top of the navigator.
   Route<Object?>? _drawerRoute;
 
+  /// A close was asked before the drawer's route was known.
+  bool _closePending = false;
+
   /// The profile epoch each branch last showed; a branch visited under a
   /// newer epoch is reset to its root, so no page of the old profile returns.
   final Map<int, int> _shownEpoch = {};
@@ -166,8 +169,19 @@ class _AppShellState extends ConsumerState<AppShell> {
   /// The lock hides the app but keeps its routes, so a drawer left open would
   /// still be open after unlock: close it when the lock comes on.
   void _closeDrawer() {
+    if (!_drawerOpen) return;
     final route = _drawerRoute;
-    if (!_drawerOpen || route == null) return;
+    if (route == null) {
+      // The drawer is pushed but not built yet, so its route is not known:
+      // close it once the frame has built it.
+      if (_closePending) return;
+      _closePending = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _closePending = false;
+        if (mounted) _closeDrawer();
+      });
+      return;
+    }
     _drawerOpen = false;
     _drawerRoute = null;
     // Not `pop()`: another route may sit above the drawer by now.
