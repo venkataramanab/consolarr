@@ -70,19 +70,56 @@ class ProfilesScreen extends ConsumerWidget {
   }
 }
 
-class _ProfilesBody extends ConsumerWidget {
+class _ProfilesBody extends ConsumerStatefulWidget {
   const _ProfilesBody({required this.profiles, required this.padding});
 
   final List<ConnectionProfile> profiles;
   final EdgeInsets padding;
 
-  Future<bool> _move(WidgetRef ref, int from, int delta) async {
+  @override
+  ConsumerState<_ProfilesBody> createState() => _ProfilesBodyState();
+}
+
+class _ProfilesBodyState extends ConsumerState<_ProfilesBody> {
+  List<ConnectionProfile> get profiles => widget.profiles;
+  EdgeInsets get padding => widget.padding;
+
+  /// A delete is under way (reading, asking, switching, deleting): a second
+  /// tap meanwhile would open a second dialog for the same profile.
+  bool _deleting = false;
+
+  void _say(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)
+        ?.showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<bool> _move(int from, int delta) async {
     final to = from + delta;
     if (to < 0 || to >= profiles.length) return false;
     final ids = [for (final p in profiles) p.id];
     ids.insert(to, ids.removeAt(from));
-    await ref.read(connectionProfileRepositoryProvider).reorder(ids);
+    try {
+      await ref.read(connectionProfileRepositoryProvider).reorder(ids);
+    } on Object {
+      _say(context.l10n.profilesActionFailed);
+      return false;
+    }
     return true;
+  }
+
+  Future<void> _setStartup(String choice) async {
+    try {
+      await ref
+          .read(connectionProfileRepositoryProvider)
+          .setStartupMode(
+            choice == _startupLast
+                ? const LastUsedProfile()
+                : FixedProfile(choice),
+          );
+    } on Object {
+      _say(context.l10n.profilesActionFailed);
+    }
   }
 
   Future<void> _add(BuildContext context, WidgetRef ref) async {
@@ -152,6 +189,25 @@ class _ProfilesBody extends ConsumerWidget {
     WidgetRef ref,
     ConnectionProfile profile,
   ) async {
+    if (_deleting) return;
+    _deleting = true;
+    try {
+      await _deleteFlow(context, ref, profile);
+    } finally {
+      _deleting = false;
+    }
+  }
+
+  /// Deleting the active profile is two steps through `ProfileSwitcher`:
+  /// switch to the profile the user will land in, then delete. If the app
+  /// locks in between, the switch has happened and the delete is refused (a
+  /// delete is never deferred): the user is in another profile, the profile
+  /// and its servers are untouched, and the message says so.
+  Future<void> _deleteFlow(
+    BuildContext context,
+    WidgetRef ref,
+    ConnectionProfile profile,
+  ) async {
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.maybeOf(context);
     final repo = ref.read(connectionProfileRepositoryProvider);
@@ -179,12 +235,14 @@ class _ProfilesBody extends ConsumerWidget {
       servers: servers,
       isActive: active.id == profile.id,
     );
-    if (how == null) return;
+    // The screen can be gone while the dialog was open.
+    if (how == null || !mounted) return;
 
     final switcher = ref.read(profileSwitcherProvider);
     // The active profile is left first, through the switcher: images are
     // cleared, the epoch bumps and the app shows the dashboard root before
     // any server of the old profile goes (its connections are closed by then).
+    var switchedFirst = false;
     if (active.id == profile.id) {
       final fallback = switch (how) {
         MoveServersTo(:final profileId) => profileId,
@@ -198,28 +256,29 @@ class _ProfilesBody extends ConsumerWidget {
         );
         return;
       }
+      switchedFirst = true;
     }
     final outcome = await switcher.deleteProfile(profile.id, how);
     messenger?.showSnackBar(
       SnackBar(
-        content: Text(
-          outcome == ProfileDeleteOutcome.deleted
-              ? l10n.profilesDeleted
-              : l10n.profilesActionFailed,
-        ),
+        content: Text(switch (outcome) {
+          ProfileDeleteOutcome.deleted => l10n.profilesDeleted,
+          ProfileDeleteOutcome.locked when switchedFirst =>
+            l10n.profilesDeleteLockedAfterSwitch,
+          _ => l10n.profilesActionFailed,
+        }),
       ),
     );
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l10n = context.l10n;
     final active = ref.watch(activeProfileProvider);
     final counts = ref.watch(profileServerCountsProvider);
     final startup = ref.watch(profileStartupModeProvider);
     final countMap = counts.hasValue ? counts.requireValue : null;
     final activeId = active.hasValue ? active.requireValue.id : null;
-    final repo = ref.read(connectionProfileRepositoryProvider);
     final roles = context.roles;
     final theme = Theme.of(context);
 
@@ -259,7 +318,7 @@ class _ProfilesBody extends ConsumerWidget {
             count: profiles.length,
             isActive: profiles[i].id == activeId,
             servers: countMap == null ? null : (countMap[profiles[i].id] ?? 0),
-            onMove: (delta) => _move(ref, i, delta),
+            onMove: (delta) => _move(i, delta),
             onSwitch: () => _switch(context, ref, profiles[i]),
             onRename: () => _rename(context, ref, profiles[i]),
             onDelete: () => _delete(context, ref, profiles[i]),
@@ -305,9 +364,7 @@ class _ProfilesBody extends ConsumerWidget {
                   ChoiceOption(value: p.id, label: profileTitle(l10n, p)),
               ],
               selected: startupKey,
-              onSelected: (v) => repo.setStartupMode(
-                v == _startupLast ? const LastUsedProfile() : FixedProfile(v),
-              ),
+              onSelected: _setStartup,
             ),
           ],
         ),

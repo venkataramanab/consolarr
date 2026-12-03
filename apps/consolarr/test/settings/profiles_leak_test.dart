@@ -6,6 +6,7 @@
 // diagnostics bundle. The canaries are built at run time.
 
 import 'package:consolarr/features/servers/application/profiles_providers.dart';
+import 'package:consolarr/features/servers/application/servers_providers.dart';
 import 'package:consolarr/features/servers/domain/connection_profile.dart';
 import 'package:consolarr/features/settings/application/diagnostics_providers.dart';
 import 'package:consolarr/features/settings/presentation/profiles_screen.dart';
@@ -37,8 +38,10 @@ Future<void> _pumpAll(WidgetTester tester) async {
 void main() {
   testWidgets('no profile name, id, host or key in any log line, breadcrumb, '
       'event or diagnostics bundle', (tester) async {
-    final first = ['Canary', 'Profile', 'One'].join();
-    final second = ['Canary', 'Profile', 'Two'].join();
+    // A name that looks like an address (dots and a port) and one that mixes
+    // right-to-left and Latin text: the shapes a scrubber could mishandle.
+    final first = ['canary-name', 'example', 'invalid'].join('.') + ':8080';
+    final second = '$arabicName ${['Canary', 'Mixed'].join()} 12';
     final host = ['canary', 'box'].join('-');
     final key = List.filled(8, 'q').join();
 
@@ -83,7 +86,14 @@ void main() {
     final secondId = profiles.singleWhere((p) => p.name == second).id;
     await c.read(connectionProfileRepositoryProvider).setActive(secondId);
     await _pumpAll(tester);
-    final server = await addServerTo(c, host, name: 'Server $host');
+    // The key canary is really stored (as the server's API key), so a
+    // mishandled secret path would put it where this test looks.
+    final server = await addServerTo(
+      c,
+      host,
+      name: 'Server $host',
+      apiKey: key,
+    );
     await c
         .read(connectionProfileRepositoryProvider)
         .setActive(defaultProfileId);
@@ -133,8 +143,14 @@ void main() {
     );
     expect(bundle.text, isNotEmpty);
 
+    // The same key as the secret store holds it.
+    expect(
+      await c.read(serverRepositoryProvider).loadCredentials(server.profile),
+      isNotNull,
+    );
     final canaries = [
       first,
+      first.split(':').first,
       second,
       host,
       key,

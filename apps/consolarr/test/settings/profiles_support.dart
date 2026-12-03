@@ -32,9 +32,27 @@ import '../servers/ui/support.dart' show RecordingAnalytics;
 
 class RecordingNavigator implements ProfileNavigator {
   int roots = 0;
+
+  /// Runs on every return to the root (a switch just completed), for tests
+  /// that need something to happen between a switch and what follows it.
+  void Function()? onRoot;
+
   @override
-  void goToRoot() => roots++;
+  void goToRoot() {
+    roots++;
+    onRoot?.call();
+  }
 }
+
+/// A lock the test can engage while the app runs.
+class LockFlag extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void lock({required bool on}) => state = on;
+}
+
+final lockFlagProvider = NotifierProvider<LockFlag, bool>(LockFlag.new);
 
 /// Records which profile was active each time a server was deleted: a delete
 /// of the active profile must switch first, so the profile being deleted is
@@ -91,7 +109,9 @@ class ProfilesEnv {
     pinStoreProvider.overrideWithValue(pins),
     profileNavigatorProvider.overrideWithValue(navigator),
     profileImageCacheProvider.overrideWithValue(images),
-    appLockedProvider.overrideWith((ref) => locked),
+    appLockedProvider.overrideWith(
+      (ref) => locked || ref.watch(lockFlagProvider),
+    ),
     analyticsProvider.overrideWithValue(analytics),
     loggerProvider.overrideWithValue(
       AppLogger(diagnostics: log, sink: (_, _) {}),
@@ -185,6 +205,7 @@ Future<ServerEntry> addServerTo(
   ProviderContainer c,
   String host, {
   String? name,
+  String? apiKey,
 }) async =>
     (await c
             .read(serverRepositoryProvider)
@@ -193,7 +214,7 @@ Future<ServerEntry> addServerTo(
                 name: name ?? 'Server $host',
                 kind: ServiceKind.sonarr,
                 address: 'https://$host.example',
-                credentials: ServerCredentials(apiKey: _canaryKey),
+                credentials: ServerCredentials(apiKey: apiKey ?? _canaryKey),
               ),
             ))
         .valueOrNull!;

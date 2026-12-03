@@ -1275,7 +1275,7 @@
   "@profilesDeleteBodyEmpty": {
     "description": "Body of the delete dialog for a profile without servers."
   },
-  "profilesDeleteBodyServers": "يحتوي هذا الملف الشخصي على {count, plural, =1{خادم واحد} =2{خادمين} few{{count} خوادم} many{{count} خادمًا} other{{count} خادم}}. اختر ما يحدث لها.",
+  "profilesDeleteBodyServers": "{count, plural, =0{لا توجد خوادم في هذا الملف الشخصي.} =1{يحتوي هذا الملف الشخصي على خادم واحد. اختر ما يحدث له.} =2{يحتوي هذا الملف الشخصي على خادمين. اختر ما يحدث لهما.} few{يحتوي هذا الملف الشخصي على {count} خوادم. اختر ما يحدث لها.} many{يحتوي هذا الملف الشخصي على {count} خادمًا. اختر ما يحدث لها.} other{يحتوي هذا الملف الشخصي على {count} خادم. اختر ما يحدث لها.}}",
   "@profilesDeleteBodyServers": {
     "description": "Body of the delete dialog for a profile with servers.",
     "placeholders": {
@@ -1335,5 +1335,9 @@
   "profilesLoadErrorMessage": "تعذرت قراءة الملفات الشخصية المحفوظة من هذا الجهاز.",
   "@profilesLoadErrorMessage": {
     "description": "Message when the profiles could not be read."
+  },
+  "profilesDeleteLockedAfterSwitch": "لم يُحذف الملف الشخصي لأن التطبيق كان مقفلًا. أنت الآن في ملف شخصي آخر. افتح التطبيق وحاول مرة أخرى.",
+  "@profilesDeleteLockedAfterSwitch": {
+    "description": "Snackbar when the app locked between leaving the active profile and deleting it: the user is in another profile and the profile still exists."
   }
 }

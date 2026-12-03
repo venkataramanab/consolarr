@@ -1275,7 +1275,7 @@
   "@profilesDeleteBodyEmpty": {
     "description": "Body of the delete dialog for a profile without servers."
   },
-  "profilesDeleteBodyServers": "This profile has {count, plural, =1{1 server} other{{count} servers}}. Choose what happens to them.",
+  "profilesDeleteBodyServers": "{count, plural, =1{This profile has 1 server. Choose what happens to it.} other{This profile has {count} servers. Choose what happens to them.}}",
   "@profilesDeleteBodyServers": {
     "description": "Body of the delete dialog for a profile with servers.",
     "placeholders": {
@@ -1335,5 +1335,9 @@
   "profilesLoadErrorMessage": "The saved profiles could not be read from this device.",
   "@profilesLoadErrorMessage": {
     "description": "Message when the profiles could not be read."
+  },
+  "profilesDeleteLockedAfterSwitch": "The profile was not deleted because the app was locked. You are now in another profile. Unlock the app and try again.",
+  "@profilesDeleteLockedAfterSwitch": {
+    "description": "Snackbar when the app locked between leaving the active profile and deleting it: the user is in another profile and the profile still exists."
   }
 }

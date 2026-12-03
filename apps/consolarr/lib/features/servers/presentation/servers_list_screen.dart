@@ -314,7 +314,8 @@ class _ServerRow extends ConsumerWidget {
         ],
       ),
     );
-    if (target == null) return;
+    // The row can be gone (moved, deleted, screen closed) while it was open.
+    if (target == null || !context.mounted) return;
     try {
       await ref
           .read(connectionProfileRepositoryProvider)
