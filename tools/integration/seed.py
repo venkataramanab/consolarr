@@ -14,6 +14,7 @@ import json
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
@@ -120,8 +121,14 @@ def seed_qbit(user, password):
     )
     # Say what qBittorrent answered (never the credentials) instead of a bare
     # assertion, so a failed login is diagnosable from the job log.
-    with opener.open(login, timeout=30) as resp:
-        status, answer = resp.status, resp.read().strip()
+    try:
+        with opener.open(login, timeout=30) as resp:
+            status, answer = resp.status, resp.read().strip()
+    except urllib.error.HTTPError as err:
+        sys.exit(
+            f"qBittorrent login failed: HTTP {err.code}, body {err.read().strip()[:80]!r}, "
+            f"user length {len(user)}, password length {len(password)}"
+        )
     if answer != b"Ok.":
         sys.exit(
             f"qBittorrent login failed: HTTP {status}, body {answer[:80]!r}, "
