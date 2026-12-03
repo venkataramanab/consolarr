@@ -711,7 +711,7 @@
   "@aboutPrivacyLinks": {
     "description": "Third paragraph of the About privacy statement: the hosts a tap on a link can open."
   },
-  "aboutPrivacyHosts": "«الشيفرة المصدرية» و«فتح مشكلة على ⁨GitHub⁩» يفتحان ⁨github.com⁩. وقد يفتح المسلسل ⁨www.imdb.com⁩ أو ⁨thetvdb.com⁩ أو ⁨www.themoviedb.org⁩ أو ⁨www.tvmaze.com⁩، ويفتح إعلانه ⁨www.youtube.com⁩. ورابط المساعدة في «البيانات الوصفية المحسّنة» يفتح ⁨developer.themoviedb.org⁩. ويفتح مقطع الإعلان عن الفيلم ⁨www.youtube.com⁩. لا يُجمع أي حساب أو هوية.",
+  "aboutPrivacyHosts": "«الشيفرة المصدرية» و«فتح مشكلة على \u2068GitHub\u2069» يفتحان \u2068github.com\u2069. وقد يفتح المسلسل \u2068www.imdb.com\u2069 أو \u2068thetvdb.com\u2069 أو \u2068www.themoviedb.org\u2069 أو \u2068www.tvmaze.com\u2069، ويفتح إعلانه \u2068www.youtube.com\u2069. ورابط المساعدة في «البيانات الوصفية المحسّنة» يفتح \u2068developer.themoviedb.org\u2069. ويفتح مقطع الإعلان عن الفيلم \u2068www.youtube.com\u2069. لا يُجمع أي حساب أو هوية.",
   "@aboutPrivacyHosts": {
     "description": "Fourth paragraph of the About privacy statement: which site each link opens."
   },
@@ -1092,5 +1092,252 @@
   "metadataHintAction": "إعدادات البيانات الوصفية المحسّنة",
   "@metadataHintAction": {
       "description": "Button of the hint that opens the Enhanced metadata screen."
+  },
+  "settingsProfilesRow": "الملفات الشخصية",
+  "@settingsProfilesRow": {
+    "description": "Settings row that opens the profile manager."
+  },
+  "settingsProfilesRowSubtitle": "مجموعات منفصلة من الخوادم، مثل المنزل ومنزل أحد الأقارب",
+  "@settingsProfilesRowSubtitle": {
+    "description": "Subtitle of the Settings row that opens the profile manager."
+  },
+  "profilesTitle": "الملفات الشخصية",
+  "@profilesTitle": {
+    "description": "Title of the profile manager screen."
+  },
+  "profilesListHeading": "ملفاتك الشخصية",
+  "@profilesListHeading": {
+    "description": "Heading above the list of profiles."
+  },
+  "profilesServerCount": "{count, plural, =0{لا توجد خوادم} =1{خادم واحد} =2{خادمان} few{{count} خوادم} many{{count} خادمًا} other{{count} خادم}}",
+  "@profilesServerCount": {
+    "description": "Under a profile name: how many servers it holds.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "description": "Number of servers in the profile.",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "profilesActiveBadge": "نشط",
+  "@profilesActiveBadge": {
+    "description": "Badge on the profile that is in use now."
+  },
+  "profilesSwitch": "تبديل",
+  "@profilesSwitch": {
+    "description": "Short button that makes a profile the active one."
+  },
+  "profilesSwitchLabel": "التبديل إلى \u2068{name}\u2069",
+  "@profilesSwitchLabel": {
+    "description": "Accessible label of the switch button of one profile.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "The profile's name, as the user typed it."
+      }
+    }
+  },
+  "profilesMoveUp": "نقل \u2068{name}\u2069 للأعلى",
+  "@profilesMoveUp": {
+    "description": "Tooltip and accessible label of the button that moves a profile up in the list.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "The profile's name, as the user typed it."
+      }
+    }
+  },
+  "profilesMoveDown": "نقل \u2068{name}\u2069 للأسفل",
+  "@profilesMoveDown": {
+    "description": "Tooltip and accessible label of the button that moves a profile down in the list.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "The profile's name, as the user typed it."
+      }
+    }
+  },
+  "profilesMovedAnnouncement": "تم نقل \u2068{name}\u2069 إلى الموضع {position} من {count}",
+  "@profilesMovedAnnouncement": {
+    "description": "Spoken by screen readers after a profile was moved in the list.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "The profile's name, as the user typed it."
+      },
+      "position": {
+        "type": "int",
+        "description": "New position, starting at 1.",
+        "format": "decimalPattern"
+      },
+      "count": {
+        "type": "int",
+        "description": "Number of profiles.",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "profilesRename": "إعادة تسمية \u2068{name}\u2069",
+  "@profilesRename": {
+    "description": "Tooltip and accessible label of the rename button of one profile.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "The profile's name, as the user typed it."
+      }
+    }
+  },
+  "profilesDelete": "حذف \u2068{name}\u2069",
+  "@profilesDelete": {
+    "description": "Tooltip and accessible label of the delete button of one profile.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "The profile's name, as the user typed it."
+      }
+    }
+  },
+  "profilesAdd": "إضافة ملف شخصي",
+  "@profilesAdd": {
+    "description": "Row that opens the dialog for a new profile."
+  },
+  "profilesNewTitle": "ملف شخصي جديد",
+  "@profilesNewTitle": {
+    "description": "Title of the dialog that creates a profile."
+  },
+  "profilesRenameTitle": "إعادة تسمية الملف الشخصي",
+  "@profilesRenameTitle": {
+    "description": "Title of the dialog that renames a profile."
+  },
+  "profilesNameLabel": "اسم الملف الشخصي",
+  "@profilesNameLabel": {
+    "description": "Label of the profile name field."
+  },
+  "profilesNameEmpty": "أدخل اسمًا",
+  "@profilesNameEmpty": {
+    "description": "Error under the name field when it is empty."
+  },
+  "profilesNameTooLong": "استخدم {max} حرفًا أو أقل",
+  "@profilesNameTooLong": {
+    "description": "Error under the name field when it is too long.",
+    "placeholders": {
+      "max": {
+        "type": "int",
+        "description": "Longest allowed name, in characters.",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "profilesNameInvalid": "لا يمكن أن يحتوي الاسم على أحرف تحكم أو أحرف غير مرئية",
+  "@profilesNameInvalid": {
+    "description": "Error under the name field when it holds control or invisible characters."
+  },
+  "profilesNameCreate": "إنشاء",
+  "@profilesNameCreate": {
+    "description": "Confirm button of the new profile dialog."
+  },
+  "profilesNameSave": "حفظ",
+  "@profilesNameSave": {
+    "description": "Confirm button of the rename dialog."
+  },
+  "profilesStartupSection": "بدء التشغيل",
+  "@profilesStartupSection": {
+    "description": "Heading of the section that chooses the profile the app opens with."
+  },
+  "profilesStartupTitle": "الفتح عند التشغيل",
+  "@profilesStartupTitle": {
+    "description": "Title of the row that chooses the startup profile."
+  },
+  "profilesStartupLast": "آخر ملف شخصي مستخدم",
+  "@profilesStartupLast": {
+    "description": "Startup choice: the profile that was active when the app was last used."
+  },
+  "profilesStartupFooter": "الملف الشخصي الذي يفتح به التطبيق بعد إعادة التشغيل. خيار آخر ملف مستخدم يكمل من حيث توقفت.",
+  "@profilesStartupFooter": {
+    "description": "Explanation under the startup choice."
+  },
+  "profilesLastNote": "يلزم وجود ملف شخصي واحد على الأقل، لذلك لا يمكن حذف الأخير.",
+  "@profilesLastNote": {
+    "description": "Explains why a lone profile has no delete button."
+  },
+  "profilesDeleteTitle": "هل تريد حذف \u2068{name}\u2069؟",
+  "@profilesDeleteTitle": {
+    "description": "Title of the delete profile dialog.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "The profile's name, as the user typed it."
+      }
+    }
+  },
+  "profilesDeleteBodyEmpty": "لا يحتوي هذا الملف الشخصي على خوادم.",
+  "@profilesDeleteBodyEmpty": {
+    "description": "Body of the delete dialog for a profile without servers."
+  },
+  "profilesDeleteBodyServers": "{count, plural, =0{لا توجد خوادم في هذا الملف الشخصي.} =1{يحتوي هذا الملف الشخصي على خادم واحد. اختر ما يحدث له.} =2{يحتوي هذا الملف الشخصي على خادمين. اختر ما يحدث لهما.} few{يحتوي هذا الملف الشخصي على {count} خوادم. اختر ما يحدث لها.} many{يحتوي هذا الملف الشخصي على {count} خادمًا. اختر ما يحدث لها.} other{يحتوي هذا الملف الشخصي على {count} خادم. اختر ما يحدث لها.}}",
+  "@profilesDeleteBodyServers": {
+    "description": "Body of the delete dialog for a profile with servers.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "description": "Number of servers in the profile.",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "profilesDeleteMoveOption": "نقل خوادمه إلى ملف شخصي آخر",
+  "@profilesDeleteMoveOption": {
+    "description": "Delete dialog choice: keep the servers in another profile."
+  },
+  "profilesDeleteMoveHint": "تنتقل معها مفاتيحها وكلمات مرورها وشهاداتها الموثوقة المحفوظة.",
+  "@profilesDeleteMoveHint": {
+    "description": "Under the move choice of the delete dialog."
+  },
+  "profilesDeleteMoveTarget": "نقل إلى",
+  "@profilesDeleteMoveTarget": {
+    "description": "Heading above the profiles a deleted profile's servers can move to."
+  },
+  "profilesDeleteDropOption": "حذف خوادمه أيضًا",
+  "@profilesDeleteDropOption": {
+    "description": "Delete dialog choice: remove the servers with the profile."
+  },
+  "profilesDeleteDropWarning": "يؤدي هذا إلى إزالة مفاتيح API وكلمات المرور وتثبيتات الشهادات الموثوقة المحفوظة لها من هذا الجهاز، ولا يمكن التراجع عنه. الخوادم نفسها لا تتغير.",
+  "@profilesDeleteDropWarning": {
+    "description": "Consequences spelled out under the delete-servers choice."
+  },
+  "profilesDeleteActiveNote": "هذا الملف الشخصي مفتوح الآن. سينتقل التطبيق إلى \u2068{name}\u2069 أولًا.",
+  "@profilesDeleteActiveNote": {
+    "description": "Note in the delete dialog when the active profile is being deleted.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "The profile's name, as the user typed it."
+      }
+    }
+  },
+  "profilesDeleteConfirm": "حذف الملف الشخصي",
+  "@profilesDeleteConfirm": {
+    "description": "Confirm button of the delete profile dialog."
+  },
+  "profilesDeleted": "تم حذف الملف الشخصي",
+  "@profilesDeleted": {
+    "description": "Snackbar after a profile was deleted."
+  },
+  "profilesActionFailed": "لم تتم العملية. حاول مرة أخرى.",
+  "@profilesActionFailed": {
+    "description": "Snackbar when a profile action was refused."
+  },
+  "profilesLoadErrorHeadline": "تعذر تحميل ملفاتك الشخصية",
+  "@profilesLoadErrorHeadline": {
+    "description": "Headline when the profiles could not be read from the device."
+  },
+  "profilesLoadErrorMessage": "تعذرت قراءة الملفات الشخصية المحفوظة من هذا الجهاز.",
+  "@profilesLoadErrorMessage": {
+    "description": "Message when the profiles could not be read."
+  },
+  "profilesDeleteLockedAfterSwitch": "لم يُحذف الملف الشخصي لأن التطبيق كان مقفلًا. أنت الآن في ملف شخصي آخر. افتح التطبيق وحاول مرة أخرى.",
+  "@profilesDeleteLockedAfterSwitch": {
+    "description": "Snackbar when the app locked between leaving the active profile and deleting it: the user is in another profile and the profile still exists."
   }
 }

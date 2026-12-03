@@ -2,7 +2,9 @@
 
 import 'dart:async';
 
+import 'package:consolarr/features/servers/application/profiles_providers.dart';
 import 'package:consolarr/features/servers/application/servers_providers.dart';
+import 'package:consolarr/features/servers/domain/connection_profile.dart';
 import 'package:consolarr/features/servers/domain/server_models.dart';
 import 'package:consolarr/features/servers/domain/server_repository.dart';
 import 'package:consolarr/src/platform/secure_screen.dart';
@@ -230,6 +232,8 @@ class UiHarness {
     this.health = const {},
     this.neverLoads = false,
     this.listError = false,
+    this.profiles,
+    this.activeProfileId = defaultProfileId,
   }) : repo = FakeServerRepository(servers),
        tester = tester ?? FakeTester();
 
@@ -243,6 +247,12 @@ class UiHarness {
   final Map<String, ServerHealth> health;
   final bool neverLoads;
   final bool listError;
+
+  /// The profiles the list screen knows about and which of them is active.
+  /// `null` leaves them loading forever, so the list shows no profile header
+  /// (the state the screen was in before profiles existed).
+  final List<ConnectionProfile>? profiles;
+  final String activeProfileId;
 
   List<Override> get overrides => [
     serverRepositoryProvider.overrideWithValue(repo),
@@ -259,6 +269,16 @@ class UiHarness {
       serversProvider.overrideWith(
         (ref) => Stream<List<ServerEntry>>.error(StateError('read failed')),
       ),
+    profilesProvider.overrideWith(
+      (ref) => profiles == null
+          ? StreamController<List<ConnectionProfile>>().stream
+          : Stream.value(profiles!),
+    ),
+    activeProfileProvider.overrideWith(
+      (ref) => profiles == null
+          ? StreamController<ConnectionProfile>().stream
+          : Stream.value(profiles!.firstWhere((p) => p.id == activeProfileId)),
+    ),
     serverHealthProvider.overrideWith((ref, id) {
       final h = health[id];
       if (h == null) return Completer<ServerHealth>().future;

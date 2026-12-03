@@ -1092,5 +1092,252 @@
   "metadataHintAction": "Enhanced metadata settings",
   "@metadataHintAction": {
       "description": "Button of the hint that opens the Enhanced metadata screen."
+  },
+  "settingsProfilesRow": "Profiles",
+  "@settingsProfilesRow": {
+    "description": "Settings row that opens the profile manager."
+  },
+  "settingsProfilesRowSubtitle": "Separate groups of servers, such as home and a relative's",
+  "@settingsProfilesRowSubtitle": {
+    "description": "Subtitle of the Settings row that opens the profile manager."
+  },
+  "profilesTitle": "Profiles",
+  "@profilesTitle": {
+    "description": "Title of the profile manager screen."
+  },
+  "profilesListHeading": "Your profiles",
+  "@profilesListHeading": {
+    "description": "Heading above the list of profiles."
+  },
+  "profilesServerCount": "{count, plural, =0{No servers} =1{1 server} other{{count} servers}}",
+  "@profilesServerCount": {
+    "description": "Under a profile name: how many servers it holds.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "description": "Number of servers in the profile.",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "profilesActiveBadge": "Active",
+  "@profilesActiveBadge": {
+    "description": "Badge on the profile that is in use now."
+  },
+  "profilesSwitch": "Switch",
+  "@profilesSwitch": {
+    "description": "Short button that makes a profile the active one."
+  },
+  "profilesSwitchLabel": "Switch to \u2068{name}\u2069",
+  "@profilesSwitchLabel": {
+    "description": "Accessible label of the switch button of one profile.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "The profile's name, as the user typed it."
+      }
+    }
+  },
+  "profilesMoveUp": "Move \u2068{name}\u2069 up",
+  "@profilesMoveUp": {
+    "description": "Tooltip and accessible label of the button that moves a profile up in the list.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "The profile's name, as the user typed it."
+      }
+    }
+  },
+  "profilesMoveDown": "Move \u2068{name}\u2069 down",
+  "@profilesMoveDown": {
+    "description": "Tooltip and accessible label of the button that moves a profile down in the list.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "The profile's name, as the user typed it."
+      }
+    }
+  },
+  "profilesMovedAnnouncement": "\u2068{name}\u2069 moved to position {position} of {count}",
+  "@profilesMovedAnnouncement": {
+    "description": "Spoken by screen readers after a profile was moved in the list.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "The profile's name, as the user typed it."
+      },
+      "position": {
+        "type": "int",
+        "description": "New position, starting at 1.",
+        "format": "decimalPattern"
+      },
+      "count": {
+        "type": "int",
+        "description": "Number of profiles.",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "profilesRename": "Rename \u2068{name}\u2069",
+  "@profilesRename": {
+    "description": "Tooltip and accessible label of the rename button of one profile.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "The profile's name, as the user typed it."
+      }
+    }
+  },
+  "profilesDelete": "Delete \u2068{name}\u2069",
+  "@profilesDelete": {
+    "description": "Tooltip and accessible label of the delete button of one profile.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "The profile's name, as the user typed it."
+      }
+    }
+  },
+  "profilesAdd": "Add a profile",
+  "@profilesAdd": {
+    "description": "Row that opens the dialog for a new profile."
+  },
+  "profilesNewTitle": "New profile",
+  "@profilesNewTitle": {
+    "description": "Title of the dialog that creates a profile."
+  },
+  "profilesRenameTitle": "Rename profile",
+  "@profilesRenameTitle": {
+    "description": "Title of the dialog that renames a profile."
+  },
+  "profilesNameLabel": "Profile name",
+  "@profilesNameLabel": {
+    "description": "Label of the profile name field."
+  },
+  "profilesNameEmpty": "Enter a name",
+  "@profilesNameEmpty": {
+    "description": "Error under the name field when it is empty."
+  },
+  "profilesNameTooLong": "Use {max} characters or fewer",
+  "@profilesNameTooLong": {
+    "description": "Error under the name field when it is too long.",
+    "placeholders": {
+      "max": {
+        "type": "int",
+        "description": "Longest allowed name, in characters.",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "profilesNameInvalid": "The name can't contain control or invisible characters",
+  "@profilesNameInvalid": {
+    "description": "Error under the name field when it holds control or invisible characters."
+  },
+  "profilesNameCreate": "Create",
+  "@profilesNameCreate": {
+    "description": "Confirm button of the new profile dialog."
+  },
+  "profilesNameSave": "Save",
+  "@profilesNameSave": {
+    "description": "Confirm button of the rename dialog."
+  },
+  "profilesStartupSection": "Startup",
+  "@profilesStartupSection": {
+    "description": "Heading of the section that chooses the profile the app opens with."
+  },
+  "profilesStartupTitle": "Open on launch",
+  "@profilesStartupTitle": {
+    "description": "Title of the row that chooses the startup profile."
+  },
+  "profilesStartupLast": "Last used profile",
+  "@profilesStartupLast": {
+    "description": "Startup choice: the profile that was active when the app was last used."
+  },
+  "profilesStartupFooter": "The profile the app opens with after it restarts. Last used picks up where you left off.",
+  "@profilesStartupFooter": {
+    "description": "Explanation under the startup choice."
+  },
+  "profilesLastNote": "At least one profile is needed, so the last one can't be deleted.",
+  "@profilesLastNote": {
+    "description": "Explains why a lone profile has no delete button."
+  },
+  "profilesDeleteTitle": "Delete \u2068{name}\u2069?",
+  "@profilesDeleteTitle": {
+    "description": "Title of the delete profile dialog.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "The profile's name, as the user typed it."
+      }
+    }
+  },
+  "profilesDeleteBodyEmpty": "This profile has no servers.",
+  "@profilesDeleteBodyEmpty": {
+    "description": "Body of the delete dialog for a profile without servers."
+  },
+  "profilesDeleteBodyServers": "{count, plural, =1{This profile has 1 server. Choose what happens to it.} other{This profile has {count} servers. Choose what happens to them.}}",
+  "@profilesDeleteBodyServers": {
+    "description": "Body of the delete dialog for a profile with servers.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "description": "Number of servers in the profile.",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "profilesDeleteMoveOption": "Move its servers to another profile",
+  "@profilesDeleteMoveOption": {
+    "description": "Delete dialog choice: keep the servers in another profile."
+  },
+  "profilesDeleteMoveHint": "Their saved keys, passwords and trusted certificates move with them.",
+  "@profilesDeleteMoveHint": {
+    "description": "Under the move choice of the delete dialog."
+  },
+  "profilesDeleteMoveTarget": "Move to",
+  "@profilesDeleteMoveTarget": {
+    "description": "Heading above the profiles a deleted profile's servers can move to."
+  },
+  "profilesDeleteDropOption": "Delete its servers too",
+  "@profilesDeleteDropOption": {
+    "description": "Delete dialog choice: remove the servers with the profile."
+  },
+  "profilesDeleteDropWarning": "This removes their saved API keys, passwords and trusted certificate pins from this device, and cannot be undone. The servers themselves are not changed.",
+  "@profilesDeleteDropWarning": {
+    "description": "Consequences spelled out under the delete-servers choice."
+  },
+  "profilesDeleteActiveNote": "This profile is open now. The app switches to \u2068{name}\u2069 first.",
+  "@profilesDeleteActiveNote": {
+    "description": "Note in the delete dialog when the active profile is being deleted.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "The profile's name, as the user typed it."
+      }
+    }
+  },
+  "profilesDeleteConfirm": "Delete profile",
+  "@profilesDeleteConfirm": {
+    "description": "Confirm button of the delete profile dialog."
+  },
+  "profilesDeleted": "Profile deleted",
+  "@profilesDeleted": {
+    "description": "Snackbar after a profile was deleted."
+  },
+  "profilesActionFailed": "That did not go through. Try again.",
+  "@profilesActionFailed": {
+    "description": "Snackbar when a profile action was refused."
+  },
+  "profilesLoadErrorHeadline": "Couldn't load your profiles",
+  "@profilesLoadErrorHeadline": {
+    "description": "Headline when the profiles could not be read from the device."
+  },
+  "profilesLoadErrorMessage": "The saved profiles could not be read from this device.",
+  "@profilesLoadErrorMessage": {
+    "description": "Message when the profiles could not be read."
+  },
+  "profilesDeleteLockedAfterSwitch": "The profile was not deleted because the app was locked. You are now in another profile. Unlock the app and try again.",
+  "@profilesDeleteLockedAfterSwitch": {
+    "description": "Snackbar when the app locked between leaving the active profile and deleting it: the user is in another profile and the profile still exists."
   }
 }

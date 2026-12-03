@@ -146,5 +146,48 @@ test on API 34.
   job of a pull request opened after a run on `main` has saved the cache: the
   "Restore the Android NDK and CMake" step reports a cache hit and the build log
   has no "Installing NDK" line. `release.yml` does not use it.
-- Runs on `main` are never cancelled (they write the cache); superseded pull
-  request runs are.
+- **Docs-only pull requests skip the heavy steps** (`tools/ci/changed_scope.sh`,
+  run through `.github/actions/changed-scope`). On a `pull_request` the static,
+  test-leg and build jobs check out two commits and classify
+  `git diff --name-only --no-renames HEAD^1 HEAD` (the merge commit against the
+  base). Only if every changed file is `docs/**`, a root `*.md` other than
+  `README.md`, an issue or pull request template, `.agents/**`, `.claude/**`,
+  `.mcp.json` or `LICENSE` is `code` false. Any error, an empty diff, any other
+  path or a push gives true. The jobs still run and keep their names; only
+  Flutter setup, analysis, tests and builds are skipped (the steps test
+  `code != 'false'`, so a missing output runs them). The supply-chain job
+  (gitleaks over the full history, repo guard, Semgrep, osv, licences), the
+  workflow lint, and the SPDX, suppression and analysis-options checks always
+  run. `README.md` counts as code because an app test reads it. The gate "Unit,
+  widget and golden tests" is unchanged: green only if every leg succeeded.
+- **The sqlite3 hook output is cached** (`.github/actions/hooks-cache`). The
+  `sqlite3` package's build hook downloads a prebuilt library from GitHub
+  Releases and checks it against SHA-256 hashes pinned in the package; that
+  download intermittently fails ("Unexpected response code: 618
+  jwt:expired"). The Dart hooks runner keeps hook outputs, and that download,
+  in `.dart_tool/hooks_runner` at the workspace root
+  (`shared/sqlite3/build/download-*/libsqlite3.*`). The directory is restored
+  in every job that runs `flutter test` or builds (test legs, both build
+  jobs, the signing dry run, the nightly), keyed on `pubspec.lock`, `.fvmrc`,
+  OS and architecture. On an exact hit the hooks runner skips the hook and
+  reuses the cached output without re-checking the library: the entry is
+  trusted because only pushes to `main` write it (the same model as the NDK
+  cache). The pinned SHA-256 is checked only when the hook re-runs, for example
+  after an input or lockfile change. Entries are `tests` (host
+  library) and `android` (host plus the Android ABIs). Only pushes to `main`
+  save them (one leg per key), so a pull request restores a cache that only
+  `main` wrote, and a pull request that changes `pubspec.lock` downloads
+  until it is merged. `release.yml` does not use it: the signed release build
+  always downloads fresh and verifies the hashes. To confirm a hit, open
+  a job on a pull request opened after a run on `main` saved the cache: the
+  "Restore the Dart hook outputs" step reports a cache hit. Locally,
+  restoring `.dart_tool/hooks_runner` into a clean checkout and running
+  `flutter test` with an unreachable proxy still passes, and without the
+  directory it fails with "attepted to download".
+- A running job on `main` is never cancelled (those jobs write the caches). A
+  `main` run still queued can be replaced by a newer push, which is fine: the
+  newer run saves the same caches. Putting the commit SHA in the group would
+  let `main` runs race to save one key, so it is not done. Superseded pull
+  request runs are cancelled. Only one build leg (`consolarr`) saves the NDK
+  cache, and one test leg (`app 1/3`) the hook outputs, because a key can be
+  created once.
