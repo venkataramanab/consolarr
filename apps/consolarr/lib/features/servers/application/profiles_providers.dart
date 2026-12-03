@@ -30,6 +30,17 @@ final activeProfileProvider = StreamProvider<ConnectionProfile>(
   (ref) => ref.watch(connectionProfileRepositoryProvider).watchActive(),
 );
 
+/// Which profile the app opens with at launch (B4 honours it at cold start).
+final profileStartupModeProvider = StreamProvider<ProfileStartupMode>(
+  (ref) => ref.watch(connectionProfileRepositoryProvider).watchStartupMode(),
+);
+
+/// How many servers each profile holds, by profile id. Row counts only: no
+/// secret is read.
+final profileServerCountsProvider = StreamProvider<Map<String, int>>(
+  (ref) => ref.watch(connectionProfileRepositoryProvider).watchServerCounts(),
+);
+
 /// Counts profile switches in this app session. A shell branch remembers the
 /// epoch it last showed; on a visit with a newer one it resets to its root, so
 /// no screen of the old profile is brought back. In memory only.

@@ -40,6 +40,12 @@ class SettingsScreen extends ConsumerWidget {
             icon: Icons.dns_outlined,
             onTap: () => context.go(SettingsPaths.servers),
           ),
+          SettingsRow(
+            title: l10n.settingsProfilesRow,
+            subtitle: l10n.settingsProfilesRowSubtitle,
+            icon: Icons.folder_copy_outlined,
+            onTap: () => context.push(SettingsPaths.profiles),
+          ),
         ],
       ),
       SettingsSection(

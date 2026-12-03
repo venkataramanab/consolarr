@@ -550,7 +550,7 @@
   "@onboardingTestFirst": {
     "description": "Hint on the test step until the connection test succeeded."
   },
-  "serverApiKeyHelper": "انسخه من ⁦{service}⁩ في «⁦Settings → General → Security⁩».",
+  "serverApiKeyHelper": "انسخه من ⁦{service}\u2069 في «⁦Settings → General → Security\u2069».",
   "@serverApiKeyHelper": {
     "description": "Helper under the API key field of a Sonarr or Radarr server. The menu path stays in English on purpose, because the Sonarr and Radarr web interface is usually in English; in Arabic it is quoted and, like the service name, wrapped in left-to-right isolates (U+2066 and U+2069).",
     "placeholders": {
@@ -591,5 +591,49 @@
         "description": "Name of the service, Sonarr or Radarr."
       }
     }
+  },
+  "profileDefaultName": "الافتراضي",
+  "@profileDefaultName": {
+    "description": "Name shown for the built-in profile, whose stored name is empty."
+  },
+  "serversProfileLabel": "الملف الشخصي",
+  "@serversProfileLabel": {
+    "description": "Small label above the active profile name in the servers list header."
+  },
+  "serversProfileManage": "إدارة الملفات الشخصية",
+  "@serversProfileManage": {
+    "description": "Button in the servers list header that opens the profile manager."
+  },
+  "serverActionMoveToProfile": "نقل إلى ملف شخصي…",
+  "@serverActionMoveToProfile": {
+    "description": "Row action that moves a server to another profile."
+  },
+  "serverMoveTitle": "نقل \u2068{name}\u2069 إلى",
+  "@serverMoveTitle": {
+    "description": "Title of the dialog that picks the profile a server moves to.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Server display name."
+      }
+    }
+  },
+  "serverMoveBody": "يُنقل معه المفتاح وكلمة المرور والشهادة الموثوقة المحفوظة. لا حاجة لإدخال أي شيء مرة أخرى.",
+  "@serverMoveBody": {
+    "description": "Reassurance in the move-server dialog."
+  },
+  "serverMoved": "تم النقل إلى \u2068{profile}\u2069",
+  "@serverMoved": {
+    "description": "Snackbar after a server was moved to another profile.",
+    "placeholders": {
+      "profile": {
+        "type": "String",
+        "description": "The profile's display name."
+      }
+    }
+  },
+  "serverMoveFailed": "تعذر نقل الخادم. حاول مرة أخرى.",
+  "@serverMoveFailed": {
+    "description": "Snackbar when moving a server did not work."
   }
 }

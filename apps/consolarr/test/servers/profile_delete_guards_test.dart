@@ -45,18 +45,27 @@ class _Repo implements ConnectionProfileRepository {
   final ConnectionProfileRepository inner;
   ConnectionProfile? staleActive;
   Future<void> Function()? beforeDelete;
-  void Function()? onWatchAll;
+  void Function()? onLoadAll;
   int deletes = 0;
 
   @override
-  Stream<List<ConnectionProfile>> watchAll() {
-    onWatchAll?.call();
-    return inner.watchAll();
+  Stream<List<ConnectionProfile>> watchAll() => inner.watchAll();
+
+  @override
+  Future<List<ConnectionProfile>> loadAll() {
+    onLoadAll?.call();
+    return inner.loadAll();
   }
 
   @override
-  Stream<ConnectionProfile> watchActive() =>
-      staleActive == null ? inner.watchActive() : Stream.value(staleActive!);
+  Stream<ConnectionProfile> watchActive() => inner.watchActive();
+
+  @override
+  Future<ConnectionProfile> loadActive() async =>
+      staleActive ?? await inner.loadActive();
+
+  @override
+  Future<Map<String, int>> loadServerCounts() => inner.loadServerCounts();
 
   @override
   Future<ProfileDeleteOutcome> delete(
@@ -74,6 +83,8 @@ class _Repo implements ConnectionProfileRepository {
     return inner.deleteWithResult(id, servers);
   }
 
+  @override
+  Stream<Map<String, int>> watchServerCounts() => inner.watchServerCounts();
   @override
   Future<Result<ConnectionProfile>> create(String name) => inner.create(name);
   @override
@@ -181,7 +192,7 @@ void main() {
     test('a lock that engages during the async reads still refuses, before '
         'the repository deletes anything', () async {
       final work = await twoProfiles();
-      repo.onWatchAll = () => c.read(_lockedFlag.notifier).lock(on: true);
+      repo.onLoadAll = () => c.read(_lockedFlag.notifier).lock(on: true);
       expect(
         await c
             .read(profileSwitcherProvider)
@@ -208,7 +219,7 @@ void main() {
     test('a container disposed during the list read hands nothing over and '
         'deletes nothing', () async {
       final work = await twoProfiles();
-      repo.onWatchAll = () => scheduleMicrotask(c.dispose);
+      repo.onLoadAll = () => scheduleMicrotask(c.dispose);
       expect(
         await c
             .read(profileSwitcherProvider)

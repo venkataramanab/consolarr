@@ -54,6 +54,20 @@ abstract interface class ConnectionProfileRepository {
   /// `ProfileSwitcher.deleteProfile`.
   Future<ProfileDeleteOutcome> delete(String id, ProfileDeletion servers);
 
+  /// One-shot reads of the same data the `watch*` streams carry: a query,
+  /// not a subscription (nothing is left to cancel).
+  Future<List<ConnectionProfile>> loadAll();
+
+  /// See [watchActive].
+  Future<ConnectionProfile> loadActive();
+
+  /// See [watchServerCounts].
+  Future<Map<String, int>> loadServerCounts();
+
+  /// How many servers each profile holds, by profile id (profiles without a
+  /// server are absent). Reads server rows only: no secret is touched.
+  Stream<Map<String, int>> watchServerCounts();
+
   /// Like [delete], and also says whether the deleted profile was the active
   /// one at the moment it was deleted (decided inside the same transaction,
   /// so a concurrent switch cannot make it stale). `ProfileSwitcher` decides

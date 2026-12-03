@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'package:consolarr/features/servers/application/profiles_providers.dart';
 import 'package:consolarr/features/servers/application/servers_providers.dart';
 import 'package:consolarr/features/servers/application/servers_ui_providers.dart';
+import 'package:consolarr/features/servers/domain/connection_profile.dart';
 import 'package:consolarr/features/servers/domain/server_models.dart';
+import 'package:consolarr/features/servers/presentation/profile_widgets.dart';
 import 'package:consolarr/features/settings/presentation/reset_secure_storage.dart';
+import 'package:consolarr/features/settings/settings_paths.dart';
 import 'package:consolarr/features/servers/presentation/screen_tracking.dart';
 import 'package:consolarr/features/servers/presentation/servers_routes.dart';
 import 'package:consolarr/features/servers/presentation/service_kind_info.dart';
@@ -24,6 +28,7 @@ enum _RowAction {
   clearStartup,
   moveUp,
   moveDown,
+  moveToProfile,
   delete,
 }
 
@@ -35,6 +40,14 @@ class ServersListScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final servers = ref.watch(serversProvider);
+    final active = ref.watch(activeProfileProvider);
+    // The header only shows once the active profile is known: no flash of a
+    // wrong name while it loads, and nothing when it cannot be read.
+    final header = active.when(
+      data: (p) => _ProfileHeader(profile: p),
+      loading: () => null,
+      error: (_, _) => null,
+    );
     return ScreenViewTracker(
       screen: ScreenName.serversList,
       child: FloatingTopBarScaffold(
@@ -60,15 +73,24 @@ class ServersListScreen extends ConsumerWidget {
           data: (list) => list.isEmpty
               ? Padding(
                   padding: padding,
-                  child: EmptyState(
-                    icon: Icons.dns_outlined,
-                    headline: l10n.serversEmptyHeadline,
-                    message: l10n.serversEmptyMessage,
-                    actionLabel: l10n.serversEmptyAction,
-                    onAction: () => context.push(ServersRoutes.onboarding),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ?header,
+                      Expanded(
+                        child: EmptyState(
+                          icon: Icons.dns_outlined,
+                          headline: l10n.serversEmptyHeadline,
+                          message: l10n.serversEmptyMessage,
+                          actionLabel: l10n.serversEmptyAction,
+                          onAction: () =>
+                              context.push(ServersRoutes.onboarding),
+                        ),
+                      ),
+                    ],
                   ),
                 )
-              : _ServerList(entries: list, padding: padding),
+              : _ServerList(entries: list, padding: padding, header: header),
         ),
       ),
     );
@@ -92,11 +114,65 @@ class _Skeleton extends StatelessWidget {
   }
 }
 
+/// The active profile, above the servers it holds (SRV-16): the name is user
+/// text, shown isolated and ellipsized, and a button leads to the profile
+/// manager.
+class _ProfileHeader extends StatelessWidget {
+  const _ProfileHeader({required this.profile});
+
+  final ConnectionProfile profile;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: ConsolarrSpacing.md),
+      child: Row(
+        children: [
+          Expanded(
+            child: MergeSemantics(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.serversProfileLabel,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: context.roles.textSecondary,
+                    ),
+                  ),
+                  Text(
+                    profileTitle(l10n, profile),
+                    key: const ValueKey('servers-profile-name'),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: l10n.serversProfileManage,
+            icon: const Icon(Icons.folder_copy_outlined),
+            onPressed: () => context.go(SettingsPaths.profiles),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ServerList extends ConsumerWidget {
-  const _ServerList({required this.entries, required this.padding});
+  const _ServerList({
+    required this.entries,
+    required this.padding,
+    required this.header,
+  });
 
   final List<ServerEntry> entries;
   final EdgeInsets padding;
+  final Widget? header;
 
   Future<void> _move(WidgetRef ref, int from, int to) async {
     if (to < 0 || to >= entries.length) return;
@@ -120,13 +196,25 @@ class _ServerList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final active = ref.watch(activeServerIdsProvider).value ?? const {};
+    // Other profiles a server can move to; none with a single profile.
+    final all = ref.watch(profilesProvider);
+    final current = ref.watch(activeProfileProvider);
+    final targets = all.hasValue && current.hasValue
+        ? [
+            for (final p in all.requireValue)
+              if (p.id != current.requireValue.id) p,
+          ]
+        : const <ConnectionProfile>[];
     return RefreshIndicator(
       edgeOffset: padding.top,
       onRefresh: () => _refresh(ref),
       child: ReorderableListView.builder(
         buildDefaultDragHandles: false,
         padding: padding,
-        header: const SecureStorageUnavailableBanner(),
+        header: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [const SecureStorageUnavailableBanner(), ?header],
+        ),
         itemCount: entries.length,
         onReorderItem: (from, to) => _move(ref, from, to),
         itemBuilder: (context, index) {
@@ -138,6 +226,7 @@ class _ServerList extends ConsumerWidget {
             isFirst: index == 0,
             isLast: index == entries.length - 1,
             isActive: active.contains(entry.profile.id),
+            moveTargets: targets,
             onMove: (delta) => _move(ref, index, index + delta),
           );
         },
@@ -153,6 +242,7 @@ class _ServerRow extends ConsumerWidget {
     required this.isFirst,
     required this.isLast,
     required this.isActive,
+    required this.moveTargets,
     required this.onMove,
     super.key,
   });
@@ -162,6 +252,9 @@ class _ServerRow extends ConsumerWidget {
   final bool isFirst;
   final bool isLast;
   final bool isActive;
+
+  /// The profiles this server could move to (empty with a single profile).
+  final List<ConnectionProfile> moveTargets;
   final ValueChanged<int> onMove;
 
   Future<void> _delete(BuildContext context, WidgetRef ref) async {
@@ -189,6 +282,51 @@ class _ServerRow extends ConsumerWidget {
     }
   }
 
+  /// Moves the server to another profile. The id stays, so its saved key,
+  /// password and trusted certificate follow it: nothing is entered again.
+  Future<void> _moveToProfile(BuildContext context, WidgetRef ref) async {
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final target = await showDialog<ConnectionProfile>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: Text(l10n.serverMoveTitle(entry.profile.name)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.serverMoveBody),
+            const SizedBox(height: ConsolarrSpacing.sm),
+            for (final p in moveTargets)
+              ProfileOptionTile(
+                label: profileTitle(l10n, p),
+                onTap: () => Navigator.of(context).pop(p),
+              ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            autofocus: true,
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(l10n.serversCancel),
+          ),
+        ],
+      ),
+    );
+    if (target == null) return;
+    try {
+      await ref
+          .read(connectionProfileRepositoryProvider)
+          .moveServer(entry.profile.id, target.id);
+      messenger?.showSnackBar(
+        SnackBar(content: Text(l10n.serverMoved(profileNameArg(l10n, target)))),
+      );
+    } on Object {
+      messenger?.showSnackBar(SnackBar(content: Text(l10n.serverMoveFailed)));
+    }
+  }
+
   Future<void> _run(BuildContext context, WidgetRef ref, _RowAction a) async {
     final repo = ref.read(serverRepositoryProvider);
     final id = entry.profile.id;
@@ -206,6 +344,8 @@ class _ServerRow extends ConsumerWidget {
         onMove(-1);
       case _RowAction.moveDown:
         onMove(1);
+      case _RowAction.moveToProfile:
+        await _moveToProfile(context, ref);
       case _RowAction.delete:
         await _delete(context, ref);
     }
@@ -318,6 +458,11 @@ class _ServerRow extends ConsumerWidget {
                       PopupMenuItem(
                         value: _RowAction.moveDown,
                         child: Text(l10n.serverActionMoveDown),
+                      ),
+                    if (moveTargets.isNotEmpty)
+                      PopupMenuItem(
+                        value: _RowAction.moveToProfile,
+                        child: Text(l10n.serverActionMoveToProfile),
                       ),
                     PopupMenuItem(
                       value: _RowAction.delete,

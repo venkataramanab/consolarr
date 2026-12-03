@@ -81,11 +81,11 @@ class ProfileSwitcher {
     if (_stale(ticket)) return ProfileSwitchResult.superseded;
     if (_ref.read(appLockedProvider)) return ProfileSwitchResult.locked;
     final repo = _ref.read(connectionProfileRepositoryProvider);
-    final profiles = await repo.watchAll().first;
+    final profiles = await repo.loadAll();
     if (!profiles.any((p) => p.id == id)) {
       return ProfileSwitchResult.unknownProfile;
     }
-    final current = await repo.watchActive().first;
+    final current = await repo.loadActive();
     if (current.id == id) return ProfileSwitchResult.alreadyActive;
     // Checked again after the reads: the lock can engage while they run.
     if (_stale(ticket)) return ProfileSwitchResult.superseded;
@@ -133,7 +133,7 @@ class ProfileSwitcher {
     if (!_ref.mounted) return ProfileDeleteOutcome.cancelled;
     if (_ref.read(appLockedProvider)) return ProfileDeleteOutcome.locked;
     final repo = _ref.read(connectionProfileRepositoryProvider);
-    final remembered = await repo.watchAll().first;
+    final remembered = await repo.loadAll();
     // Checked again after the read: the lock can engage, or the provider can
     // go away, while it runs. Nothing has been deleted yet.
     if (!_ref.mounted) return ProfileDeleteOutcome.cancelled;

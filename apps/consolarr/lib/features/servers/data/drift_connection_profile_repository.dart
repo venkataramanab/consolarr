@@ -59,9 +59,25 @@ class DriftConnectionProfileRepository implements ConnectionProfileRepository {
           .map((rows) => [for (final r in rows) _toProfile(r)]);
 
   @override
+  Future<List<ConnectionProfile>> loadAll() async => [
+    for (final r in await _rows()) _toProfile(r),
+  ];
+
+  @override
+  Future<ConnectionProfile> loadActive() => _active();
+
+  @override
+  Future<Map<String, int>> loadServerCounts() async =>
+      _countsOf(await _countQuery().get());
+
+  @override
   Stream<ConnectionProfile> watchActive() => _db
       .customSelect(
-        'SELECT 1',
+        // drift shares a stream between statements with the same text and
+        // variables and keeps the `readsFrom` of the first one registered. A
+        // text of its own keeps this from being tied to another query (the
+        // servers list reads `SELECT 1` from the server rows).
+        'SELECT 1 AS active_profile',
         readsFrom: {_db.appStateRows, _db.connectionProfileRows},
       )
       .watch()
@@ -85,7 +101,8 @@ class DriftConnectionProfileRepository implements ConnectionProfileRepository {
   @override
   Stream<ProfileStartupMode> watchStartupMode() => _db
       .customSelect(
-        'SELECT 1',
+        // A text of its own, see [watchActive].
+        'SELECT 1 AS startup_mode',
         readsFrom: {_db.appStateRows, _db.connectionProfileRows},
       )
       .watch()
@@ -103,6 +120,22 @@ class DriftConnectionProfileRepository implements ConnectionProfileRepository {
     final exists = await _profileExists(value);
     return exists ? FixedProfile(value) : const LastUsedProfile();
   }
+
+  late final Expression<int> _count = _db.serverRows.id.count();
+
+  JoinedSelectStatement<$ServerRowsTable, ServerRow> _countQuery() =>
+      _db.selectOnly(_db.serverRows)
+        ..addColumns([_db.serverRows.connectionProfileId, _count])
+        ..groupBy([_db.serverRows.connectionProfileId]);
+
+  Map<String, int> _countsOf(List<TypedResult> rows) => {
+    for (final r in rows)
+      r.read(_db.serverRows.connectionProfileId)!: r.read(_count) ?? 0,
+  };
+
+  @override
+  Stream<Map<String, int>> watchServerCounts() =>
+      _countQuery().watch().map(_countsOf);
 
   Future<bool> _profileExists(String id) async =>
       await (_db.select(

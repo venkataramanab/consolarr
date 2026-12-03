@@ -8,6 +8,7 @@ import 'package:consolarr/features/settings/presentation/language_screen.dart';
 import 'package:consolarr/features/settings/presentation/lock_settings_screen.dart';
 import 'package:consolarr/features/settings/presentation/metadata_screen.dart';
 import 'package:consolarr/features/settings/presentation/privacy_screen.dart';
+import 'package:consolarr/features/settings/presentation/profiles_screen.dart';
 import 'package:consolarr/features/settings/presentation/settings_screen.dart';
 import 'package:consolarr/features/settings/settings_paths.dart';
 import 'package:consolarr/src/navigation/app_destination.dart';
@@ -39,6 +40,10 @@ final settingsDestination = AppDestination(
     GoRoute(
       path: 'metadata',
       builder: (context, state) => const MetadataScreen(),
+    ),
+    GoRoute(
+      path: 'profiles',
+      builder: (context, state) => const ProfilesScreen(),
     ),
     GoRoute(
       path: 'language',
