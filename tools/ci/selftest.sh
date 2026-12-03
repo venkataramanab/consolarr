@@ -215,4 +215,76 @@ printf 'include: ../../analysis_options.yaml\n' > "$a/packages/p/analysis_option
 printf 'include: package:lints/recommended.yaml\n' > "$a/apps/analysis_options.yaml"; git -C "$a" add -A
 bash "$a/tools/ci/check_analysis_options.sh" "$a" >/dev/null 2>&1 && fail "only the plugin package itself is exempt"
 
+echo "== changed-scope classifier"
+# scope <path...>: the verdict for exactly these changed paths.
+scope() { printf '%s\0' "$@" | bash tools/ci/changed_scope.sh --stdin; }
+expect_scope() { # expect_scope <true|false> <label> <path...>
+  local want=$1 label=$2; shift 2
+  [ "$(scope "$@")" = "code=$want" ] || fail "scope: $label must give code=$want"
+}
+expect_scope false "docs file" docs/architecture.md
+expect_scope false "nested docs asset" docs/img/diagram.png
+expect_scope false "root markdown" CONTRIBUTING.md SECURITY.md CLAUDE.md
+expect_scope false "issue and PR templates" .github/ISSUE_TEMPLATE/bug.yml .github/pull_request_template.md
+expect_scope false "agent metadata" .agents/skills/x/SKILL.md .claude/skills/y .mcp.json LICENSE
+expect_scope false "every kind together" docs/a.md .mcp.json LICENSE .claude/settings.json
+expect_scope true "README.md (an app test reads it)" README.md
+expect_scope true "a nested README.md" packages/design_system/assets/fonts/README.md
+expect_scope true "docs plus one Dart file" docs/a.md apps/consolarr/lib/main.dart
+expect_scope true "a Dart file" packages/core/lib/core.dart
+expect_scope true "a workflow" .github/workflows/ci.yml
+expect_scope true "a CI script" tools/ci/check_spdx.sh
+expect_scope true "pubspec" pubspec.lock
+expect_scope true "an ARB file" packages/l10n/lib/arb/app_en.arb
+expect_scope true "a look-alike (docs-like directory name)" docsx/a.md.dart
+expect_scope true "a markdown look-alike" notes.mdx
+expect_scope true "a .github file outside the list" .github/CODEOWNERS
+expect_scope true "no changed files" 
+[ "$(printf '' | bash tools/ci/changed_scope.sh --stdin)" = "code=true" ] || fail "scope: empty input must give code=true"
+[ "$(printf 'docs/a b.md\0docs/$(x).md\0' | bash tools/ci/changed_scope.sh --stdin)" = "code=false" ] \
+  || fail "scope: unusual docs file names must still classify as docs"
+
+# End to end on a real pull-request-shaped merge commit (HEAD^1 = base).
+sc="$scratch/scope"; new_repo "$sc"
+git -C "$sc" branch -M main
+git -C "$sc" switch -q -c pr
+mkdir -p "$sc/docs" "$sc/lib"
+echo '# doc' > "$sc/docs/a.md"; git -C "$sc" add -A; git -C "$sc" commit -qm docs
+git -C "$sc" switch -q main
+git -C "$sc" merge -q --no-ff --no-edit pr
+run_scope() { # run_scope <event>
+  (cd "$sc" && GITHUB_EVENT_NAME=$1 bash tools/ci/changed_scope.sh)
+}
+[ "$(run_scope pull_request)" = "code=false" ] || fail "scope: a docs-only merge commit must give code=false"
+[ "$(run_scope push)" = "code=true" ] || fail "scope: a push must give code=true"
+[ "$(cd "$sc" && env -u GITHUB_EVENT_NAME bash tools/ci/changed_scope.sh)" = "code=true" ] \
+  || fail "scope: no event name must give code=true"
+# A Dart file in the same pull request flips it.
+git -C "$sc" reset -q --hard HEAD^1
+git -C "$sc" switch -q pr
+echo 'void main() {}' > "$sc/lib/m.dart"; git -C "$sc" add -A; git -C "$sc" commit -qm code
+git -C "$sc" switch -q main
+git -C "$sc" merge -q --no-ff --no-edit pr
+[ "$(run_scope pull_request)" = "code=true" ] || fail "scope: docs plus code must give code=true"
+# A rename out of a code path (present on the base) into docs must not hide
+# the code path: the old path is listed too.
+git -C "$sc" reset -q --hard HEAD^1
+git -C "$sc" switch -q main
+git -C "$sc" reset -q --hard "$(git -C "$sc" rev-list --max-parents=0 HEAD)"
+mkdir -p "$sc/lib"; echo 'void main() {}' > "$sc/lib/m.dart"; git -C "$sc" add -A; git -C "$sc" commit -qm base-code
+git -C "$sc" switch -q -C pr2
+mkdir -p "$sc/docs"; git -C "$sc" mv lib/m.dart docs/m.md
+git -C "$sc" commit -qm rename
+git -C "$sc" switch -q main
+git -C "$sc" merge -q --no-ff --no-edit pr2
+[ "$(run_scope pull_request)" = "code=true" ] || fail "scope: a rename out of lib/ into docs/ must give code=true"
+# A shallow checkout without the base parent (or a repo with one commit) is an
+# error path: it must fall back to code=true.
+one="$scratch/scope1"; new_repo "$one"
+[ "$(cd "$one" && GITHUB_EVENT_NAME=pull_request bash tools/ci/changed_scope.sh)" = "code=true" ] \
+  || fail "scope: no parent commit must give code=true"
+outside="$scratch/notarepo"; mkdir -p "$outside"
+[ "$(cd "$outside" && GIT_CEILING_DIRECTORIES="$scratch" GITHUB_EVENT_NAME=pull_request bash "$repo/tools/ci/changed_scope.sh")" = "code=true" ] \
+  || fail "scope: git failing must give code=true"
+
 echo "All CI guard self-tests passed."

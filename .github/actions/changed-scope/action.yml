@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Classify the changed files
+description: >-
+  Sets `code` to 'false' only on a pull request whose every changed file is
+  documentation or agent metadata (see tools/ci/changed_scope.sh). Any doubt,
+  and every push, gives 'true'. Needs a checkout with fetch-depth 2 on pull
+  requests. Callers gate only their heavy steps on it, so the jobs still run
+  and report under the same names.
+outputs:
+  code:
+    description: "'false' for a docs-only pull request, otherwise 'true'."
+    value: ${{ steps.scope.outputs.code }}
+runs:
+  using: composite
+  steps:
+    - name: Classify the changed files
+      id: scope
+      shell: bash
+      run: bash tools/ci/changed_scope.sh >> "$GITHUB_OUTPUT"
