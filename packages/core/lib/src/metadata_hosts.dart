@@ -128,6 +128,25 @@ abstract final class MetadataHosts {
     return uri.replace(pathSegments: [...segments]..[2] = size);
   }
 
+  /// The sized headshot address for a TMDB `profile_path` (a `/file.jpg`
+  /// string from the API's cast lists), or `null` when [profilePath] is not
+  /// exactly one raster file name. The size is `w185`, a documented profile
+  /// size of the image host (`/configuration`, "Images Basics").
+  ///
+  /// Built here, never taken as an address: an API answer cannot steer the
+  /// host, the path layout or the size.
+  static Uri? profileImageUri(String? profilePath) {
+    if (profilePath == null ||
+        profilePath.length < 2 ||
+        profilePath.length > 200 ||
+        !profilePath.startsWith('/')) {
+      return null;
+    }
+    final file = profilePath.substring(1);
+    if (!_fileName.hasMatch(file)) return null;
+    return imageUri('https://$tmdbImages/t/p/w185/$file');
+  }
+
   /// Whether [uri] may be requested by a client bound to [host]: https, that
   /// host, the default port and no credentials.
   static bool allowsRequest(PublicHost host, Uri uri) =>
@@ -135,4 +154,31 @@ abstract final class MetadataHosts {
       uri.host.toLowerCase() == host.host &&
       uri.userInfo.isEmpty &&
       (!uri.hasPort || uri.port == 443);
+}
+
+/// The user's own TMDB read-access token (Enhanced metadata). It is a secret:
+/// it lives only in the secret store and in one `Authorization: Bearer`
+/// header to `api.themoviedb.org`.
+abstract final class TmdbToken {
+  /// The key it is stored under. The `app/` prefix is reserved for the app
+  /// itself; a server id is 32 hex characters, so the two never collide.
+  static const secretKey = 'app/tmdb_token';
+
+  /// Token characters: what a JWT and an opaque key are made of.
+  static final _shape = RegExp(r'^[A-Za-z0-9._~+/=-]{20,4096}$');
+
+  /// [raw] trimmed, or `null` when it is not plausibly a token. Refuses
+  /// whitespace and control characters inside it (header injection), quotes
+  /// and non-ASCII text.
+  static String? normalize(String? raw) {
+    if (raw == null) return null;
+    final t = raw.trim();
+    return _shape.hasMatch(t) ? t : null;
+  }
+}
+
+/// A TMDB id taken from the user's server or from TMDB.
+abstract final class TmdbId {
+  /// Whether [id] can be a TMDB or TVDB id: a positive number.
+  static bool valid(int? id) => id != null && id > 0;
 }

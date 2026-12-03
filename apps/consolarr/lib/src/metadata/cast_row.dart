@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import 'package:design_system/design_system.dart';
+import 'package:l10n/l10n.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// One person of a cast list. Name and role are plain text; [photo] is only
+/// ever a server image or a validated public image (never an arbitrary URL).
+@immutable
+class CastEntry {
+  const CastEntry({required this.name, this.role, this.photo});
+
+  final String name;
+  final String? role;
+  final ImageProvider? photo;
+}
+
+/// Width of one card and size of the round photo.
+const _cardWidth = 96.0;
+const _photoSize = 72.0;
+
+/// A horizontally scrolling row of cast members: round photo (a placeholder
+/// icon when there is none, or when it fails to load), name and role.
+///
+/// Photos are decoded at display size. The row's height follows the text
+/// scale, so large text wraps instead of overflowing.
+class CastRow extends StatelessWidget {
+  const CastRow({required this.entries, super.key});
+
+  final List<CastEntry> entries;
+
+  @override
+  Widget build(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final textStyle = Theme.of(context).textTheme.bodySmall;
+    final lineHeight = scaler.scale((textStyle?.fontSize ?? 12) * 1.5);
+    // Photo, gap and up to two lines of name and two of role.
+    final height = _photoSize + ConsolarrSpacing.sm + lineHeight * 4;
+    return SizedBox(
+      height: height,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: entries.length,
+        separatorBuilder: (_, _) => const SizedBox(width: ConsolarrSpacing.sm),
+        itemBuilder: (context, i) => _CastCard(entry: entries[i]),
+      ),
+    );
+  }
+}
+
+class _CastCard extends StatelessWidget {
+  const _CastCard({required this.entry});
+
+  final CastEntry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final roles = context.roles;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final photo = entry.photo;
+    final placeholder = ColoredBox(
+      color: roles.raised,
+      child: Icon(Icons.person_outline, color: roles.textSecondary),
+    );
+    final role = entry.role;
+    return Semantics(
+      container: true,
+      label: role == null
+          ? entry.name
+          : l10n.castMemberSemantics(entry.name, role),
+      excludeSemantics: true,
+      child: SizedBox(
+        width: _cardWidth,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            ClipOval(
+              child: SizedBox(
+                width: _photoSize,
+                height: _photoSize,
+                child: photo == null
+                    ? placeholder
+                    : Image(
+                        image: ResizeImage(
+                          photo,
+                          width: (_photoSize * dpr).round(),
+                        ),
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => placeholder,
+                        frameBuilder: (_, child, frame, sync) =>
+                            frame == null && !sync ? placeholder : child,
+                      ),
+              ),
+            ),
+            const SizedBox(height: ConsolarrSpacing.sm),
+            Text(
+              entry.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall,
+            ),
+            if (role != null)
+              Text(
+                role,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: roles.textSecondary,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

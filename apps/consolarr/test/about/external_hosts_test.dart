@@ -21,7 +21,12 @@ String _arb(String locale) {
     File('$_root/apps/consolarr/lib/features/settings/l10n/app_$locale.arb')
         .readAsStringSync(),
   ) as Map<String, dynamic>;
-  return json['aboutPrivacyBody']! as String;
+  // The statement is five paragraphs.
+  return '${json['aboutPrivacyBody']! as String}\n'
+      '${json['aboutPrivacyOthers']! as String}\n'
+      '${json['aboutPrivacyLinks']! as String}\n'
+      '${json['aboutPrivacyHosts']! as String}\n'
+      '${json['aboutPrivacyMetadata']! as String}';
 }
 
 /// Hosts written as literals in `lib/` code: `Uri.https('host'` and
@@ -154,47 +159,63 @@ void main() {
     }
   });
 
-  // E2 writes the About statement for Enhanced metadata. Until then the
-  // statement and README do not name the public metadata hosts, and nothing
-  // in the app contacts them (the setting is off and has no UI).
-  test(
-    'en, ar and README name every public metadata host',
-    () {
-      final readme = File('$_root/README.md').readAsStringSync();
-      final en = _arb('en');
-      final ar = _arb('ar');
-      for (final host in MetadataHosts.all) {
-        expect(en, contains(host), reason: 'en statement misses $host');
-        expect(ar, contains(host), reason: 'ar statement misses $host');
-        expect(readme, contains(host), reason: 'README misses $host');
-      }
-    },
-    skip:
-        'TODO(E2): enable with the Enhanced metadata About statement. E1 has '
-        'no UI and the setting is off, so no host is contacted.',
-  );
+  // The About statement and the README name every public metadata host. This
+  // was skipped while Enhanced metadata had no UI and was constant off (E1);
+  // the setting is real now, so it runs, and the guard below keeps the two
+  // together.
+  test('en, ar and README name every public metadata host', () {
+    final readme = File('$_root/README.md').readAsStringSync();
+    final en = _arb('en');
+    final ar = _arb('ar');
+    for (final host in MetadataHosts.all) {
+      expect(en, contains(host), reason: 'en statement misses $host');
+      expect(ar, contains(host), reason: 'ar statement misses $host');
+      expect(readme, contains(host), reason: 'README misses $host');
+    }
+  });
 
-  test('Enhanced metadata stays constant off while the host statement test '
-      'is skipped', () {
+  test('the Arabic statement isolates the public metadata hosts too', () {
+    final ar = _arb('ar');
+    for (final host in MetadataHosts.all) {
+      expect(ar, contains('$_fsi$host$_pdi'), reason: host);
+    }
+  });
+
+  test('the host statement test is not skipped while the setting can turn '
+      'on', () {
     final self = File(
       '$_root/apps/consolarr/test/about/external_hosts_test.dart',
     ).readAsStringSync();
-    final stillSkipped = RegExp(r"skip:\s*'TODO\(E2\)").hasMatch(self);
+    // Written as parts so this file does not match its own pattern.
+    final skipped = RegExp(
+      'skip:\\s*[\'"]TODO'
+      r'\(E2\)',
+    ).hasMatch(self);
     final provider = File(
       '$_root/apps/consolarr/lib/src/images/public_artwork_providers.dart',
     ).readAsStringSync();
     final constantOff = RegExp(
       r'enhancedMetadataEnabledProvider\s*=\s*Provider<bool>\(\(ref\)\s*=>\s*false\)',
     ).hasMatch(provider);
-    if (stillSkipped) {
+    final readsSetting = provider.contains('s.enhancedMetadata');
+    // The setting is either constant off, or it reads the stored choice and
+    // the statement test runs. Both at once, or neither, is a mistake.
+    expect(
+      constantOff != readsSetting,
+      isTrue,
+      reason: 'The provider must be the constant `false` or read the setting.',
+    );
+    if (readsSetting) {
       expect(
-        constantOff,
-        isTrue,
+        skipped,
+        isFalse,
         reason:
-            'The setting can turn on, but the About and README host '
-            'statement test is still skipped. Un-skip it in the same change '
-            'that enables the setting.',
+            'The setting can turn on, so the About and README host '
+            'statement test must run.',
       );
+    }
+    if (skipped) {
+      expect(constantOff, isTrue);
     }
   });
 

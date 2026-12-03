@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import 'package:arr_api/arr_api.dart';
+import 'package:consolarr/features/radarr/application/movie_cast.dart';
 import 'package:consolarr/features/radarr/application/radarr_providers.dart';
 import 'package:consolarr/features/radarr/domain/availability.dart';
 import 'package:consolarr/features/radarr/domain/dates.dart';
@@ -10,6 +11,8 @@ import 'package:consolarr/features/radarr/presentation/movie_views.dart';
 import 'package:consolarr/features/radarr/presentation/release_sheet.dart';
 import 'package:consolarr/features/radarr/presentation/screen_view.dart';
 import 'package:consolarr/shared/l10n/join_parts.dart';
+import 'package:consolarr/src/metadata/cast_row.dart';
+import 'package:consolarr/src/metadata/trailer.dart';
 import 'package:consolarr/src/providers.dart';
 import 'package:consolarr/shared/l10n/raw_text.dart';
 import 'package:core/core.dart';
@@ -20,14 +23,7 @@ import 'package:l10n/l10n.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:observability/observability.dart';
 
-/// The only host trailer links may point at, and the only shape of id.
-final _trailerId = RegExp(r'^[A-Za-z0-9_-]{6,32}$');
-
-/// The trailer URL for a YouTube [id], or null when the id is not plausible.
-/// Built from the id only; nothing the server sends as a URL is used.
-Uri? trailerUri(String? id) => id == null || !_trailerId.hasMatch(id)
-    ? null
-    : Uri.https(ExternalHosts.youtube, '/watch', {'v': id});
+export 'package:consolarr/src/metadata/trailer.dart' show trailerUri;
 
 /// Movie detail (RAD-08): backdrop with scrim, availability banner, actions,
 /// overview, file info, ratings, trailer link and collection (plain text).
@@ -255,6 +251,7 @@ class _Content extends ConsumerWidget {
                     child: Text(movie.overview!),
                   ),
                 ],
+                _CastSection(movieId: movie.id),
                 const SizedBox(height: ConsolarrSpacing.md),
                 _Section(
                   title: l10n.radarrFileSection,
@@ -521,6 +518,30 @@ class _FileInfo extends StatelessWidget {
         if (file.dateAdded != null)
           Text(l10n.radarrImportedOn(file.dateAdded!.toLocal())),
       ],
+    );
+  }
+}
+
+/// The cast of the movie from the user's own server. Hidden while loading,
+/// when the server has none and on any failure.
+class _CastSection extends ConsumerWidget {
+  const _CastSection({required this.movieId});
+
+  final int movieId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cast = ref.watch(movieCastProvider(movieId));
+    final entries = cast.isLoading || cast.hasError
+        ? const <CastEntry>[]
+        : cast.value ?? const <CastEntry>[];
+    if (entries.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: ConsolarrSpacing.md),
+      child: _Section(
+        title: context.l10n.castHeading,
+        child: CastRow(entries: entries),
+      ),
     );
   }
 }

@@ -87,6 +87,14 @@ class _AboutScreenState extends ConsumerState<AboutScreen> {
         ),
         const SizedBox(height: ConsolarrSpacing.sm),
         Text(l10n.aboutPrivacyBody, style: theme.textTheme.bodyMedium),
+        const SizedBox(height: ConsolarrSpacing.sm),
+        Text(l10n.aboutPrivacyOthers, style: theme.textTheme.bodyMedium),
+        const SizedBox(height: ConsolarrSpacing.sm),
+        Text(l10n.aboutPrivacyLinks, style: theme.textTheme.bodyMedium),
+        const SizedBox(height: ConsolarrSpacing.sm),
+        Text(l10n.aboutPrivacyHosts, style: theme.textTheme.bodyMedium),
+        const SizedBox(height: ConsolarrSpacing.sm),
+        Text(l10n.aboutPrivacyMetadata, style: theme.textTheme.bodyMedium),
       ],
     );
   }

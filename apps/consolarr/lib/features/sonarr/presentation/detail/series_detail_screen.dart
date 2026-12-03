@@ -8,6 +8,8 @@ import 'package:consolarr/features/sonarr/presentation/detail/detail_info.dart';
 import 'package:consolarr/features/sonarr/presentation/detail/detail_seasons.dart';
 import 'package:consolarr/features/sonarr/presentation/detail/edit_series_sheet.dart';
 import 'package:consolarr/features/sonarr/presentation/detail/search_confirm.dart';
+import 'package:consolarr/features/sonarr/presentation/detail/series_metadata_section.dart';
+import 'package:consolarr/src/metadata/tmdb_providers.dart';
 import 'package:consolarr/features/sonarr/presentation/formatters.dart';
 import 'package:consolarr/features/sonarr/presentation/screen_tracking.dart';
 import 'package:consolarr/features/sonarr/presentation/search/episode_search_control.dart';
@@ -325,6 +327,13 @@ class _DetailContentState extends ConsumerState<DetailContent> {
       searchProgressProvider(SearchTarget.series(widget.seriesId)),
     );
     final seriesStatus = searchStatusOf(seriesSearch);
+    // Only the TMDB cast hides the server's own cast line, and only once it
+    // has loaded with at least one person.
+    final tmdb = ref.watch(tmdbSeriesExtrasProvider(tmdbIdsOf(detail)));
+    final tmdbHasCast =
+        !tmdb.isLoading &&
+        !tmdb.hasError &&
+        (tmdb.value?.cast.isNotEmpty ?? false);
     final side = EdgeInsets.symmetric(
       horizontal: ConsolarrSpacing.gutter + media.left,
     );
@@ -383,6 +392,16 @@ class _DetailContentState extends ConsumerState<DetailContent> {
                 detail: detail,
                 lookups: lookups,
                 now: now,
+                onOpenLink: _openLink,
+                hideServerCast: tmdbHasCast,
+              ),
+            ),
+          ),
+          SliverPadding(
+            padding: side,
+            sliver: SliverToBoxAdapter(
+              child: SeriesMetadataSection(
+                detail: detail,
                 onOpenLink: _openLink,
               ),
             ),

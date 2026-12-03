@@ -34,6 +34,33 @@ final _paths = [
 ];
 
 void main() {
+  test('the TMDB API routes keep their words, ids become {id}', () {
+    String j(List<String> parts) => parts.join(routeSeparator);
+    expect(routeShape('/3/authentication'), j(['{id}', 'authentication']));
+    expect(
+      routeShape('/3/tv/1399/credits'),
+      j(['{id}', 'tv', '{id}', 'credits']),
+    );
+    expect(
+      routeShape('/3/tv/1399/videos'),
+      j(['{id}', 'tv', '{id}', 'videos']),
+    );
+    expect(
+      routeShape('/3/find/121361?external_source=tvdb_id'),
+      j(['{id}', 'find', '{id}']),
+    );
+    // A title or an opaque id can never be a route word.
+    expect(routeShape('/3/find/tt0944947'), j(['{id}', 'find', '{seg}']));
+    expect(
+      routeShape('/3/tv/Some-Show-Title/credits'),
+      j(['{id}', 'tv', '{seg}', 'credits']),
+    );
+    expect(
+      routeShape('/prefix/api/v3/credit', pathPrefix: '/prefix'),
+      j(['api', 'v3', 'credit']),
+    );
+  });
+
   test('the public image shapes keep their words, files become {seg}', () {
     expect(
       routeShape('/t/p/w500/1E5baAaEse26fej7uHcjOgEE2t2.jpg'),

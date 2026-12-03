@@ -699,9 +699,25 @@
   "@aboutPrivacyHeading": {
     "description": "Heading of the privacy statement on the About screen."
   },
-  "aboutPrivacyBody": "Consolarr talks only to the servers you add. On its own it contacts no other host. It reaches others only if you choose: if you switch on crash reports or anonymous usage in a build that includes a reporting service, or when you tap a link. Links open only when you tap them, in your browser or the site's app, and each one tells that site which title you opened. “Source code” and “Open a GitHub issue” open github.com. A series can open www.imdb.com, thetvdb.com, www.themoviedb.org or www.tvmaze.com. A movie trailer opens www.youtube.com. No account or identity is collected.",
+  "aboutPrivacyBody": "Consolarr talks only to the servers you add. On its own it contacts no other host, unless you switch on Enhanced metadata in Settings (off by default, described below).",
   "@aboutPrivacyBody": {
     "description": "Privacy statement on the About screen listing every non-user host the app can contact."
+  },
+  "aboutPrivacyOthers": "It reaches others only if you choose: if you switch on crash reports or anonymous usage in a build that includes a reporting service, or when you tap a link.",
+  "@aboutPrivacyOthers": {
+    "description": "Second paragraph of the About privacy statement: the other ways the app reaches a host, all chosen by the user."
+  },
+  "aboutPrivacyLinks": "Links open only when you tap them, in your browser or the site's app, and each one tells that site which title you opened.",
+  "@aboutPrivacyLinks": {
+    "description": "Third paragraph of the About privacy statement: the hosts a tap on a link can open."
+  },
+  "aboutPrivacyHosts": "“Source code” and “Open a GitHub issue” open github.com. A series can open www.imdb.com, thetvdb.com, www.themoviedb.org or www.tvmaze.com, and its trailer opens www.youtube.com. The help link in Enhanced metadata opens developer.themoviedb.org. A movie trailer opens www.youtube.com. No account or identity is collected.",
+  "@aboutPrivacyHosts": {
+    "description": "Fourth paragraph of the About privacy statement: which site each link opens."
+  },
+  "aboutPrivacyMetadata": "Enhanced metadata, only if you switch it on: the app loads pictures your server cannot show from image.tmdb.org and artworks.thetvdb.com, and, only if you add your own TMDB token, asks api.themoviedb.org for the cast and trailer of a series when you open it. Those hosts see your IP address and which pictures or series you look at, never your server address or keys. The token goes only to api.themoviedb.org.",
+  "@aboutPrivacyMetadata": {
+    "description": "Second paragraph of the About privacy statement: what Enhanced metadata contacts, and only when it is switched on."
   },
   "aboutOpenFailed": "Could not open the browser.",
   "@aboutOpenFailed": {
@@ -886,5 +902,195 @@
   "resetStorageBannerAction": "Reset secure storage…",
   "@resetStorageBannerAction": {
     "description": "Button in the notice that opens the reset confirmation."
+  },
+  "settingsEnhancedMetadataRow": "Enhanced metadata",
+  "@settingsEnhancedMetadataRow": {
+      "description": "Settings row that opens the Enhanced metadata screen."
+  },
+  "enhancedMetadataValueOff": "Off",
+  "@enhancedMetadataValueOff": {
+      "description": "Value of the Enhanced metadata row while the setting is off."
+  },
+  "enhancedMetadataValueOn": "On",
+  "@enhancedMetadataValueOn": {
+      "description": "Value of the Enhanced metadata row while it is on and a token is saved."
+  },
+  "enhancedMetadataValueNeedsToken": "On, token needed",
+  "@enhancedMetadataValueNeedsToken": {
+      "description": "Value of the Enhanced metadata row while it is on but no TMDB token is saved."
+  },
+  "enhancedMetadataValueRejected": "On, token rejected",
+  "@enhancedMetadataValueRejected": {
+      "description": "Value of the Enhanced metadata row while TMDB did not accept the saved token."
+  },
+  "enhancedMetadataTitle": "Enhanced metadata",
+  "@enhancedMetadataTitle": {
+      "description": "Title of the Enhanced metadata settings screen."
+  },
+  "enhancedMetadataSwitchTitle": "Use public metadata services",
+  "@enhancedMetadataSwitchTitle": {
+      "description": "Title of the switch that turns Enhanced metadata on. Off by default."
+  },
+  "enhancedMetadataSwitchSubtitle": "Off by default. Adds posters for search results and cast photos, and with your own TMDB token, series cast and trailers.",
+  "@enhancedMetadataSwitchSubtitle": {
+      "description": "Subtitle of the Enhanced metadata switch."
+  },
+  "enhancedMetadataLeavesHeading": "What leaves your device",
+  "@enhancedMetadataLeavesHeading": {
+      "description": "Heading of the plain statement of what Enhanced metadata sends and to whom."
+  },
+  "enhancedMetadataLeavesOff": "While this is off, nothing leaves your device except requests to the servers you added.",
+  "@enhancedMetadataLeavesOff": {
+      "description": "Statement shown on the Enhanced metadata screen about the off state."
+  },
+  "enhancedMetadataLeavesImages": "Pictures: when your server cannot show a poster or a cast photo, the app asks {imageHost} (and {artworkHost} for some series) for that one picture. That host sees your IP address and which picture is requested.",
+  "@enhancedMetadataLeavesImages": {
+      "description": "Statement of what image requests send. Placeholders are host names.",
+      "placeholders": {
+          "imageHost": {
+              "type": "String"
+          },
+          "artworkHost": {
+              "type": "String"
+          }
+      }
+  },
+  "enhancedMetadataLeavesApi": "Series cast and trailers: only with a token, and only when you open a series, the app asks {apiHost} for that series, using its id from your server. That host sees your IP address, the id and your token.",
+  "@enhancedMetadataLeavesApi": {
+      "description": "Statement of what API requests send. The placeholder is a host name.",
+      "placeholders": {
+          "apiHost": {
+              "type": "String"
+          }
+      }
+  },
+  "enhancedMetadataLeavesNever": "Never sent: your server address, your API keys, what you search for, or the rest of your library.",
+  "@enhancedMetadataLeavesNever": {
+      "description": "Statement of what Enhanced metadata never sends."
+  },
+  "enhancedMetadataTokenHeading": "Your TMDB token",
+  "@enhancedMetadataTokenHeading": {
+      "description": "Heading of the TMDB token section."
+  },
+  "enhancedMetadataTokenLabel": "Read access token",
+  "@enhancedMetadataTokenLabel": {
+      "description": "Label of the field for the TMDB read access token."
+  },
+  "enhancedMetadataTokenShow": "Show token",
+  "@enhancedMetadataTokenShow": {
+      "description": "Tooltip of the button that reveals the typed token."
+  },
+  "enhancedMetadataTokenHide": "Hide token",
+  "@enhancedMetadataTokenHide": {
+      "description": "Tooltip of the button that hides the typed token."
+  },
+  "enhancedMetadataTokenHelper": "Kept only in the secure keystore. Sent only to {apiHost}, in a request header.",
+  "@enhancedMetadataTokenHelper": {
+      "description": "Helper text under the token field. The placeholder is a host name.",
+      "placeholders": {
+          "apiHost": {
+              "type": "String"
+          }
+      }
+  },
+  "enhancedMetadataTokenKept": "Turning the switch off does not delete a saved token: it stays in the secure keystore, unused. Remove token deletes it.",
+  "@enhancedMetadataTokenKept": {
+    "description": "Paragraph under the token heading: turning Enhanced metadata off keeps a saved token, and only Remove token deletes it."
+  },
+  "enhancedMetadataTokenStatusNone": "No token saved. Series cast and trailers stay off.",
+  "@enhancedMetadataTokenStatusNone": {
+      "description": "Status under the token field when no token is saved."
+  },
+  "enhancedMetadataTokenStatusSaved": "A token is saved. Paste a new one to replace it.",
+  "@enhancedMetadataTokenStatusSaved": {
+      "description": "Status under the token field when a token is saved."
+  },
+  "enhancedMetadataTokenStatusRejected": "TMDB did not accept the saved token. Paste a new one or remove it.",
+  "@enhancedMetadataTokenStatusRejected": {
+      "description": "Status under the token field after TMDB refused the saved token."
+  },
+  "enhancedMetadataTokenInvalid": "This does not look like a read access token.",
+  "@enhancedMetadataTokenInvalid": {
+      "description": "Error under the token field when the text cannot be a token."
+  },
+  "enhancedMetadataSaveToken": "Save token",
+  "@enhancedMetadataSaveToken": {
+      "description": "Button that saves the typed token."
+  },
+  "enhancedMetadataRemoveToken": "Remove token",
+  "@enhancedMetadataRemoveToken": {
+      "description": "Button that deletes the saved token."
+  },
+  "enhancedMetadataTestToken": "Test token",
+  "@enhancedMetadataTestToken": {
+      "description": "Button that makes one request to check the token."
+  },
+  "enhancedMetadataTesting": "Testing the token",
+  "@enhancedMetadataTesting": {
+      "description": "Shown while the token test request is running."
+  },
+  "enhancedMetadataTestOk": "TMDB accepted the token.",
+  "@enhancedMetadataTestOk": {
+      "description": "Result of the token test: accepted."
+  },
+  "enhancedMetadataTestRejected": "TMDB rejected the token.",
+  "@enhancedMetadataTestRejected": {
+      "description": "Result of the token test: rejected."
+  },
+  "enhancedMetadataTestUnavailable": "TMDB could not be reached. Try again later.",
+  "@enhancedMetadataTestUnavailable": {
+      "description": "Result of the token test: no answer."
+  },
+  "enhancedMetadataTokenSaved": "Token saved",
+  "@enhancedMetadataTokenSaved": {
+      "description": "Message after the token was saved."
+  },
+  "enhancedMetadataTokenRemoved": "Token removed",
+  "@enhancedMetadataTokenRemoved": {
+      "description": "Message after the token was removed."
+  },
+  "enhancedMetadataTokenSaveFailed": "The token could not be saved.",
+  "@enhancedMetadataTokenSaveFailed": {
+      "description": "Message when the secure keystore refused the token."
+  },
+  "enhancedMetadataHelpLink": "How to get a read access token",
+  "@enhancedMetadataHelpLink": {
+      "description": "Link that opens the TMDB page explaining how to get a read access token."
+  },
+  "castHeading": "Cast",
+  "@castHeading": {
+      "description": "Heading of the cast list on a series or movie."
+  },
+  "castMemberSemantics": "{name}, {character}",
+  "@castMemberSemantics": {
+      "description": "Spoken label of a cast member: the person and the role they play.",
+      "placeholders": {
+          "name": {
+              "type": "String"
+          },
+          "character": {
+              "type": "String"
+          }
+      }
+  },
+  "trailerWatch": "Watch trailer",
+  "@trailerWatch": {
+      "description": "Button that opens a series trailer."
+  },
+  "trailerWatchSemantics": "Watch trailer, opens in your browser or the YouTube app",
+  "@trailerWatchSemantics": {
+      "description": "Spoken label of the trailer button."
+  },
+  "metadataHintNeedsToken": "Add your own TMDB token in Settings to see the cast and trailer of this series.",
+  "@metadataHintNeedsToken": {
+      "description": "Small hint on a series when Enhanced metadata is on but no token is saved."
+  },
+  "metadataHintRejected": "TMDB did not accept your token. Check it in Settings.",
+  "@metadataHintRejected": {
+      "description": "Small hint on a series after TMDB refused the token."
+  },
+  "metadataHintAction": "Enhanced metadata settings",
+  "@metadataHintAction": {
+      "description": "Button of the hint that opens the Enhanced metadata screen."
   }
 }

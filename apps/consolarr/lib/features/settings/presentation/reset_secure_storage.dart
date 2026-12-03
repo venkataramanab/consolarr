@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'package:consolarr/src/metadata/tmdb_providers.dart';
 import 'package:consolarr/src/providers.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -44,7 +45,11 @@ Future<bool> confirmAndResetSecureStorage(
   } on Object {
     ok = false;
   }
-  ref.invalidate(secretStoreReadableProvider);
+  ref
+    ..invalidate(secretStoreReadableProvider)
+    // The saved TMDB token is gone with the rest: the setting reads "token
+    // needed" at once.
+    ..invalidate(tmdbTokenProvider);
   messenger?.showSnackBar(
     SnackBar(
       content: Text(ok ? l10n.resetStorageDone : l10n.resetStorageFailed),

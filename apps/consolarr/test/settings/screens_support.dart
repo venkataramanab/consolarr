@@ -18,6 +18,7 @@ import 'package:design_system/design_system.dart';
 import 'package:consolarr/src/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:security/security.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:test_harness/test_harness.dart';
 
@@ -73,7 +74,9 @@ class ScreenHarness {
     this.healthTester,
     this.uiServers,
     InMemorySettingsStore? store,
-  }) : base = SettingsHarness(
+    SecretStore? secrets,
+  }) : secrets = secrets ?? InMemorySecretStore(),
+       base = SettingsHarness(
          stored: stored,
          auth: auth,
          recordingSinks: recordingSinks,
@@ -93,6 +96,9 @@ class ScreenHarness {
   /// Replaces the tester the connection check uses.
   final ConnectionTester? healthTester;
 
+  /// The secret store every screen reads (in memory unless a test passes one).
+  SecretStore secrets;
+
   /// Replaces the UI server list (for example an error).
   final AsyncValue<List<ServerEntry>>? uiServers;
 
@@ -103,6 +109,9 @@ class ScreenHarness {
     connectionTesterProvider.overrideWithValue(ui.tester),
     healthTesterProvider.overrideWithValue(healthTester ?? ui.tester),
     pinStoreProvider.overrideWithValue(ui.pins),
+    // The real keystore has no platform channel in tests and would never
+    // answer; the diagnostics bundle reads it for the saved TMDB token.
+    secretStoreProvider.overrideWithValue(secrets),
     ...base.overrides,
     uiServersProvider.overrideWithValue(uiServers ?? AsyncData(serverList)),
     serversProvider.overrideWith(

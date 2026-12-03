@@ -32,10 +32,15 @@ class DetailInfo extends StatelessWidget {
     required this.lookups,
     required this.now,
     required this.onOpenLink,
+    this.hideServerCast = false,
     super.key,
   });
 
   final SonarrSeriesDetail detail;
+
+  /// The fuller cast list from TMDB is shown, so the server's names are not
+  /// repeated as a fact.
+  final bool hideServerCast;
 
   /// Profile and tag names, when they could be loaded.
   final DetailLookups? lookups;
@@ -75,7 +80,7 @@ class DetailInfo extends StatelessWidget {
         (l10n.sonarrDetailFieldCertification, detail.certification!),
       if (detail.genres.isNotEmpty)
         (l10n.sonarrDetailFieldGenres, joinList(l10n, detail.genres)),
-      if (detail.cast.isNotEmpty)
+      if (detail.cast.isNotEmpty && !hideServerCast)
         (l10n.sonarrDetailFieldCast, joinList(l10n, detail.cast)),
     ];
     final links = detail.externalLinks;

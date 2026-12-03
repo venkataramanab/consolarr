@@ -200,6 +200,72 @@ void main() {
     });
   });
 
+  group('credits', () {
+    Map<String, Object?> row(
+      String name, {
+      String type = 'cast',
+      int? order,
+      String? character,
+    }) => {
+      'personName': name,
+      'type': type,
+      'character': ?character,
+      'order': ?order,
+      'images': [
+        {
+          'coverType': 'headshot',
+          'url': '/MediaCoverProxy/ab/$name.jpg',
+          'remoteUrl': 'https://image.tmdb.org/t/p/original/$name.jpg',
+        },
+      ],
+    };
+
+    test('asks for the movie, keeps cast in billing order', () async {
+      final adapter = FakeAdapter.fixed(
+        jsonEncode([
+          row('b', order: 2, character: 'Second'),
+          row('crew', type: 'crew', order: 0),
+          row('a', order: 1),
+          {'type': 'cast', 'order': 0}, // no name
+          'junk',
+        ]),
+      );
+      final r = await client(adapter).credits(7);
+      expect(r.valueOrNull!.map((c) => c.name), ['a', 'b']);
+      expect(r.valueOrNull!.last.character, 'Second');
+      final u = adapter.requests.single.uri;
+      expect(u.path, '/prefix/api/v3/credit');
+      expect(u.queryParameters, {'movieId': '7'});
+      // The headshot keeps the server route and the untrusted remote URL.
+      final photo = client(adapter).creditPhotoUri(r.valueOrNull!.first);
+      expect(photo!.path, contains('MediaCoverProxy'));
+      expect(r.valueOrNull!.first.images.single.remoteUrl, isNotNull);
+    });
+
+    test('is capped, and an id that cannot exist makes no request', () async {
+      final adapter = FakeAdapter.fixed(
+        jsonEncode([for (var i = 0; i < 60; i++) row('p$i', order: i)]),
+      );
+      final c = client(adapter);
+      expect((await c.credits(7)).valueOrNull, hasLength(radarrMaxCast));
+      adapter.requests.clear();
+      expect((await c.credits(0)).errorOrNull, isNotNull);
+      expect(adapter.requests, isEmpty);
+    });
+
+    test('a body that is not an array is a parse error', () async {
+      final r = await client(FakeAdapter.fixed('{"a":1}')).credits(7);
+      expect(r.errorOrNull?.category, ErrorCategory.parseError);
+    });
+
+    test('names stay out of the debug text', () {
+      expect(
+        RadarrCredit.tryParse(row('Someone Real'))!.toString(),
+        isNot(contains('Someone')),
+      );
+    });
+  });
+
   group('updateMovie', () {
     test(
       'reads then writes the full object, changing only the asked fields',

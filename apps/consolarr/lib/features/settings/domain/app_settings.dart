@@ -34,6 +34,7 @@ class AppSettings {
     this.blockScreenshots = false,
     this.diagnosticsEnabled = false,
     this.diagnosticsLevel = LogLevel.info,
+    this.enhancedMetadata = false,
   });
 
   /// Defaults until the stored values have been read (after the first frame).
@@ -64,6 +65,11 @@ class AppSettings {
   final bool diagnosticsEnabled;
   final LogLevel diagnosticsLevel;
 
+  /// Enhanced metadata (SET-16): public artwork and, with the user's own TMDB
+  /// token, series cast and trailers. **Off by default**; while off nothing
+  /// leaves the device except calls to the user's own servers.
+  final bool enhancedMetadata;
+
   /// The window must be marked secure (blank recents thumbnail, no
   /// screenshots): the lock needs it, and so does the explicit switch.
   bool get wantsSecureWindow => lockEnabled || blockScreenshots || loadFailed;
@@ -87,6 +93,7 @@ class AppSettings {
     bool? blockScreenshots,
     bool? diagnosticsEnabled,
     LogLevel? diagnosticsLevel,
+    bool? enhancedMetadata,
   }) => AppSettings(
     loaded: loaded ?? this.loaded,
     loadFailed: loadFailed ?? this.loadFailed,
@@ -103,6 +110,7 @@ class AppSettings {
     blockScreenshots: blockScreenshots ?? this.blockScreenshots,
     diagnosticsEnabled: diagnosticsEnabled ?? this.diagnosticsEnabled,
     diagnosticsLevel: diagnosticsLevel ?? this.diagnosticsLevel,
+    enhancedMetadata: enhancedMetadata ?? this.enhancedMetadata,
   );
 
   static const Object _keep = Object();
@@ -146,6 +154,7 @@ class AppSettings {
         SettingsKeys.diagnosticsLevel,
         LogLevel.info,
       ),
+      enhancedMetadata: flag(SettingsKeys.enhancedMetadata),
     );
   }
 }
@@ -163,6 +172,7 @@ abstract final class SettingsKeys {
   static const blockScreenshots = 'settings.block_screenshots';
   static const diagnosticsEnabled = 'settings.diagnostics_enabled';
   static const diagnosticsLevel = 'settings.diagnostics_level';
+  static const enhancedMetadata = 'settings.enhanced_metadata';
   static const consentCrashReports = 'consent.crash_reports';
   static const consentAnalytics = 'consent.analytics';
 }

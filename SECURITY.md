@@ -53,6 +53,29 @@ current `main` branch is supported. Fixes land on `main`.
   redirect off the host, read-only, an allowlist of headers (no server key,
   cookie, Basic login or custom header), the same size and time limits as the
   server client. With the setting off no public client exists.
+  - **The TMDB token** is the user's own read access token; the app ships no
+    key. It is stored only in the secret store under the reserved key
+    `app/tmdb_token` (server ids are 32 hex characters, so they never
+    collide), read for each request and never held in a provider, and it
+    leaves the device only as an `Authorization: Bearer` header to
+    `api.themoviedb.org`: never in a URL or query, a log line, the
+    diagnostics bundle (a saved token is always a known value of the
+    scrubber, whenever the secret store is readable and whatever the switch
+    says; reading it makes no request), an event or a crash payload. "Reset
+    secure storage" deletes it. A `401` stops its use for the rest of the session. A test with a
+    recording local TLS server and a run-time canary checks every one of
+    those places (`apps/consolarr/test/metadata/token_leak_test.dart`).
+  - **What leaves the device, and when:** images from `image.tmdb.org` /
+    `artworks.thetvdb.com` (only for a picture the user's server cannot serve:
+    lookup posters and cast photos), and, only with a token and only while a
+    series detail screen is open, `GET /3/find/{tvdb id}`,
+    `/3/tv/{id}/credits` and `/3/tv/{id}/videos` on `api.themoviedb.org`
+    (`/3/authentication` only for "Test token"). Only `api.themoviedb.org`
+    sees the token, and also the series id. The image hosts
+    (`image.tmdb.org`, `artworks.thetvdb.com`) see the IP address and the
+    image path only, never the token. No host sees the server address, API
+    keys, searches or library. Turning the switch off keeps a saved token
+    (unused); "Remove token" and "Reset secure storage" delete it.
 - CI: gitleaks, osv-scanner, Semgrep, licence checks, SHA-pinned actions and
   least-privilege workflow permissions.
 
@@ -79,4 +102,4 @@ repository root (`app` = `apps/consolarr/lib`).
 | MASVS-CODE-2 | Input validation, no unsafe parsing | DONE | `ServerProfile.parse`, tolerant row parsers (`packages/core/lib/src/parsed_rows.dart`), response size caps and deadlines in the secure client |
 | MASVS-RESILIENCE-1 | Obfuscation / release hardening | WIP | R8 + `--obfuscate` enabled; verified per release |
 | MASVS-PRIVACY-1 | Data minimisation, no tracking by default | DONE | Consent gate and typed crash payload (`packages/observability/lib/src/{consent_gating,crash_payload}.dart`), closed-enum event catalog with feature prefixes and bucketed counts, no SDKs (`apps/consolarr/test/no_telemetry_test.dart`) |
-| MASVS-PRIVACY-2 | Transparent third-party contact | DONE | Every host opened on a tap is listed in the About statement and the README; a test fails when one is missing (`apps/consolarr/test/about/external_hosts_test.dart`). The public metadata hosts are a separate closed list, unreachable while the setting is off; naming them in the statement is E2's check (skipped test, TODO) |
+| MASVS-PRIVACY-2 | Transparent third-party contact | DONE | Every host opened on a tap is listed in the About statement and the README; a test fails when one is missing (`apps/consolarr/test/about/external_hosts_test.dart`). The public metadata hosts are a separate closed list, unreachable while the setting is off; the About statement (en, ar) and the README name them, and the same test fails when one is missing |

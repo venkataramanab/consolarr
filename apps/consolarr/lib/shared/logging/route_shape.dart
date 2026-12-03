@@ -31,6 +31,11 @@ const routeVocabulary = <String>{
   // of the artwork host. A file name is `{seg}`, a title can never appear.
   't', 'p', 'w45', 'w92', 'w154', 'w185', 'w300', 'w342', 'w500', 'w780',
   'w1280', 'h632', 'original', 'banners',
+  // Radarr cast (`api/v3/credit`) and the TMDB API of Enhanced metadata
+  // (`3/authentication`, `3/find/{id}`, `3/tv/{id}/credits`, `3/tv/{id}/videos`).
+  // The API version `3` is a number, so it shapes as `{id}`; the ids and the
+  // external id after `find` always do.
+  'credit', 'authentication', 'find', 'tv', 'credits', 'videos',
   // qBittorrent.
   'app', 'version', 'auth', 'login', 'torrents', 'add', 'delete', 'info',
   'pause', 'properties', 'resume', 'start', 'stop', 'transfer',

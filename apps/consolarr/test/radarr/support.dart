@@ -153,6 +153,24 @@ class FakeRadarrApi with EmptyArrLists implements RadarrApi {
 
   @override
   Uri? artworkUri(RadarrMovie movie, ArrImageType type) => null;
+
+  /// The cast of [credits]'s movie id; an error when [creditsResult] is set.
+  Result<List<RadarrCredit>> creditsResult = const Result.ok([]);
+
+  /// Movie ids whose cast was asked for.
+  final List<int> creditsAsked = [];
+
+  /// Headshot routes by person name (a server route, as the server sends it).
+  final Map<String, Uri> creditPhotos = {};
+
+  @override
+  Future<Result<List<RadarrCredit>>> credits(int movieId) async {
+    creditsAsked.add(movieId);
+    return creditsResult;
+  }
+
+  @override
+  Uri? creditPhotoUri(RadarrCredit credit) => creditPhotos[credit.name];
 }
 
 RadarrMovie fakeMovie(
