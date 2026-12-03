@@ -135,6 +135,13 @@ jobs:
           SHARD: ${{ matrix.shard }}
         run: flutter test --coverage --total-shards 3 --shard-index "$SHARD"
 
+      - name: TEMP list the hook outputs
+        if: steps.scope.outputs.code != 'false'
+        run: |
+          du -sh .dart_tool/hooks_runner
+          find .dart_tool/hooks_runner -maxdepth 5 \( -name 'libsqlite3*' -o -name 'download-*' -o -name shared \) | sort
+          sha256sum .dart_tool/hooks_runner/shared/sqlite3/build/*/*/libsqlite3* .dart_tool/hooks_runner/shared/sqlite3/build/download-*/libsqlite3* 2>/dev/null || true
+
       # One leg saves (a key can be created once). Only pushes to main write
       # the cache, so pull requests (forks included) read what main wrote.
       - name: Save the Dart hook outputs (main only, on a cache miss)
@@ -363,6 +370,13 @@ jobs:
             ${{ steps.ndk.outputs.ndk-path }}
             ${{ steps.ndk.outputs.cmake-path }}
           key: ${{ steps.ndk.outputs.key }}
+
+      - name: TEMP list the hook outputs
+        if: steps.scope.outputs.code != 'false'
+        run: |
+          du -sh .dart_tool/hooks_runner
+          find .dart_tool/hooks_runner -maxdepth 5 \( -name 'libsqlite3*' -o -name 'download-*' -o -name shared \) | sort
+          sha256sum .dart_tool/hooks_runner/shared/sqlite3/build/*/*/libsqlite3* .dart_tool/hooks_runner/shared/sqlite3/build/download-*/libsqlite3* 2>/dev/null || true
 
       # The debug build runs the sqlite3 hook for every Android ABI. One leg
       # saves (a key can be created once); main only, as for the NDK.

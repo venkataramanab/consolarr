@@ -204,3 +204,5 @@ in [SECURITY.md](SECURITY.md), never in a public issue.
 GPL-3.0-or-later. See [LICENSE](LICENSE). Every source file carries an SPDX
 header, enforced in CI. Bundled fonts (Inter, Noto Sans Arabic) are under the
 SIL Open Font License; their licenses are shipped next to the font files.
+
+<!-- ci scope test -->
