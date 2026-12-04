@@ -110,7 +110,7 @@ class ProfilesEnv {
     profileNavigatorProvider.overrideWithValue(navigator),
     profileImageCacheProvider.overrideWithValue(images),
     appLockedProvider.overrideWith(
-      (ref) => locked || ref.watch(lockFlagProvider),
+      (ref) => ref.watch(lockFlagProvider) || locked,
     ),
     analyticsProvider.overrideWithValue(analytics),
     loggerProvider.overrideWithValue(
