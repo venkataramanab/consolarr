@@ -1,11 +1,62 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import 'package:design_system/src/color_roles.dart';
+import 'package:design_system/src/effects.dart';
 import 'package:design_system/src/radii.dart';
 import 'package:design_system/src/roles_context.dart';
 import 'package:design_system/src/touch_targets.dart';
 import 'package:design_system/src/type_scale.dart';
+import 'package:design_system/src/motion.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// The page transition of pushed pages on Android.
+///
+/// With motion allowed it is the platform's own (Android 14 predictive back,
+/// which also plays the system back preview). When the system setting or the
+/// app's own reduce-motion setting is on ([ConsolarrEffects.animate] false)
+/// the page cross-fades: nothing slides or zooms, and the page below does
+/// not move.
+///
+/// The choice is made on every transition from the route's context, so a
+/// setting changed while the app runs applies to the next push or pop.
+class ConsolarrPageTransitionsBuilder extends PageTransitionsBuilder {
+  const ConsolarrPageTransitionsBuilder();
+
+  static const PageTransitionsBuilder _standard =
+      PredictiveBackPageTransitionsBuilder();
+
+  @override
+  Duration get transitionDuration => ConsolarrMotion.standard;
+
+  @override
+  Duration get reverseTransitionDuration => ConsolarrMotion.standard;
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (ConsolarrEffects.of(context).animate) {
+      return _standard.buildTransitions<T>(
+        route,
+        context,
+        animation,
+        secondaryAnimation,
+        child,
+      );
+    }
+    return FadeTransition(
+      opacity: CurvedAnimation(
+        parent: animation,
+        curve: ConsolarrMotion.standardCurve,
+      ),
+      child: child,
+    );
+  }
+}
 
 /// Builds Material themes from Consolarr tokens.
 abstract final class ConsolarrTheme {
@@ -103,6 +154,9 @@ abstract final class ConsolarrTheme {
       // 4.5:1; the strongest text colour keeps it above.
       inputDecorationTheme: InputDecorationTheme(
         floatingLabelStyle: TextStyle(color: c.textPrimary),
+      ),
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {TargetPlatform.android: ConsolarrPageTransitionsBuilder()},
       ),
       visualDensity: VisualDensity.standard,
       extensions: [ConsolarrRolesExtension(c)],
