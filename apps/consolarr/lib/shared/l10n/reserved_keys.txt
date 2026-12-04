@@ -3,7 +3,6 @@
 # unused and FAILS when one is used (delete its line here when you use it).
 # One key per line; '#' starts a comment.
 commonCancel
-commonClose
 commonDelete
 commonSave
 commonDone
