@@ -12,6 +12,9 @@ fail() { echo "::error::selftest: $*"; exit 1; }
 echo "== merged-manifest checker"
 python3 tools/ci/check_merged_manifest.py --self-test
 
+echo "== integration seed (qBittorrent login and add handling)"
+python3 -I tools/integration/test_seed.py
+
 echo "== licence detector"
 dart run tools/ci/check_licenses_selftest.dart
 
