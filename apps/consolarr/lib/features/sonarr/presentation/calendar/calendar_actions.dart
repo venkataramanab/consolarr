@@ -1,27 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import 'package:consolarr/features/sonarr/application/calendar_providers.dart';
-import 'package:consolarr/features/sonarr/presentation/calendar/calendar_body.dart';
-import 'package:consolarr/features/sonarr/presentation/sonarr_tab.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:l10n/l10n.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The calendar tab (SON-13).
-final SonarrTab calendarTab = SonarrTab(
-  id: 'calendar',
-  icon: Icons.calendar_month_outlined,
-  label: (l10n) => l10n.sonarrTabCalendar,
-  body: (context, padding) => CalendarBody(
-    padding: padding,
-    onOpenServers: (context) => GoRouter.maybeOf(context)?.go('/servers'),
-  ),
-  actions: (context) => const [CalendarActions()],
-);
-
 /// Unmonitored toggle, list/month switch and jump-to-today, as top bar
-/// buttons (each with a tooltip and accessible name).
+/// buttons of the calendar section (each with a tooltip and accessible name).
 class CalendarActions extends ConsumerWidget {
   const CalendarActions({super.key});
 

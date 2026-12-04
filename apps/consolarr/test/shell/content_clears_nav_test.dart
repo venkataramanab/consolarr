@@ -3,7 +3,7 @@
 import 'package:arr_api/arr_api.dart';
 import 'package:consolarr/features/radarr/presentation/radarr_sections.dart';
 import 'package:consolarr/features/radarr/radarr_routes.dart';
-import 'package:consolarr/features/sonarr/presentation/home/sonarr_home_screen.dart';
+import 'package:consolarr/features/sonarr/sonarr_routes.dart';
 import 'package:consolarr/features/shell/application/shell_providers.dart';
 import 'package:consolarr/src/navigation/app_destination.dart';
 import 'package:consolarr/src/navigation/app_section.dart';
@@ -36,9 +36,12 @@ Widget _app(
 }) {
   final destinations = [
     for (final d in appDestinations)
-      // Radarr has its own bar of sections: the real destination is used.
+      // Radarr and Sonarr have their own bar of sections: the real
+      // destination is used.
       if (d.id == id && id == 'radarr')
         radarrDestination
+      else if (d.id == id && id == 'sonarr')
+        sonarrDestination
       else if (d.id == id)
         AppDestination(
           id: d.id,
@@ -47,8 +50,7 @@ Widget _app(
           selectedIcon: d.selectedIcon,
           label: d.label,
           kinds: d.kinds,
-          // The service screens get their bar of sections in later work; a
-          // stand-in action bar keeps the same floating bar under them, so
+          // The other services get their bar later; a stand-in action bar keeps the same floating bar under them, so
           // the content inset stays covered.
           barActions: [
             AppBarAction(
@@ -146,19 +148,6 @@ final _variants = harnessMatrix(
   sizes: const [Size(320, 568), Size(360, 800), Size(412, 915)],
   brightnesses: const [Brightness.dark],
 );
-
-/// Swipes the section pager to page [index] (the strip of tabs builds its
-/// chips lazily, so a chip may not exist at 320dp).
-Future<void> _goToPage(WidgetTester tester, HarnessVariant v, int index) async {
-  for (var i = 0; i < index; i++) {
-    await tester.fling(
-      find.byType(PageView),
-      Offset(v.isRtl ? 600 : -600, 0),
-      2000,
-    );
-    await tester.pumpAndSettle();
-  }
-}
 
 void _insets(WidgetTester tester) {
   tester.view
@@ -262,14 +251,13 @@ void main() {
                 v,
                 FakeRadarrApi(),
                 id: 'sonarr',
-                screen: () => const SonarrHomeScreen(),
+                location: sonarrSections[sonarrTabs.indexOf(tab)].path,
                 kind: ServiceKind.sonarr,
                 extra: sonarrTestOverrides(api),
               ),
             ),
           );
           await tester.pumpAndSettle();
-          await _goToPage(tester, v, sonarrTabs.indexOf(tab));
           await _expectClears(tester, v);
           expectNoFrameworkExceptions(tester, context: v.label);
         }

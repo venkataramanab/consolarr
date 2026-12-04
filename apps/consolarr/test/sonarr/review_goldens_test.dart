@@ -65,7 +65,7 @@ void main() {
     );
   });
 
-  testWidgets('golden: Sonarr home, library tab (en_XA, dark, 320x568)', (
+  testWidgets('golden: Sonarr library section (en_XA, dark, 320x568)', (
     tester,
   ) async {
     const v = HarnessVariant(

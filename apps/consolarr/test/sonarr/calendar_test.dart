@@ -7,7 +7,7 @@ import 'package:consolarr/features/sonarr/application/calendar_providers.dart';
 import 'package:consolarr/features/sonarr/application/sonarr_providers.dart';
 import 'package:consolarr/features/sonarr/application/sonarr_session.dart';
 import 'package:consolarr/features/sonarr/presentation/calendar/calendar_body.dart';
-import 'package:consolarr/features/sonarr/presentation/calendar/calendar_tab.dart';
+import 'package:consolarr/features/sonarr/presentation/calendar/calendar_actions.dart';
 import 'package:consolarr/features/sonarr/sonarr_routes.dart';
 import 'package:consolarr/src/providers.dart';
 import 'package:core/core.dart';
@@ -323,9 +323,9 @@ void main() {
             v,
             Scaffold(
               body: Builder(
-                builder: (context) => calendarTab.body(
-                  context,
-                  const EdgeInsets.fromLTRB(16, 72, 16, 88),
+                builder: (context) => CalendarBody(
+                  padding: const EdgeInsets.fromLTRB(16, 72, 16, 88),
+                  onOpenServers: _toServers,
                 ),
               ),
             ),
@@ -346,9 +346,9 @@ void main() {
         GoRoute(
           path: '/',
           builder: (context, state) => Scaffold(
-            body: calendarTab.body(
-              context,
-              const EdgeInsets.fromLTRB(16, 72, 16, 88),
+            body: CalendarBody(
+              padding: const EdgeInsets.fromLTRB(16, 72, 16, 88),
+              onOpenServers: _toServers,
             ),
           ),
         ),
@@ -414,9 +414,9 @@ void main() {
             plainVariant,
             Scaffold(
               body: Builder(
-                builder: (context) => calendarTab.body(
-                  context,
-                  const EdgeInsets.fromLTRB(16, 72, 16, 88),
+                builder: (context) => CalendarBody(
+                  padding: const EdgeInsets.fromLTRB(16, 72, 16, 88),
+                  onOpenServers: _toServers,
                 ),
               ),
             ),
@@ -463,3 +463,6 @@ class _Selected extends Notifier<int> {
 
   void pick(int i) => state = i;
 }
+
+void _toServers(BuildContext context) =>
+    GoRouter.maybeOf(context)?.go('/servers');

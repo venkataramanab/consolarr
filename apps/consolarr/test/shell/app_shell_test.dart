@@ -128,8 +128,8 @@ void main() {
       await tester.pumpWidget(shellApp(_v, location: '/sonarr'));
       await tester.pumpAndSettle();
       expect(find.text('Screen sonarr'), findsOneWidget);
-      // No global bar any more.
-      expect(find.byType(FloatingNavBar), findsNothing);
+      // The bar belongs to the service (its sections), not to the app.
+      expect(find.byType(FloatingNavBar), findsOneWidget);
       await tester.tap(menuButton);
       await tester.pumpAndSettle();
       final labels = [

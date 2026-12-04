@@ -67,6 +67,28 @@ void main() {
     expect(find.text('Inner sonarr'), findsWidgets);
   });
 
+  testWidgets('entering by a link after a profile switch, the first section '
+      'keeps a page pushed under the new profile', (tester) async {
+    await _pump(tester);
+    _router.go('/');
+    await tester.pumpAndSettle();
+    await _switchProfile(tester);
+    _router.go('/sonarr');
+    await tester.pumpAndSettle();
+    expect(_router.state.uri.path, '/sonarr');
+
+    unawaited(_router.push<void>('/sonarr/inner'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Section two'));
+    await tester.pumpAndSettle();
+    expect(_router.state.uri.path, '/sonarr/two');
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(_router.state.uri.path, '/sonarr/inner');
+    expect(find.text('Inner sonarr'), findsWidgets);
+  });
+
   testWidgets('a section of the earlier profile still starts at its root', (
     tester,
   ) async {

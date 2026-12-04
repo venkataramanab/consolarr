@@ -46,7 +46,8 @@ List<AppDestination> stubDestinations({
       switcherKind: d.switcherKind,
       switcherKinds: d.switcherKinds,
       sections:
-          sections[d.id] ?? [for (final s in d.sections) _stubSection(d, s)],
+          sections[d.id] ??
+          [for (final s in d.sections) _stubSection(d, s, screen)],
       primaryAction: d.primaryAction == null
           ? null
           : AppBarAction(
@@ -76,17 +77,24 @@ List<AppDestination> stubDestinations({
 ];
 
 /// A real section (label, icon, path, screen name) with a stub screen: the
-/// bar looks as it does in the app, without the service's own providers.
-AppSection _stubSection(AppDestination d, AppSection s) => AppSection(
+/// bar looks as it does in the app, without the service's own providers. The
+/// root section shows [screen]'s page when a test gives one.
+AppSection _stubSection(
+  AppDestination d,
+  AppSection s,
+  Widget Function(AppDestination d)? screen,
+) => AppSection(
   id: s.id,
   path: s.path,
   icon: s.icon,
   selectedIcon: s.selectedIcon,
   label: s.label,
   screen: s.screen,
-  builder: (context, state) => stubScreen(
-    s.path == d.route ? 'Screen ${d.id}' : 'Screen ${d.id} ${s.id}',
-  ),
+  builder: (context, state) => s.path == d.route && screen != null
+      ? screen(d)
+      : stubScreen(
+          s.path == d.route ? 'Screen ${d.id}' : 'Screen ${d.id} ${s.id}',
+        ),
 );
 
 Widget stubScreen(String title) => FloatingTopBarScaffold(

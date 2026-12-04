@@ -66,11 +66,37 @@ class _ServiceShellState extends ConsumerState<ServiceShell> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The service is shown again (its branch of the outer shell was hidden):
+    // a link may have brought it back at its root without a rebuild.
+    if (TickerMode.valuesOf(context).enabled) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _markRootFresh());
+    }
+  }
+
+  @override
   void didUpdateWidget(ServiceShell old) {
     super.didUpdateWidget(old);
     final shell = widget.sectionShell;
     if (shell != null) {
       widget.sectionShells?.attach(widget.destination.id, shell);
+    }
+  }
+
+  /// Clears the stale mark of the first section once it shows its root: the
+  /// profile epoch keys its subtree, so at its root it holds nothing of an
+  /// earlier profile, however the service was entered (drawer, link). The
+  /// mark would otherwise reset it a second time on the way back from another
+  /// section, dropping a page pushed since.
+  void _markRootFresh() {
+    if (!mounted) return;
+    final shell = widget.sectionShell;
+    final sections = widget.destination.sections;
+    if (shell == null || sections.isEmpty || shell.currentIndex != 0) return;
+    final path = GoRouter.of(context).state.uri.path;
+    if (path == sections.first.path) {
+      widget.sectionShells?.markFresh(widget.destination.id, 0);
     }
   }
 
@@ -150,18 +176,20 @@ class _ServiceShellState extends ConsumerState<ServiceShell> {
     final media = MediaQuery.of(context);
     final shell = widget.sectionShell;
     if (shell != null && widget.destination.sections.isNotEmpty) {
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => _trackSection(shell.currentIndex),
-      );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _trackSection(shell.currentIndex);
+        _markRootFresh();
+      });
     }
     if (shell != null) {
-      ref.listen(
-        profileEpochProvider,
-        (_, _) => widget.sectionShells?.markAllStale(
+      ref.listen(profileEpochProvider, (_, _) {
+        widget.sectionShells?.markAllStale(
           widget.destination.id,
           widget.destination.sections.length,
-        ),
-      );
+        );
+        // The first section may be showing its root right now.
+        WidgetsBinding.instance.addPostFrameCallback((_) => _markRootFresh());
+      });
     }
     final bar = _bar(context);
     // The content keeps its place in the tree whether or not the bar shows,

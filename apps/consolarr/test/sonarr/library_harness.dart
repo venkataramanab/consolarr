@@ -6,7 +6,7 @@ import 'package:arr_api/arr_api.dart';
 import 'package:consolarr/features/sonarr/application/library_providers.dart';
 import 'package:consolarr/features/sonarr/application/sonarr_providers.dart';
 import 'package:consolarr/features/sonarr/data/sonarr_prefs_store.dart';
-import 'package:consolarr/features/sonarr/presentation/home/sonarr_home_screen.dart';
+import 'package:consolarr/features/sonarr/presentation/sonarr_sections.dart';
 import 'package:core/core.dart';
 import 'package:design_system/design_system.dart';
 import 'package:dio/dio.dart';
@@ -119,7 +119,7 @@ Widget libraryApp(
                   padding: media.padding.copyWith(bottom: 88),
                 ),
                 child: Scaffold(
-                  body: SonarrHomeScreen(onOpenServers: onOpenServers),
+                  body: SonarrLibraryScreen(onOpenServers: onOpenServers),
                 ),
               );
             },
