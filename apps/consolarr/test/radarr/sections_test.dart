@@ -139,10 +139,6 @@ void main() {
       expect(sectionIndexForId(sections, 'history'), 0);
       expect(sectionIndexForId(sections, null), 0);
       expect(sectionIndexForId(sections, 'queue'), 2);
-      expect(radarrSectionLocation('history'), '/radarr');
-      expect(radarrSectionLocation(null), '/radarr');
-      expect(radarrSectionLocation('../x'), '/radarr');
-      expect(radarrSectionLocation('queue'), '/radarr/queue');
       expect(sectionIndexForPath(sections, '/radarr/history'), 0);
     });
 

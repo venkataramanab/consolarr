@@ -88,7 +88,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Add a magnet link.
-    await tester.tap(find.byTooltip(l10n.torAddAction));
+    await tester.tap(find.text(l10n.shellActionAdd));
     await _pumpUntil(tester, find.text(l10n.torAddSourceLabel));
     await tester.enterText(
       find.byType(TextField).first,

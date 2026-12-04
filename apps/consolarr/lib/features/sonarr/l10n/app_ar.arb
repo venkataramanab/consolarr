@@ -1005,19 +1005,19 @@
   },
   "sonarrWantedScopeWanted": "المطلوبة",
   "@sonarrWantedScopeWanted": {
-    "description": "Scope of the missing tab: missing episodes plus episodes below the quality cutoff."
+    "description": "Scope of the Missing section: missing episodes plus episodes below the quality cutoff."
   },
   "sonarrWantedScopeMissing": "المفقودة",
   "@sonarrWantedScopeMissing": {
-    "description": "Scope of the missing tab: episodes that aired and have no file."
+    "description": "Scope of the Missing section: episodes that aired and have no file."
   },
   "sonarrWantedScopeUpcoming": "القادمة",
   "@sonarrWantedScopeUpcoming": {
-    "description": "Scope of the missing tab: episodes airing in the next two weeks."
+    "description": "Scope of the Missing section: episodes airing in the next two weeks."
   },
   "sonarrWantedScopeLabel": "عرض",
   "@sonarrWantedScopeLabel": {
-    "description": "Accessible label of the scope selector in the missing tab."
+    "description": "Accessible label of the scope selector in the Missing section."
   },
   "sonarrWantedFilterHint": "التصفية حسب المسلسل",
   "@sonarrWantedFilterHint": {

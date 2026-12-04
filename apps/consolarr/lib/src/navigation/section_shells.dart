@@ -37,10 +37,11 @@ class SectionShells {
     _stale[id] = {for (var i = 0; i < count; i++) i};
   }
 
-  /// Marks section [index] of [id] as current-profile: the outer shell has
-  /// just reset the service to its root (the first section, at its root), so
-  /// nothing of an earlier profile is left in it and a page pushed there now
-  /// must survive leaving the section and coming back.
+  /// Marks section [index] of [id] as current-profile: that section shows its
+  /// root path now (the outer shell reset the service to its first section,
+  /// or a link or tap opened the section at its root), so nothing of an
+  /// earlier profile is left in it and a page pushed there now must survive
+  /// leaving the section and coming back.
   void markFresh(String id, int index) => _stale[id]?.remove(index);
 
   /// Goes to section [index] of [id], keeping the section's own page stack,

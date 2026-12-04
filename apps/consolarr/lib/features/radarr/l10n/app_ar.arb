@@ -18,19 +18,19 @@
   },
   "radarrTabLibrary": "المكتبة",
   "@radarrTabLibrary": {
-    "description": "Sub-navigation tab that shows the movie library."
+    "description": "Label of the Radarr bottom bar section that shows the movie library."
   },
   "radarrTabCalendar": "التقويم",
   "@radarrTabCalendar": {
-    "description": "Sub-navigation tab that shows movie release dates."
+    "description": "Label of the Radarr bottom bar section that shows movie release dates."
   },
   "radarrTabQueue": "الطابور",
   "@radarrTabQueue": {
-    "description": "Sub-navigation tab that shows active downloads."
+    "description": "Label of the Radarr bottom bar section that shows active downloads."
   },
   "radarrTabMissing": "المفقودة",
   "@radarrTabMissing": {
-    "description": "Sub-navigation tab that shows missing and upcoming movies."
+    "description": "Label of the Radarr bottom bar section that shows missing and upcoming movies."
   },
   "radarrLoadingLabel": "جارٍ تحميل الأفلام",
   "@radarrLoadingLabel": {

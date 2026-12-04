@@ -71,6 +71,14 @@ event catalog and the merged localizations: `dart run melos run codegen`).
 ## Application shell
 
 - `MaterialApp.router` (`go_router`) inside a Riverpod `ProviderScope`.
+- Navigation (NAV-01, NAV-03, NAV-04): a stateful outer shell with one branch
+  per `AppDestination` and a navigation drawer; a service with pages has a
+  nested shell with a floating bottom bar of `AppSection`s and `AppBarAction`s.
+  Full-screen flows sit on the root navigator above both. Pages are keyed by
+  the profile epoch; system back follows a fixed order and exits only from
+  Dashboard's root. Pushed pages use the theme's Android transition, a
+  cross-fade under reduced motion. The model and how to extend it are in
+  [patterns.md](patterns.md#7-navigation-nav-01-nav-03-nav-04).
 - Localizations and theme come from `l10n` and `design_system`; dark is the
   default.
 - Nothing runs before the first frame: `main()` only calls `runApp`; routers
