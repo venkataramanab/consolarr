@@ -16,7 +16,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   flutter_riverpod: ^3.5.0
-  go_router: ^18.1.4
+  go_router: ^18.1.5
   l10n:
   observability:
   core:
