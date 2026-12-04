@@ -2,6 +2,8 @@
 
 import 'dart:async';
 
+import 'package:consolarr/features/servers/application/profiles_providers.dart';
+import 'package:consolarr/features/servers/domain/connection_profile.dart';
 import 'package:consolarr/features/servers/domain/server_repository.dart';
 import 'package:consolarr/features/servers/application/servers_providers.dart';
 import 'package:consolarr/features/servers/domain/server_models.dart';
@@ -116,6 +118,12 @@ class ScreenHarness {
     uiServersProvider.overrideWithValue(uiServers ?? AsyncData(serverList)),
     serversProvider.overrideWith(
       (ref) => serversStream?.call() ?? Stream.value(serverList),
+    ),
+    // The built-in profile only: the bundle reads the profile list.
+    profilesProvider.overrideWith(
+      (ref) => Stream.value(const [
+        ConnectionProfile(id: defaultProfileId, name: '', sortOrder: 0),
+      ]),
     ),
     networkProbeProvider.overrideWithValue(const OkProbe()),
     if (supportPending)

@@ -286,6 +286,30 @@
   "@privacyEventCertificate": {
     "description": "Payload list item for the certificate decision event."
   },
+  "privacyEventProfileCreated": "That a connection profile was created (nothing else)",
+  "@privacyEventProfileCreated": {
+    "description": "Payload list item for the profile created event."
+  },
+  "privacyEventProfileSwitched": "That you switched profile, and from where (the drawer, settings, a delete or app start)",
+  "@privacyEventProfileSwitched": {
+    "description": "Payload list item for the profile switched event."
+  },
+  "privacyEventProfileRenamed": "That a connection profile was renamed (never the name)",
+  "@privacyEventProfileRenamed": {
+    "description": "Payload list item for the profile renamed event."
+  },
+  "privacyEventProfileDeleted": "That a connection profile was deleted, and whether its servers were moved or deleted",
+  "@privacyEventProfileDeleted": {
+    "description": "Payload list item for the profile deleted event."
+  },
+  "privacyEventMovedToProfile": "That a server was moved to another profile, and its kind (for example Sonarr)",
+  "@privacyEventMovedToProfile": {
+    "description": "Payload list item for the server moved to profile event."
+  },
+  "privacyEventStartupProfile": "That the profile the app opens with was changed, and whether it is the last used or a fixed one",
+  "@privacyEventStartupProfile": {
+    "description": "Payload list item for the startup profile changed event."
+  },
   "privacyEventAppLock": "That app lock was switched on or off",
   "@privacyEventAppLock": {
     "description": "Payload list item for the app lock toggled event."

@@ -76,6 +76,28 @@ current `main` branch is supported. Fixes land on `main`.
     image path only, never the token. No host sees the server address, API
     keys, searches or library. Turning the switch off keeps a saved token
     (unused); "Remove token" and "Reset secure storage" delete it.
+- Connection profiles (SRV-16) group servers; they are a convenience, not a
+  second trust boundary beyond the server itself.
+  - **Isolation is by server id.** A server belongs to exactly one profile;
+    secrets, certificate pins, session state and caches are keyed by the
+    server's id, so nothing of one profile can be read through another. A
+    switch drops every connection and client of the old profile (cookies,
+    tokens and session ids go with the closed client), cancels requests in
+    flight and clears decoded and live images before the new profile shows.
+  - **A switch needs the app unlocked.** While the app lock is on or still
+    resolving, a switch, a delete or a move is refused, never deferred.
+  - **What delete removes.** Deleting a profile either moves its servers to
+    another profile (same ids, so keys and pins follow) or deletes them
+    through the normal server delete: saved keys, passwords, header values,
+    certificate pins, caches and per-server state. The built-in profile
+    cannot be the last one removed.
+  - **Names are local user text.** A profile name is stored on the device
+    only. It is never sent anywhere, never put in a log line, breadcrumb,
+    event or crash payload, and it is a known value of the diagnostics
+    scrubber like a server name. The bundle carries only the number of
+    profiles as a bucket (`1`, `2`, `3-5`, `6+`) and per-kind server counts
+    over all profiles as buckets. "Check services" probes only the active
+    profile's servers.
 - CI: gitleaks, osv-scanner, Semgrep, licence checks, SHA-pinned actions and
   least-privilege workflow permissions.
 

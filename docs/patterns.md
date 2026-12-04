@@ -623,8 +623,8 @@ that SET-09 (notifications, later) plugs into.
 ## 16. Diagnostics bundle (SET-04, SET-05)
 
 * The bundle holds only closed values and scrubbed text: sections App (version,
-  build, flavor, consent switches), Platform, Locale, **Services** (per kind:
-  server count as a bucket, health bucket, major version if known, cleartext
+  build, flavor, profile count as a bucket, consent switches), Platform, Locale, **Services** (per kind:
+  server count over all profiles as a bucket, health bucket, major version if known, cleartext
   opt-in),
   Error categories, Log. A server name, host, port or id cannot be carried.
 * The Services major version is the one from the server's last successful
@@ -643,3 +643,24 @@ that SET-09 (notifications, later) plugs into.
   the preview is exactly what is shared; `capShareText` and the native guard in
   `MainActivity` (`too_large`) enforce the same constant.
 
+## 17. Connection profiles (SRV-16)
+
+* A profile only groups servers. A server has one `connectionProfileId`; the
+  active profile is stored once (`profiles.active`). Server lists, health,
+  dashboard sources and "Check services" read the active profile's servers
+  (`serversProvider`); only the diagnostics scrub list and the per-kind server
+  counts use `watchEverything`, because a name or host of an inactive profile
+  can still be in the log.
+* Change the active profile only through `ProfileSwitcher.switchTo` (pass a
+  `ProfileSwitchSourceParam`: drawer, settings, delete or startup) and delete
+  only through `ProfileSwitcher.deleteProfile`. Both refuse while locked, drop
+  every connection and bump `profileEpochProvider`.
+* A profile name is user text: show it through `isolate`/`profileTitle`, never
+  in a log line, event, breadcrumb or route. The diagnostics bundle adds each
+  non-empty name to the known values; the scrubber itself gets no exceptions.
+* Events (closed enums, no name, id or count): `servers_profile_created`,
+  `servers_profile_switched{source}`, `servers_profile_renamed`,
+  `servers_profile_deleted{servers}`, `servers_moved_to_profile{service_kind}`
+  and `settings_startup_profile_changed{mode}`. Fire each from the one call
+  site that performs the action, only after it succeeded. A profile count is
+  logged and reported as a bucket (`countBucketLabel`), never exact.
