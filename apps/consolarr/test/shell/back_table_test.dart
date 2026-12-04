@@ -44,6 +44,12 @@ const List<_Row> _table = [
   ('/servers', ['/servers/inner'], ['/servers', '/']),
   ('/sonarr/queue', ['/sonarr/inner'], ['/sonarr/queue', '/sonarr', '/']),
   ('/radarr/queue', ['/radarr/inner'], ['/radarr/queue', '/radarr', '/']),
+  // A page pushed in the first section stays under a later section.
+  (
+    '/sonarr',
+    ['/sonarr/inner', '/sonarr/queue'],
+    ['/sonarr/inner', '/sonarr', '/'],
+  ),
   // A full-screen page above the shell pops first.
   ('/sonarr', ['/sonarr/series/1'], ['/sonarr', '/']),
   ('/sonarr', ['/sonarr/add'], ['/sonarr', '/']),
@@ -79,6 +85,7 @@ const List<_Row> _table = [
   // Servers and the full-screen flows above the shell.
   ('/servers', ['/servers/new'], ['/servers', '/']),
   ('/servers', ['/servers/new?kind=sonarr'], ['/servers', '/']),
+  ('/servers', ['/servers/abc'], ['/servers', '/']),
   ('/settings', ['/about'], ['/settings', '/']),
   ('/', ['/about'], ['/']),
 ];

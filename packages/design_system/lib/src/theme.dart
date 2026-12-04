@@ -2,11 +2,11 @@
 
 import 'package:design_system/src/color_roles.dart';
 import 'package:design_system/src/effects.dart';
+import 'package:design_system/src/motion.dart';
 import 'package:design_system/src/radii.dart';
 import 'package:design_system/src/roles_context.dart';
 import 'package:design_system/src/touch_targets.dart';
 import 'package:design_system/src/type_scale.dart';
-import 'package:design_system/src/motion.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The page transition of pushed pages on Android.
@@ -16,6 +16,8 @@ import 'package:material_ui/material_ui.dart';
 /// app's own reduce-motion setting is on ([ConsolarrEffects.animate] false)
 /// the page cross-fades: nothing slides or zooms, and the page below does
 /// not move.
+///
+/// Both directions last [ConsolarrMotion.standard] (220 ms).
 ///
 /// The choice is made on every transition from the route's context, so a
 /// setting changed while the app runs applies to the next push or pop.

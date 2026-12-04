@@ -296,8 +296,10 @@ in `EmptyArrLists`.
 
 **The model.** One outer shell (`AppShell`, NAV-01) holds a branch per
 primary destination. A top bar with a menu button opens the navigation drawer
-(NAV-03); the drawer lists the destinations, the servers and "Add server". A
-service with several pages has a second, nested shell (`ServiceShell`) that
+(NAV-03). The drawer lists the main destinations (Dashboard and the services
+that have a configured server), "Add server" only while no server is
+configured and the list is known, and Settings in the footer; Servers has no
+entry of its own and keeps Settings highlighted. A service with several pages has a second, nested shell (`ServiceShell`) that
 puts a floating bottom bar of **sections** under its content. Dashboard and
 Settings have no bar and use the full height.
 
@@ -335,13 +337,16 @@ Settings have no bar and use the full height.
   top bar, never both. Torrents keeps Add in the bar; its top bar keeps the
   overflow menu (search, sort, pause all, resume all, refresh interval).
 
-**Profile epoch keying.** Every page of a branch is wrapped in a `KeyedSubtree`
-keyed by `profileEpochProvider`, so a profile switch drops its widget state
-(search text, scroll position, pushed pages) and shows data of the new
-profile only. `SectionShells` remembers which sections of a service still
-belong to the earlier profile: the next visit to a marked section starts at
-its root instead of restoring its old stack, and a section that shows its root
-path clears its own mark however it was entered (drawer, tap, link).
+**Profile epoch keying.** The root page of each branch and of each section is
+wrapped in a `KeyedSubtree` keyed by `profileEpochProvider` (`_epochKeyed` in
+`router.dart`), so a profile switch drops that page's widget state (search
+text, scroll position). Pages pushed on top are not keyed: they are dropped
+by the reset instead. `SectionShells` remembers which sections of a service
+still belong to the earlier profile; the next visit to a marked section goes
+to its root (`goBranch(initialLocation: true)`, in `AppShell._goTo` and
+`SectionShells.goTo`) instead of restoring its old stack. A section that shows
+its root path clears its own mark however it was entered (drawer, tap, link),
+so a page pushed afterwards survives leaving the section and coming back.
 
 **Back policy (NAV-04).** System back takes the first step that applies:
 
