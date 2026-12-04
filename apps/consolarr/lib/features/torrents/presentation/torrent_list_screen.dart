@@ -9,7 +9,6 @@ import 'package:consolarr/features/torrents/application/torrent_actions_controll
 import 'package:consolarr/features/torrents/application/torrent_view.dart';
 import 'package:consolarr/features/torrents/application/torrent_view_provider.dart';
 import 'package:consolarr/features/torrents/application/torrents_providers.dart';
-import 'package:consolarr/features/torrents/presentation/add_torrent_sheet.dart';
 import 'package:consolarr/features/torrents/presentation/error_text.dart';
 import 'package:consolarr/features/torrents/presentation/format.dart';
 import 'package:consolarr/features/torrents/presentation/host_picker.dart';
@@ -267,12 +266,6 @@ class _TorrentListScreenState extends ConsumerState<TorrentListScreen>
     return FloatingTopBarScaffold(
       title: l10n.torrentsTitle,
       actions: [
-        if (data != null)
-          IconButton(
-            tooltip: l10n.torAddAction,
-            icon: const Icon(Icons.add),
-            onPressed: canAct ? () => showAddTorrentSheet(context) : null,
-          ),
         if (data != null)
           PopupMenuButton<_MenuAction>(
             tooltip: l10n.torMenuTooltip,

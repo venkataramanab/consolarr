@@ -269,13 +269,6 @@ void main() {
       expect(find.text('Apply limits'), findsOneWidget);
     });
 
-    testWidgets('the add button opens the add sheet', (tester) async {
-      await _pump(tester, FakeTorrentClient(torrents: _mixed()));
-      await tester.tap(find.byTooltip('Add torrent'));
-      await tester.pumpAndSettle();
-      expect(find.text('Magnet link or torrent URL'), findsOneWidget);
-    });
-
     testWidgets('the refresh interval is chosen in a dialog and saved', (
       tester,
     ) async {
@@ -300,12 +293,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Reconnect'), findsOneWidget);
       expect(find.byType(TorrentRow), findsNWidgets(4));
-      expect(
-        tester
-            .widget<IconButton>(find.widgetWithIcon(IconButton, Icons.add))
-            .onPressed,
-        isNull,
-      );
       c.setTorrents(_mixed());
       await tester.tap(find.text('Reconnect'));
       await tester.pumpAndSettle();
