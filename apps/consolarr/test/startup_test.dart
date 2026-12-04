@@ -6,15 +6,11 @@ import 'package:consolarr/features/servers/application/servers_providers.dart';
 import 'package:consolarr/features/servers/data/profile_state_keys.dart';
 import 'package:consolarr/features/servers/domain/connection_profile.dart';
 import 'package:consolarr/src/database/app_database.dart';
-import 'package:consolarr/src/first_frame.dart';
-import 'package:consolarr/src/providers.dart';
-import 'package:consolarr/src/router.dart';
 import 'package:consolarr/src/startup.dart';
 import 'package:core/core.dart' show ServiceKind;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:test_harness/test_harness.dart';
 
 import 'settings/profiles_support.dart';
 import 'shell/shell_support.dart' show stubDestinations;
@@ -147,6 +143,14 @@ void main() {
       await _pumpAll(tester);
       expect(await env.activeId(), workId);
       expect(env.navigator.roots, 1);
+      expect(
+        [
+          for (var i = 0; i < env.analytics.events.length; i++)
+            if (env.analytics.events[i] != 'servers_screen_viewed')
+              '${env.analytics.events[i]} ${env.analytics.parameters[i]}',
+        ],
+        ['servers_profile_switched {source: startup}'],
+      );
     });
 
     testWidgets('a fixed profile that no longer exists falls back to last', (

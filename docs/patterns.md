@@ -634,6 +634,10 @@ that SET-09 (notifications, later) plugs into.
 * Building it never starts a network call. "Check services" in the preview is
   the only thing that probes (user-initiated, with a running state); health
   already resolved in `serverHealthProvider` counts without a new probe.
+* The Services health line counts the servers of **every** profile, while
+  "Check services" probes only the **active** profile's servers. A kind with
+  servers in two profiles therefore reads `health=partial` until the other
+  profile's servers have been checked too; that is expected, not a fault.
 * Every sink scrubs: `DiagnosticsLog` and `AppLogger` apply `DiagnosticsScrubber`
   at write time; the bundle scrubs again with the known values (server names,
   hosts, usernames, passwords, API keys, custom header **values**, path

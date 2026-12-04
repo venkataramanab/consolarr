@@ -9,6 +9,7 @@ import 'package:design_system/design_system.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:l10n/l10n.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:observability/observability.dart';
 
 /// What the profile sheet was closed with.
 sealed class ProfileSheetPick {
@@ -60,7 +61,10 @@ Future<void> showProfileSheet(
       if (context.mounted) closeDrawer();
       router.go(SettingsPaths.profiles);
     case ProfileSheetSwitch(:final profileId):
-      final result = await switcher.switchTo(profileId);
+      final result = await switcher.switchTo(
+        profileId,
+        source: ProfileSwitchSourceParam.drawer,
+      );
       switch (result) {
         case ProfileSwitchResult.switched:
         case ProfileSwitchResult.alreadyActive:

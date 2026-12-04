@@ -11,6 +11,7 @@ import 'package:consolarr/src/navigation/destinations.dart';
 import 'package:consolarr/src/providers.dart';
 import 'package:consolarr/src/router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:observability/observability.dart';
 
 /// Whether the launch work (startup profile, startup server) may run: after
 /// the first frame **and** with the app unlocked (or without a lock). While
@@ -63,7 +64,9 @@ Future<void> runStartup(
       activeId: active.id,
     );
     if (target != null) {
-      await ref.read(profileSwitcherProvider).switchTo(target);
+      await ref
+          .read(profileSwitcherProvider)
+          .switchTo(target, source: ProfileSwitchSourceParam.startup);
       if (!ok()) return;
     }
 

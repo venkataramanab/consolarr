@@ -5,7 +5,6 @@ import 'package:consolarr/features/shell/presentation/floating_top_bar_scaffold.
 import 'package:consolarr/features/shell/presentation/nav_drawer.dart';
 import 'package:consolarr/src/router.dart';
 import 'package:design_system/design_system.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -64,6 +63,12 @@ void main() {
   late GoRouter router;
   var born = 0;
 
+  List<String> events() => [
+    for (var i = 0; i < env.analytics.events.length; i++)
+      if (env.analytics.events[i] != 'servers_screen_viewed')
+        '${env.analytics.events[i]} ${env.analytics.parameters[i]}',
+  ];
+
   Future<String> pump(WidgetTester tester) async {
     born = 0;
     env = ProfilesEnv();
@@ -118,6 +123,7 @@ void main() {
     expect(born, 2, reason: 'the section was rebuilt, not brought back');
     expect(find.text('draft text'), findsNothing);
     expect(env.containerOf(tester).read(profileEpochProvider), 1);
+    expect(events(), ['servers_profile_switched {source: drawer}']);
   });
 
   testWidgets('picking the active profile changes nothing', (tester) async {
@@ -128,6 +134,7 @@ void main() {
     expect(await env.activeId(), 'default');
     expect(env.navigator.roots, 0);
     expect(env.containerOf(tester).read(profileEpochProvider), 0);
+    expect(events(), isEmpty);
   });
 
   testWidgets('with the app locked a switch is refused with the message', (
@@ -145,6 +152,7 @@ void main() {
     expect(await env.activeId(), 'default', reason: 'nothing changed');
     expect(env.navigator.roots, 0);
     expect(find.text('Unlock the app to switch profiles'), findsOneWidget);
+    expect(events(), isEmpty);
   });
 
   testWidgets('Manage profiles in the sheet opens the profile manager', (
