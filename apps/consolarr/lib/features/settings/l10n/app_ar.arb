@@ -286,6 +286,30 @@
   "@privacyEventCertificate": {
     "description": "Payload list item for the certificate decision event."
   },
+  "privacyEventProfileCreated": "أن ملف اتصال أُنشئ (دون أي تفاصيل أخرى)",
+  "@privacyEventProfileCreated": {
+    "description": "Payload list item for the profile created event."
+  },
+  "privacyEventProfileSwitched": "أنك بدّلت الملف، ومن أين (القائمة الجانبية أو الإعدادات أو الحذف أو بدء التطبيق)",
+  "@privacyEventProfileSwitched": {
+    "description": "Payload list item for the profile switched event."
+  },
+  "privacyEventProfileRenamed": "أن ملف اتصال أُعيدت تسميته (دون الاسم)",
+  "@privacyEventProfileRenamed": {
+    "description": "Payload list item for the profile renamed event."
+  },
+  "privacyEventProfileDeleted": "أن ملف اتصال حُذف، وهل نُقلت خوادمه أم حُذفت",
+  "@privacyEventProfileDeleted": {
+    "description": "Payload list item for the profile deleted event."
+  },
+  "privacyEventMovedToProfile": "أن خادمًا نُقل إلى ملف آخر ونوعه (مثل Sonarr)",
+  "@privacyEventMovedToProfile": {
+    "description": "Payload list item for the server moved to profile event."
+  },
+  "privacyEventStartupProfile": "أن الملف الذي يفتح به التطبيق تغيّر، وهل هو الأخير المستخدم أم ثابت",
+  "@privacyEventStartupProfile": {
+    "description": "Payload list item for the startup profile changed event."
+  },
   "privacyEventAppLock": "أن قفل التطبيق فُعّل أو أُوقف",
   "@privacyEventAppLock": {
     "description": "Payload list item for the app lock toggled event."

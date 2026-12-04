@@ -600,6 +600,59 @@ void main() {
       expect(b.text, contains('## Services\n(none configured)'));
     });
   });
+
+  group('DiagnosticsBundle profiles line (SRV-16)', () {
+    String appSection(int profiles) {
+      final b = DiagnosticsBundle.build(
+        info: DiagnosticsInfo(
+          appVersion: '0.2.0+1',
+          buildMode: 'release',
+          platform: 'Android API 34',
+          locale: 'en',
+          profileCount: profiles,
+        ),
+        errorCategories: const [],
+        entries: const [],
+      );
+      return b.sections.firstWhere((s) => s.id == 'app').body;
+    }
+
+    test('the count is a closed bucket, exact for 1, 2, 5 and 6 or more', () {
+      expect(appSection(1), contains('profiles: 1\n'));
+      expect(appSection(2), contains('profiles: 2\n'));
+      expect(appSection(3), contains('profiles: 3-5\n'));
+      expect(appSection(5), contains('profiles: 3-5\n'));
+      expect(appSection(6), contains('profiles: 6+\n'));
+      expect(appSection(40), contains('profiles: 6+\n'));
+      // An exact figure never appears.
+      expect(appSection(40), isNot(contains('40')));
+      expect(appSection(5), isNot(contains('profiles: 5')));
+    });
+
+    test('a profile name is scrubbed from the log and every section, even '
+        'one that looks like an address or mixes scripts', () {
+      final dotted =
+          ['canary-profile', 'example', 'invalid'].join('.') + ':8080';
+      final host = dotted.split(':').first;
+      final mixed = '\u0645\u0646\u0632\u0644 ${['Canary', 'Mixed'].join()} 12';
+      final log = DiagnosticsLog()..enabled = true;
+      log
+        ..add(LogLevel.info, 'switching to $dotted now')
+        ..add(LogLevel.info, 'renamed to $mixed')
+        ..add(LogLevel.info, 'again $mixed and $host');
+      final bundle = DiagnosticsBundle.build(
+        info: _info,
+        errorCategories: const [],
+        entries: log.entries,
+        scrubber: DiagnosticsScrubber(knownValues: [dotted, mixed, host]),
+      );
+      for (final c in [dotted, mixed, host]) {
+        expect(bundle.text, isNot(contains(c)), reason: c);
+        expect(bundle.summaryText, isNot(contains(c)), reason: c);
+        expect(utf8Decode(bundle.bytes), isNot(contains(c)), reason: c);
+      }
+    });
+  });
 }
 
 String utf8Decode(List<int> bytes) => const Utf8Decoder().convert(bytes);

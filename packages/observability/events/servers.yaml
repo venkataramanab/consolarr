@@ -32,6 +32,12 @@ enums:
   major_version_param:
     dart: MajorVersionParam
     values: [v1, v2, v3, v4, v5, v6, v7_or_later]
+  profile_switch_source_param:
+    dart: ProfileSwitchSourceParam
+    values: [drawer, settings, delete, startup]
+  profile_delete_servers_param:
+    dart: ProfileDeleteServersParam
+    values: [moved, deleted]
   certificate_decision_param:
     dart: CertificateDecisionParam
     values: [accepted, rejected, mismatch]
@@ -54,3 +60,19 @@ events:
     description: The user decided on a certificate, or a pinned certificate changed.
     params:
       decision: {type: certificate_decision_param}
+  servers_profile_created:
+    description: A connection profile was created. Carries nothing.
+  servers_profile_switched:
+    description: The active connection profile changed. Carries where from.
+    params:
+      source: {type: profile_switch_source_param}
+  servers_profile_renamed:
+    description: A connection profile was renamed. Carries nothing.
+  servers_profile_deleted:
+    description: A connection profile was deleted. Carries what happened to its servers.
+    params:
+      servers: {type: profile_delete_servers_param}
+  servers_moved_to_profile:
+    description: A server was moved to another profile. Carries the service kind only.
+    params:
+      service_kind: {type: service_kind_param}

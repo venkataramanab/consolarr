@@ -16,7 +16,7 @@ void logServerSwitch(AppLogger logger, ServiceKind kind) =>
 /// The user switched the connection profile. Only the number of profiles: no
 /// profile name, id or host is ever logged.
 void logProfileSwitch(AppLogger logger, {required int profiles}) =>
-    logger.info('profile_switch profiles=$profiles');
+    logger.info('profile_switch profiles=${countBucketLabel(profiles)}');
 
 /// The active server of [kind] has no usable stored credentials.
 void logNeedsCredentials(AppLogger logger, ServiceKind kind) =>

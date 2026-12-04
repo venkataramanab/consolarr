@@ -360,7 +360,7 @@ void main() {
       }
       expect(const DiagnosticsScrubber().scrub(line), line);
       expect(line, isNot(contains('REDACTED')));
-      expect(line, matches(RegExp(r'^profile_switch profiles=\d+$')));
+      expect(line, matches(RegExp(r'^profile_switch profiles=(1|2|3-5|6\+)$')));
     });
   });
 
