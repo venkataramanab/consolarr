@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'package:consolarr/features/sonarr/application/sonarr_session.dart';
 import 'package:consolarr/features/sonarr/presentation/add/add_series_screen.dart';
 import 'package:consolarr/features/sonarr/presentation/detail/series_detail_screen.dart';
-import 'package:consolarr/features/sonarr/application/sonarr_session.dart';
 import 'package:consolarr/features/sonarr/presentation/sonarr_sections.dart';
 import 'package:consolarr/src/navigation/app_destination.dart';
 import 'package:consolarr/src/navigation/app_section.dart';
