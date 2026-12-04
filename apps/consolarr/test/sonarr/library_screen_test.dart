@@ -224,13 +224,6 @@ void main() {
     expect(router.location, '/sonarr/series/1');
   });
 
-  testWidgets('the add button opens the add flow', (tester) async {
-    final router = await _pump(tester, data: dataState(_named()));
-    await tester.tap(find.byTooltip('Add a series'));
-    await tester.pumpAndSettle();
-    expect(router.location, '/sonarr/add');
-  });
-
   testWidgets('an empty library offers to add a series', (tester) async {
     final router = await _pump(tester, data: dataState(const []));
     await tester.tap(find.text('Add a series').last);

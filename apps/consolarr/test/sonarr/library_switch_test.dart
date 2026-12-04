@@ -7,7 +7,7 @@ import 'package:consolarr/features/servers/application/server_connection.dart';
 import 'package:consolarr/features/sonarr/application/sonarr_providers.dart';
 import 'package:consolarr/features/sonarr/data/sonarr_prefs_store.dart';
 import 'package:consolarr/features/sonarr/application/sonarr_session.dart';
-import 'package:consolarr/features/sonarr/presentation/home/sonarr_home_screen.dart';
+import 'package:consolarr/features/sonarr/presentation/sonarr_sections.dart';
 import 'package:consolarr/src/cache/payload_cache.dart';
 import 'package:consolarr/src/database/app_database.dart';
 import 'package:consolarr/src/providers.dart';
@@ -217,6 +217,6 @@ Widget _screen() => harnessApp(
   ),
   const ConsolarrEffectsScope(
     reduceMotion: true,
-    child: Scaffold(body: SonarrHomeScreen()),
+    child: Scaffold(body: SonarrLibraryScreen()),
   ),
 );
