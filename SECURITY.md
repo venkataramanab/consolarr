@@ -93,8 +93,9 @@ current `main` branch is supported. Fixes land on `main`.
     cannot be the last one removed.
   - **Names are local user text.** A profile name is stored on the device
     only. It is never sent anywhere, never put in a log line, breadcrumb,
-    event or crash payload, and it is a known value of the diagnostics
-    scrubber like a server name. The bundle carries only the number of
+    event or crash payload, and a name of 3 or more characters is a known
+    value of the diagnostics scrubber like a server name (the scrubber skips
+    shorter values, for server names too). The bundle carries only the number of
     profiles as a bucket (`1`, `2`, `3-5`, `6+`) and per-kind server counts
     over all profiles as buckets. "Check services" probes only the active
     profile's servers.

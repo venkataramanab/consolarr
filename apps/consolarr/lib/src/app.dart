@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'dart:async';
+
 import 'package:consolarr/features/settings/application/settings_providers.dart';
 import 'package:consolarr/features/settings/presentation/app_lock_gate.dart';
 import 'package:consolarr/src/first_frame.dart';
 import 'package:consolarr/src/images/image_cache_config.dart';
 import 'package:consolarr/src/providers.dart';
 import 'package:consolarr/src/router.dart';
+import 'package:consolarr/src/startup.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:l10n/l10n.dart';
@@ -20,6 +23,9 @@ class ConsolarrApp extends ConsumerStatefulWidget {
 }
 
 class _ConsolarrAppState extends ConsumerState<ConsolarrApp> {
+  /// The launch work (startup profile and server) runs once per app start.
+  bool _startupRan = false;
+
   @override
   void initState() {
     super.initState();
@@ -39,6 +45,15 @@ class _ConsolarrAppState extends ConsumerState<ConsolarrApp> {
     });
     // Only what the themes depend on rebuilds this widget; the scopes below
     // watch their own settings.
+    // Startup profile and server: only after the first frame and, with the
+    // app lock on, only once it is unlocked.
+    ref.listen<bool>(startupReadyProvider, (_, ready) {
+      if (!ready || _startupRan) return;
+      _startupRan = true;
+      unawaited(
+        runStartup(ProviderScope.containerOf(context), alive: () => mounted),
+      );
+    });
     final themes = ref.watch(appThemesProvider);
     return MaterialApp.router(
       onGenerateTitle: (context) => context.l10n.appTitle,

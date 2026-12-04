@@ -289,6 +289,10 @@ class _ServerRow extends ConsumerWidget {
   Future<void> _moveToProfile(BuildContext context, WidgetRef ref) async {
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.maybeOf(context);
+    // Everything read from `ref` is read now: the row can be gone (moved,
+    // deleted, screen closed) by the time the dialog or the write finishes.
+    final profiles = ref.read(connectionProfileRepositoryProvider);
+    final tracker = ref.read(eventTrackerProvider);
     final target = await showDialog<ConnectionProfile>(
       context: context,
       builder: (context) => AlertDialog(
@@ -316,19 +320,13 @@ class _ServerRow extends ConsumerWidget {
         ],
       ),
     );
-    // The row can be gone (moved, deleted, screen closed) while it was open.
-    if (target == null || !context.mounted) return;
+    // The user chose a target: the move goes ahead even if the row is gone.
+    if (target == null) return;
     try {
-      await ref
-          .read(connectionProfileRepositoryProvider)
-          .moveServer(entry.profile.id, target.id);
+      await profiles.moveServer(entry.profile.id, target.id);
       final kind = ServiceKindParam.fromCode(entry.profile.kind.name);
       if (kind != null) {
-        unawaited(
-          ref
-              .read(eventTrackerProvider)
-              .track(ServersMovedToProfileEvent(serviceKind: kind)),
-        );
+        unawaited(tracker.track(ServersMovedToProfileEvent(serviceKind: kind)));
       }
       messenger?.showSnackBar(
         SnackBar(content: Text(l10n.serverMoved(profileNameArg(l10n, target)))),

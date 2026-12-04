@@ -110,52 +110,46 @@ class _ProfilesBodyState extends ConsumerState<_ProfilesBody> {
   }
 
   Future<void> _setStartup(String choice) async {
+    // Read before the await: the screen can go away while storage works.
+    final repo = ref.read(connectionProfileRepositoryProvider);
+    final tracker = ref.read(eventTrackerProvider);
+    final failed = context.l10n.profilesActionFailed;
     try {
-      await ref
-          .read(connectionProfileRepositoryProvider)
-          .setStartupMode(
-            choice == _startupLast
-                ? const LastUsedProfile()
-                : FixedProfile(choice),
-          );
+      await repo.setStartupMode(
+        choice == _startupLast ? const LastUsedProfile() : FixedProfile(choice),
+      );
       unawaited(
-        ref
-            .read(eventTrackerProvider)
-            .track(
-              SettingsStartupProfileChangedEvent(
-                mode: choice == _startupLast
-                    ? StartupModeParam.last
-                    : StartupModeParam.fixed,
-              ),
-            ),
+        tracker.track(
+          SettingsStartupProfileChangedEvent(
+            mode: choice == _startupLast
+                ? StartupModeParam.last
+                : StartupModeParam.fixed,
+          ),
+        ),
       );
     } on Object {
-      _say(context.l10n.profilesActionFailed);
+      _say(failed);
     }
   }
 
   Future<void> _add(BuildContext context, WidgetRef ref) async {
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.maybeOf(context);
+    final repo = ref.read(connectionProfileRepositoryProvider);
+    final tracker = ref.read(eventTrackerProvider);
     final name = await showProfileNameDialog(
       context,
       title: l10n.profilesNewTitle,
       confirmLabel: l10n.profilesNameCreate,
     );
     if (name == null) return;
-    final result = await ref
-        .read(connectionProfileRepositoryProvider)
-        .create(name);
+    final result = await repo.create(name);
     if (result.isErr) {
       messenger?.showSnackBar(
         SnackBar(content: Text(l10n.profilesActionFailed)),
       );
     } else {
-      unawaited(
-        ref
-            .read(eventTrackerProvider)
-            .track(const ServersProfileCreatedEvent()),
-      );
+      unawaited(tracker.track(const ServersProfileCreatedEvent()));
     }
   }
 
@@ -166,6 +160,8 @@ class _ProfilesBodyState extends ConsumerState<_ProfilesBody> {
   ) async {
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.maybeOf(context);
+    final repo = ref.read(connectionProfileRepositoryProvider);
+    final tracker = ref.read(eventTrackerProvider);
     final name = await showProfileNameDialog(
       context,
       title: l10n.profilesRenameTitle,
@@ -173,19 +169,13 @@ class _ProfilesBodyState extends ConsumerState<_ProfilesBody> {
       initial: profile.name,
     );
     if (name == null) return;
-    final result = await ref
-        .read(connectionProfileRepositoryProvider)
-        .rename(profile.id, name);
+    final result = await repo.rename(profile.id, name);
     if (result.isErr) {
       messenger?.showSnackBar(
         SnackBar(content: Text(l10n.profilesActionFailed)),
       );
     } else {
-      unawaited(
-        ref
-            .read(eventTrackerProvider)
-            .track(const ServersProfileRenamedEvent()),
-      );
+      unawaited(tracker.track(const ServersProfileRenamedEvent()));
     }
   }
 

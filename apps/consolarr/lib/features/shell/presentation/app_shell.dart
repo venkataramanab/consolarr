@@ -146,6 +146,7 @@ class _AppShellState extends ConsumerState<AppShell> {
         onRoute: (route) => _drawerRoute = route,
         child: const NavDrawerHeader(),
       ),
+      footer: const NavDrawerProfileFooter(),
       sections: buildNavDrawerSections(
         l10n: l10n,
         destinations: widget.destinations,

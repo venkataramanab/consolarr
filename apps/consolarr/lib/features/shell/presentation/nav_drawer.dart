@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'package:consolarr/features/servers/application/profiles_providers.dart';
 import 'package:consolarr/features/servers/domain/server_models.dart';
+import 'package:consolarr/features/servers/presentation/profile_widgets.dart';
+import 'package:consolarr/features/settings/settings_paths.dart';
+import 'package:consolarr/features/shell/presentation/profile_sheet.dart';
 import 'package:consolarr/src/navigation/app_destination.dart';
 import 'package:consolarr/src/navigation/app_section.dart';
 import 'package:consolarr/src/navigation/destinations.dart';
+import 'package:consolarr/src/router.dart';
 import 'package:design_system/design_system.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:l10n/l10n.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -94,4 +100,121 @@ class NavDrawerHeader extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// The drawer footer, always shown (even with one profile): the current
+/// profile's name, bidirectionally isolated and cut with an ellipsis, which
+/// opens the profile sheet, and a "Manage profiles" entry (SRV-16, NAV-01).
+///
+/// The name is display text only: it is never logged or sent anywhere. It is
+/// read from the database, which is only reachable once the drawer is open
+/// (after the first frame, and never while the app is locked: the lock closes
+/// the drawer).
+class NavDrawerProfileFooter extends ConsumerWidget {
+  const NavDrawerProfileFooter({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final active = ref.watch(activeProfileProvider);
+    void closeDrawer() {
+      if (context.mounted) Navigator.of(context).pop();
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (active.hasValue)
+          _FooterRow(
+            icon: Icons.account_circle_outlined,
+            trailing: Icons.unfold_more,
+            label: profileTitle(l10n, active.requireValue),
+            semanticLabel: l10n.shellProfileFooterLabel(
+              profileNameArg(l10n, active.requireValue),
+            ),
+            hint: l10n.shellProfileFooterHint,
+            onTap: () =>
+                showProfileSheet(context, ref, closeDrawer: closeDrawer),
+          )
+        else if (active.isLoading)
+          const Padding(
+            padding: EdgeInsets.all(ConsolarrSpacing.sm),
+            child: SkeletonBox(height: 32),
+          ),
+        _FooterRow(
+          icon: Icons.manage_accounts_outlined,
+          label: l10n.shellProfileManage,
+          onTap: () {
+            final router = ref.read(routerProvider);
+            closeDrawer();
+            router.go(SettingsPaths.profiles);
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _FooterRow extends StatelessWidget {
+  const _FooterRow({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.trailing,
+    this.semanticLabel,
+    this.hint,
+  });
+
+  final IconData icon;
+  final IconData? trailing;
+  final String label;
+  final String? semanticLabel;
+  final String? hint;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final roles = context.roles;
+    return Semantics(
+      button: true,
+      label: semanticLabel ?? label,
+      hint: hint,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(ConsolarrSpacing.md),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: TouchTargets.of(context).minimum,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: ConsolarrSpacing.md,
+              vertical: ConsolarrSpacing.sm,
+            ),
+            child: Row(
+              children: [
+                Icon(icon, color: roles.textSecondary),
+                const SizedBox(width: ConsolarrSpacing.md),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodyLarge,
+                  ),
+                ),
+                if (trailing != null) ...[
+                  const SizedBox(width: ConsolarrSpacing.sm),
+                  Icon(trailing, color: roles.textSecondary),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
