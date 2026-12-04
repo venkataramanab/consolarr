@@ -111,13 +111,29 @@ def multipart(fields, files):
     return boundary, b"".join(parts)
 
 
-def seed_qbit(user, password):
+def qbit_diag(what, status, answer, user, password):
+    # Never the credential values, only their lengths; the body is capped.
+    return (
+        f"qBittorrent {what} failed: HTTP {status}, body {answer[:80]!r}, "
+        f"user length {len(user)}, password length {len(password)}"
+    )
+
+
+def login_succeeded(status, answer, jar):
+    """The app's login rule: 200 with `Ok.` or 204 with an empty body (4.x
+    answers the former, 5.x the latter), and a `SID` session cookie."""
+    body_ok = (status == 200 and answer == b"Ok.") or (status == 204 and answer == b"")
+    return body_ok and any(c.name == "SID" for c in jar)
+
+
+def qbit_login(base, user, password):
+    """Logs in and returns the cookie-carrying opener, or exits with a diagnostic."""
     jar = CookieJar()
     opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
     login = urllib.request.Request(
-        f"{QBIT}/api/v2/auth/login",
+        f"{base}/api/v2/auth/login",
         data=urllib.parse.urlencode({"username": user, "password": password}).encode(),
-        headers={"Referer": QBIT},
+        headers={"Referer": base},
     )
     # Say what qBittorrent answered (never the credentials) instead of a bare
     # assertion, so a failed login is diagnosable from the job log.
@@ -125,25 +141,33 @@ def seed_qbit(user, password):
         with opener.open(login, timeout=30) as resp:
             status, answer = resp.status, resp.read().strip()
     except urllib.error.HTTPError as err:
-        sys.exit(
-            f"qBittorrent login failed: HTTP {err.code}, body {err.read().strip()[:80]!r}, "
-            f"user length {len(user)}, password length {len(password)}"
-        )
-    if answer != b"Ok.":
-        sys.exit(
-            f"qBittorrent login failed: HTTP {status}, body {answer[:80]!r}, "
-            f"user length {len(user)}, password length {len(password)}"
-        )
+        sys.exit(qbit_diag("login", err.code, err.read().strip(), user, password))
+    if not login_succeeded(status, answer, jar):
+        has_sid = any(c.name == "SID" for c in jar)
+        sys.exit(qbit_diag("login", status, answer, user, password) + f", SID cookie {has_sid}")
+    return opener
+
+
+def seed_qbit(user, password, base=QBIT):
+    opener = qbit_login(base, user, password)
     boundary, body = multipart(
         {"paused": "true", "stopped": "true", "savepath": "/downloads"},
         {"torrents": ("example.torrent", make_torrent())},
     )
     add = urllib.request.Request(
-        f"{QBIT}/api/v2/torrents/add",
+        f"{base}/api/v2/torrents/add",
         data=body,
-        headers={"Content-Type": f"multipart/form-data; boundary={boundary}", "Referer": QBIT},
+        headers={"Content-Type": f"multipart/form-data; boundary={boundary}", "Referer": base},
     )
-    opener.open(add, timeout=30).read()
+    # Both major versions answer 200 `Ok.` on success and 200 `Fails.` when the
+    # torrent is rejected; an empty 200 is tolerated, anything else is not.
+    try:
+        with opener.open(add, timeout=30) as resp:
+            status, answer = resp.status, resp.read().strip()
+    except urllib.error.HTTPError as err:
+        sys.exit(qbit_diag("torrents/add", err.code, err.read().strip(), user, password))
+    if status != 200 or answer not in (b"Ok.", b""):
+        sys.exit(qbit_diag("torrents/add", status, answer, user, password))
     time.sleep(2)
 
 
