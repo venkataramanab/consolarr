@@ -11,6 +11,7 @@ import 'package:consolarr/shared/logging/log_events.dart';
 import 'package:consolarr/src/providers.dart';
 import 'package:core/core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:observability/observability.dart';
 
 /// How a [ProfileSwitcher.switchTo] call ended.
 enum ProfileSwitchResult {
@@ -55,7 +56,8 @@ abstract interface class ProfileNavigator {
 ///  4. Clears the decoded and live images.
 ///  5. Bumps `profileEpochProvider` (a branch that sees a newer epoch than the
 ///     one it last showed resets on its next visit) and navigates to the root.
-///  6. Logs `profile_switch` (a count, never a name, id or host).
+///  6. Logs `profile_switch` (a count bucket, never a name, id or host) and
+///     reports `servers_profile_switched` with the closed [source] only.
 ///
 /// Calls run one at a time, and only the last of a quick series is carried
 /// out.
@@ -67,17 +69,26 @@ class ProfileSwitcher {
   Future<void> _tail = Future<void>.value();
 
   /// Makes [id] the active profile. Never throws for a refused switch: the
-  /// result says why nothing happened.
-  Future<ProfileSwitchResult> switchTo(String id) {
+  /// result says why nothing happened. [source] says where the request came
+  /// from and is the only thing the usage event carries; callers other than
+  /// the profile manager (the drawer, the startup choice) pass their own.
+  Future<ProfileSwitchResult> switchTo(
+    String id, {
+    ProfileSwitchSourceParam source = ProfileSwitchSourceParam.settings,
+  }) {
     final ticket = ++_ticket;
-    final run = _tail.then((_) => _run(id, ticket));
+    final run = _tail.then((_) => _run(id, ticket, source));
     _tail = run.then<void>((_) {}, onError: (Object _) {});
     return run;
   }
 
   bool _stale(int ticket) => ticket != _ticket || !_ref.mounted;
 
-  Future<ProfileSwitchResult> _run(String id, int ticket) async {
+  Future<ProfileSwitchResult> _run(
+    String id,
+    int ticket,
+    ProfileSwitchSourceParam source,
+  ) async {
     if (_stale(ticket)) return ProfileSwitchResult.superseded;
     if (_ref.read(appLockedProvider)) return ProfileSwitchResult.locked;
     final repo = _ref.read(connectionProfileRepositoryProvider);
@@ -100,6 +111,11 @@ class ProfileSwitcher {
     });
     if (!_ref.mounted) return ProfileSwitchResult.switched;
     _handOver(profiles: profiles.length);
+    unawaited(
+      _ref
+          .read(eventTrackerProvider)
+          .track(ServersProfileSwitchedEvent(source: source)),
+    );
     return ProfileSwitchResult.switched;
   }
 
@@ -142,6 +158,20 @@ class ProfileSwitcher {
       return ProfileDeleteOutcome.unknownProfile;
     }
     final result = await repo.deleteWithResult(id, servers);
+    if (result.outcome == ProfileDeleteOutcome.deleted && _ref.mounted) {
+      unawaited(
+        _ref
+            .read(eventTrackerProvider)
+            .track(
+              ServersProfileDeletedEvent(
+                servers: switch (servers) {
+                  MoveServersTo() => ProfileDeleteServersParam.moved,
+                  DeleteServers() => ProfileDeleteServersParam.deleted,
+                },
+              ),
+            ),
+      );
+    }
     if (result.outcome != ProfileDeleteOutcome.deleted || !result.wasActive) {
       return result.outcome;
     }

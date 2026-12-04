@@ -411,7 +411,12 @@ class DiagnosticsInfo {
     this.flavor = AppFlavor.foss,
     this.crashReportsConsent = false,
     this.analyticsConsent = false,
+    this.profileCount = 1,
   });
+
+  /// How many connection profiles exist (SRV-16). Shown as a bucket (`1`,
+  /// `2`, `3-5`, `6+`), never as the exact number.
+  final int profileCount;
 
   final AppFlavor flavor;
 
@@ -558,6 +563,7 @@ class DiagnosticsBundle {
           body:
               'version: ${s(info.appVersion)}\nbuild: ${s(info.buildMode)}\n'
               'flavor: ${info.flavor.name}\n'
+              'profiles: ${countBucketLabel(info.profileCount)}\n'
               'crash reports: ${info.crashReportsConsent ? 'on' : 'off'}\n'
               'usage analytics: ${info.analyticsConsent ? 'on' : 'off'}',
         ),

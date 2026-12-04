@@ -2,6 +2,7 @@
 
 import 'package:consolarr/features/dashboard/application/dashboard_providers.dart';
 import 'package:consolarr/features/dashboard/data/dashboard_cache.dart';
+import 'package:consolarr/features/servers/application/profiles_providers.dart';
 import 'package:consolarr/features/servers/application/servers_providers.dart';
 import 'package:consolarr/features/servers/data/drift_connection_profile_repository.dart';
 import 'package:consolarr/features/servers/data/drift_server_repository.dart';
@@ -78,6 +79,7 @@ void main() {
           firstFrameDoneProvider.overrideWith(_DoneFirstFrame.new),
           ...h.base.overrides,
           serverRepositoryProvider.overrideWithValue(servers),
+          profilesProvider.overrideWith((ref) => profiles.watchAll()),
         ],
       );
       addTearDown(c.dispose);

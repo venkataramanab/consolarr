@@ -24,6 +24,9 @@ Available on `main` today:
 - **Server management:** add, edit and test servers; credentials stay in
   separate fields; trust-on-first-use (TOFU) certificate pinning with explicit
   re-trust; plain HTTP only after a per-server cleartext opt-in.
+- **Connection profiles:** group servers (for example home and away), switch
+  between them, and choose which one the app opens with. Profile names stay on
+  your device.
 - **Sonarr:** library, series detail, calendar, queue, search, add series and
   wanted.
 - **qBittorrent:** torrent list.

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'dart:async';
+
 import 'package:consolarr/features/servers/application/profiles_providers.dart';
 import 'package:consolarr/features/servers/application/servers_providers.dart';
 import 'package:consolarr/features/servers/application/servers_ui_providers.dart';
@@ -320,6 +322,14 @@ class _ServerRow extends ConsumerWidget {
       await ref
           .read(connectionProfileRepositoryProvider)
           .moveServer(entry.profile.id, target.id);
+      final kind = ServiceKindParam.fromCode(entry.profile.kind.name);
+      if (kind != null) {
+        unawaited(
+          ref
+              .read(eventTrackerProvider)
+              .track(ServersMovedToProfileEvent(serviceKind: kind)),
+        );
+      }
       messenger?.showSnackBar(
         SnackBar(content: Text(l10n.serverMoved(profileNameArg(l10n, target)))),
       );

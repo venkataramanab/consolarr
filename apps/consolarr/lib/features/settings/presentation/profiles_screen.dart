@@ -7,6 +7,7 @@ import 'package:consolarr/features/servers/application/profiles_providers.dart';
 import 'package:consolarr/features/servers/domain/connection_profile.dart';
 import 'package:consolarr/features/servers/presentation/profile_widgets.dart';
 import 'package:consolarr/features/settings/presentation/settings_page.dart';
+import 'package:consolarr/src/providers.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter/semantics.dart' show SemanticsService;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -117,6 +118,17 @@ class _ProfilesBodyState extends ConsumerState<_ProfilesBody> {
                 ? const LastUsedProfile()
                 : FixedProfile(choice),
           );
+      unawaited(
+        ref
+            .read(eventTrackerProvider)
+            .track(
+              SettingsStartupProfileChangedEvent(
+                mode: choice == _startupLast
+                    ? StartupModeParam.last
+                    : StartupModeParam.fixed,
+              ),
+            ),
+      );
     } on Object {
       _say(context.l10n.profilesActionFailed);
     }
@@ -137,6 +149,12 @@ class _ProfilesBodyState extends ConsumerState<_ProfilesBody> {
     if (result.isErr) {
       messenger?.showSnackBar(
         SnackBar(content: Text(l10n.profilesActionFailed)),
+      );
+    } else {
+      unawaited(
+        ref
+            .read(eventTrackerProvider)
+            .track(const ServersProfileCreatedEvent()),
       );
     }
   }
@@ -161,6 +179,12 @@ class _ProfilesBodyState extends ConsumerState<_ProfilesBody> {
     if (result.isErr) {
       messenger?.showSnackBar(
         SnackBar(content: Text(l10n.profilesActionFailed)),
+      );
+    } else {
+      unawaited(
+        ref
+            .read(eventTrackerProvider)
+            .track(const ServersProfileRenamedEvent()),
       );
     }
   }
@@ -248,7 +272,10 @@ class _ProfilesBodyState extends ConsumerState<_ProfilesBody> {
         MoveServersTo(:final profileId) => profileId,
         DeleteServers() => others.first.id,
       };
-      final switched = await switcher.switchTo(fallback);
+      final switched = await switcher.switchTo(
+        fallback,
+        source: ProfileSwitchSourceParam.delete,
+      );
       if (switched != ProfileSwitchResult.switched &&
           switched != ProfileSwitchResult.alreadyActive) {
         messenger?.showSnackBar(
