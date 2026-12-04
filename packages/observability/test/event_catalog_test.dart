@@ -177,6 +177,42 @@ void main() {
     expect(allowed, contains('String'));
   });
 
+  test('profile events (SRV-16) carry closed enums only', () {
+    expect(const ServersProfileCreatedEvent().parameters, isEmpty);
+    expect(const ServersProfileRenamedEvent().parameters, isEmpty);
+    expect(
+      const ServersProfileSwitchedEvent(source: ProfileSwitchSourceParam.drawer)
+          .parameters,
+      {'source': 'drawer'},
+    );
+    expect(ProfileSwitchSourceParam.values.map((e) => e.code), [
+      'drawer',
+      'settings',
+      'delete',
+      'startup',
+    ]);
+    expect(
+      const ServersProfileDeletedEvent(servers: ProfileDeleteServersParam.moved)
+          .parameters,
+      {'servers': 'moved'},
+    );
+    expect(ProfileDeleteServersParam.values.map((e) => e.code), [
+      'moved',
+      'deleted',
+    ]);
+    expect(
+      const ServersMovedToProfileEvent(serviceKind: ServiceKindParam.radarr)
+          .parameters,
+      {'service_kind': 'radarr'},
+    );
+    expect(
+      const SettingsStartupProfileChangedEvent(mode: StartupModeParam.fixed)
+          .parameters,
+      {'mode': 'fixed'},
+    );
+    expect(StartupModeParam.values.map((e) => e.code), ['last', 'fixed']);
+  });
+
   test('wire codes: fromCode round-trips and names are snake_case', () {
     for (final s in ScreenName.values) {
       expect(ScreenName.fromCode(s.code), s);

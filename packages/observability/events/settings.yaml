@@ -19,6 +19,9 @@ enums:
   consent_purpose_param:
     dart: ConsentPurposeParam
     values: [crash_reports, analytics]
+  startup_mode_param:
+    dart: StartupModeParam
+    values: [last, fixed]
   diagnostics_channel_param:
     dart: DiagnosticsChannelParam
     values: [file, github]
@@ -36,3 +39,7 @@ events:
     description: The user shared a previewed diagnostics bundle.
     params:
       channel: {type: diagnostics_channel_param}
+  settings_startup_profile_changed:
+    description: The profile the app opens with was changed. Carries the mode only.
+    params:
+      mode: {type: startup_mode_param}

@@ -36,6 +36,13 @@ final canaryCorpus = <Canary>[
   const Canary('label host port', 'cannot reach nas:8989 right now', [
     'nas:8989',
   ]),
+  // A profile name that looks like an address (SRV-16). Names of any other
+  // shape are covered by the known-value scrub (diagnostics_test.dart).
+  const Canary(
+    'profile name like a host',
+    'opened canary-profile.example:8080',
+    ['canary-profile.example'],
+  ),
   const Canary('host port', 'cannot reach media.canary.example:8989', [
     'media.canary.example',
   ]),
