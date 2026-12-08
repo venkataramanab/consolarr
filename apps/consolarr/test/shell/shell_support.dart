@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'package:consolarr/features/servers/application/profiles_providers.dart';
+import 'package:consolarr/features/servers/domain/connection_profile.dart';
 import 'package:consolarr/features/servers/domain/server_models.dart';
 import 'package:consolarr/features/shell/application/shell_providers.dart';
 import 'package:consolarr/features/shell/presentation/floating_top_bar_scaffold.dart';
@@ -71,6 +73,12 @@ List<AppDestination> stubDestinations({
           path: 'inner',
           builder: (context, state) => stubScreen('Inner ${d.id}'),
         ),
+        // The profile manager (`/settings/profiles`) under Settings.
+        if (d.id == 'settings')
+          GoRoute(
+            path: 'profiles',
+            builder: (context, state) => stubScreen('Profiles'),
+          ),
         GoRoute(
           path: 'full',
           parentNavigatorKey: rootNavigatorKey,
@@ -133,6 +141,12 @@ List<ServerEntry> get allServers => [
   server('c', ServiceKind.qbittorrent),
 ];
 
+const _defaultProfile = ConnectionProfile(
+  id: defaultProfileId,
+  name: '',
+  sortOrder: 0,
+);
+
 /// The app around a router built by [buildRouter]; [router] receives it, so
 /// a test can drive navigation.
 Widget shellApp(
@@ -143,6 +157,9 @@ Widget shellApp(
   Override? serversOverride,
   List<AppDestination>? destinations,
   List<Override> overrides = const [],
+  List<ConnectionProfile>? profiles,
+  String? activeProfile,
+  bool storedProfiles = false,
   void Function(GoRouter router)? onRouter,
   bool reduceMotion = true,
   TorrentListNotifier Function() torrentList = LoadedTorrentList.new,
@@ -160,6 +177,20 @@ Widget shellApp(
             serversAsync ?? AsyncData(servers),
           ),
       torrentListProvider.overrideWith(torrentList),
+      // The drawer footer reads the profiles: one built-in profile unless a
+      // test gives some, or reads the stored ones (`storedProfiles`).
+      if (!storedProfiles) ...[
+        profilesProvider.overrideWith(
+          (ref) => Stream.value(profiles ?? [_defaultProfile]),
+        ),
+        activeProfileProvider.overrideWith(
+          (ref) => Stream.value(
+            (profiles ?? [_defaultProfile]).firstWhere(
+              (p) => p.id == (activeProfile ?? defaultProfileId),
+            ),
+          ),
+        ),
+      ],
       ...overrides,
     ],
     child: harnessApp(

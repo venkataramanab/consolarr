@@ -6,6 +6,7 @@ import 'package:consolarr/features/servers/domain/server_models.dart';
 import 'package:consolarr/features/settings/application/lock_controller.dart';
 import 'package:consolarr/features/shell/application/shell_providers.dart';
 import 'package:core/core.dart';
+import 'package:consolarr/features/shell/presentation/nav_drawer.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,13 +15,25 @@ import 'package:test_harness/test_harness.dart';
 
 import 'shell_support.dart';
 
+/// The texts of the drawer's header and entries (the profile footer has its
+/// own tests).
 List<String> _labels(WidgetTester tester) => [
   for (final e
       in find
           .descendant(of: find.byType(GlassDrawer), matching: find.byType(Text))
           .evaluate())
-    if ((e.widget as Text).data case final text?) text,
+    if (!_inFooter(e))
+      if ((e.widget as Text).data case final text?) text,
 ];
+
+bool _inFooter(Element e) {
+  var inside = false;
+  e.visitAncestorElements((a) {
+    if (a.widget is NavDrawerProfileFooter) inside = true;
+    return !inside;
+  });
+  return inside;
+}
 
 Future<void> _open(
   WidgetTester tester,

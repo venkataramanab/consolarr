@@ -3,6 +3,7 @@
 import 'dart:ui' show Tristate;
 
 import 'package:core/core.dart';
+import 'package:consolarr/features/shell/presentation/nav_drawer.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,11 +19,22 @@ Future<void> _open(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// The labels of the drawer's entries, in order.
+/// The labels of the drawer's entries, in order (the profile footer has its
+/// own tests).
 List<String> _entries(WidgetTester tester) => [
   for (final e in _inDrawer(find.byType(Text)).evaluate())
-    if ((e.widget as Text).data case final text?) text,
+    if (!_inFooter(e))
+      if ((e.widget as Text).data case final text?) text,
 ];
+
+bool _inFooter(Element e) {
+  var inside = false;
+  e.visitAncestorElements((a) {
+    if (a.widget is NavDrawerProfileFooter) inside = true;
+    return !inside;
+  });
+  return inside;
+}
 
 bool _selected(WidgetTester tester, String label) =>
     tester

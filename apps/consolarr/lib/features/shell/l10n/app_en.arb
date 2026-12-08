@@ -79,5 +79,31 @@
   "shellTorrentBarLabel": "Torrent actions",
   "@shellTorrentBarLabel": {
     "description": "Accessible name of the bottom bar of the torrents screen, which holds buttons and no tabs."
+  },
+  "shellProfileFooterLabel": "Profile ⁨{name}⁩",
+  "@shellProfileFooterLabel": {
+    "description": "Accessible name of the drawer footer button that shows the current connection profile and opens the profile list.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "The profile's name, as the user typed it."
+      }
+    }
+  },
+  "shellProfileFooterHint": "Opens the list of profiles",
+  "@shellProfileFooterHint": {
+    "description": "Accessible hint of the drawer footer profile button."
+  },
+  "shellProfileSheetTitle": "Profiles",
+  "@shellProfileSheetTitle": {
+    "description": "Title of the sheet that lists the connection profiles."
+  },
+  "shellProfileManage": "Manage profiles",
+  "@shellProfileManage": {
+    "description": "Drawer footer entry and sheet row that open the profile manager."
+  },
+  "shellProfileSwitchLocked": "Unlock the app to switch profiles",
+  "@shellProfileSwitchLocked": {
+    "description": "Snackbar when a profile switch from the drawer sheet is refused because the app is locked."
   }
 }

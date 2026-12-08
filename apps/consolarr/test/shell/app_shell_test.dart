@@ -2,6 +2,7 @@
 
 import 'package:consolarr/features/servers/domain/server_models.dart';
 import 'package:consolarr/features/shell/presentation/floating_top_bar_scaffold.dart';
+import 'package:consolarr/features/shell/presentation/nav_drawer.dart';
 import 'package:consolarr/src/navigation/app_destination.dart';
 import 'package:consolarr/src/navigation/destinations.dart';
 import 'package:core/core.dart';
@@ -140,7 +141,14 @@ void main() {
                   matching: find.byType(Text),
                 )
                 .evaluate())
-          (e.widget as Text).data,
+          if (find
+              .descendant(
+                of: find.byType(NavDrawerProfileFooter),
+                matching: find.byWidget(e.widget),
+              )
+              .evaluate()
+              .isEmpty)
+            (e.widget as Text).data,
       ];
       expect(labels, [
         'Consolarr',
