@@ -38,6 +38,7 @@ class _ServerEditorScreenState extends ConsumerState<ServerEditorScreen> {
   bool _loading = true;
   bool _saving = false;
   bool _discarding = false;
+  bool _saved = false;
   AppError? _saveError;
 
   @override
@@ -90,7 +91,15 @@ class _ServerEditorScreenState extends ConsumerState<ServerEditorScreen> {
       case Ok():
         c.markSaved();
         ref.invalidate(serversProvider);
-        setState(() => _saving = false);
+        // `markSaved` does not notify, so the `PopScope` below still holds the
+        // pre-save `canPop: false` until the next frame. Allow the pop and let
+        // that frame build before popping.
+        setState(() {
+          _saving = false;
+          _saved = true;
+        });
+        await WidgetsBinding.instance.endOfFrame;
+        if (!mounted) return;
         await Navigator.of(context).maybePop();
       case Err(:final error):
         setState(() {
@@ -149,7 +158,7 @@ class _ServerEditorScreenState extends ConsumerState<ServerEditorScreen> {
       child: ListenableBuilder(
         listenable: c,
         builder: (context, _) => PopScope(
-          canPop: _discarding || !c.isDirty,
+          canPop: _discarding || _saved || !c.isDirty,
           onPopInvokedWithResult: (didPop, _) {
             if (!didPop) _confirmDiscard();
           },
