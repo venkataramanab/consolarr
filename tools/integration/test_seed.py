@@ -63,7 +63,7 @@ class QbitLogin(unittest.TestCase):
 
     def test_rejects_no_cookie_at_all(self):
         with self.assertRaises(SystemExit):
-            self.run_login((204, b"", False))
+            self.run_login((200, b"Ok.", False))
 
     def test_rejects_204_without_sid(self):
         with self.assertRaises(SystemExit):

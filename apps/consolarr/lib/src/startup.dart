@@ -54,7 +54,7 @@ Future<bool> runStartup(
 }) async {
   bool ok() => alive() && !ref.read(appLockedProvider);
   // Stopped early: only a lock that came back on is worth running again.
-  bool stopped() => alive() && ref.read(appLockedProvider) ? false : true;
+  bool stopped() => !(alive() && ref.read(appLockedProvider));
   try {
     final repo = ref.read(connectionProfileRepositoryProvider);
     final mode = await repo.watchStartupMode().first;

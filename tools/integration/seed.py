@@ -120,8 +120,9 @@ def qbit_diag(what, status, answer, user, password):
 
 
 def is_session_cookie(name):
-    """qBittorrent names its session cookie `SID`; newer builds use
-    `QBT_SID_<port>` (the app's client keeps every cookie, so it accepts both)."""
+    """Whether `name` is a session cookie qBittorrent is known to set: `SID`,
+    or `QBT_SID_<port>` on newer builds. The app is looser: its client keeps any
+    non-Cloudflare cookie, so this stricter check is for the seed script only."""
     return name == "SID" or name.startswith("QBT_SID_")
 
 

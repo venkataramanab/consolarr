@@ -123,7 +123,12 @@ class NavDrawerProfileFooter extends ConsumerWidget {
     final drawerRoute = ModalRoute.of(context);
     final navigator = Navigator.of(context);
     void closeDrawer() {
-      if (drawerRoute != null && drawerRoute.isActive) {
+      if (drawerRoute == null || !drawerRoute.isActive) return;
+      // On top: pop, so the drawer slides out. Under another route (the
+      // profile sheet): only that route may go, so remove it.
+      if (drawerRoute.isCurrent) {
+        navigator.pop();
+      } else {
         navigator.removeRoute(drawerRoute);
       }
     }

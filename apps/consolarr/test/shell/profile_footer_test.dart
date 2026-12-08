@@ -177,6 +177,25 @@ void main() {
     );
   });
 
+  testWidgets('managing profiles slides the drawer out, then removes it', (
+    tester,
+  ) async {
+    applyVariantView(tester, phone);
+    await tester.pumpWidget(shellApp(phone));
+    await tester.pumpAndSettle();
+    await _openDrawer(tester);
+    final footer = find.byType(NavDrawerProfileFooter);
+    await tester.tap(
+      find.descendant(of: footer, matching: find.text('Manage profiles')),
+    );
+    // Popped, not removed: the exit animation is still running.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(footer, findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(footer, findsNothing);
+  });
+
   test('the sheet pick types carry only an id', () {
     expect(const ProfileSheetSwitch('x').profileId, 'x');
     expect(const ProfileSheetManage(), isA<ProfileSheetPick>());
