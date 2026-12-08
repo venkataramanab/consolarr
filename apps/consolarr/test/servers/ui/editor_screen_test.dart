@@ -545,6 +545,105 @@ void main() {
     });
   });
 
+  group('closing after save', () {
+    /// The editor is pushed over a home route, so a pop really runs through
+    /// the editor's `PopScope` (on a root route it would never be consulted).
+    Future<void> openEditor(
+      WidgetTester tester,
+      UiHarness h, {
+      String? serverId,
+    }) async {
+      applyVariantView(tester, _v);
+      await tester.pumpWidget(
+        h.app(
+          _v,
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => ServerEditorScreen(serverId: serverId),
+                ),
+              ),
+              child: const Text('Open editor'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open editor'));
+      await tester.pumpAndSettle();
+    }
+
+    UiHarness existing() => UiHarness(servers: [entry('a')]);
+
+    testWidgets('a new server tested then saved closes without asking', (
+      tester,
+    ) async {
+      final h = UiHarness();
+      await openEditor(tester, h);
+      await _fillValid(tester);
+      await _tapTest(tester);
+      await tester.pumpAndSettle();
+      await _tap(tester, find.text('Save'));
+      expect(find.text('Discard changes?'), findsNothing);
+      expect(find.text('Add server'), findsNothing);
+      expect(find.text('Open editor'), findsOneWidget);
+      expect(h.repo.saved, hasLength(1));
+      expect(h.repo.entries, hasLength(1));
+    });
+
+    testWidgets('an edited server saved closes without asking', (tester) async {
+      final h = existing();
+      await openEditor(tester, h, serverId: 'a');
+      await tester.enterText(_field('Display name'), 'Renamed');
+      await tester.pumpAndSettle();
+      await _tap(tester, find.text('Save'));
+      expect(find.text('Discard changes?'), findsNothing);
+      expect(find.text('Edit server'), findsNothing);
+      expect(h.repo.saved.single.name, 'Renamed');
+    });
+
+    testWidgets('back with unsaved edits still asks', (tester) async {
+      await openEditor(tester, UiHarness());
+      await tester.enterText(_field('Display name'), 'Example');
+      await tester.pump();
+      unawaited(tester.binding.handlePopRoute());
+      await tester.pumpAndSettle();
+      expect(find.text('Discard changes?'), findsOneWidget);
+      expect(find.text('Add server'), findsOneWidget);
+    });
+
+    testWidgets('save with an invalid field stays open and does not ask', (
+      tester,
+    ) async {
+      final h = UiHarness();
+      await openEditor(tester, h);
+      await tester.enterText(_field('Display name'), 'Example Sonarr');
+      await tester.enterText(_field('Address'), 'sonarr');
+      await tester.pumpAndSettle();
+      await _tap(tester, find.text('Save'));
+      expect(find.text('Discard changes?'), findsNothing);
+      expect(find.text('Add server'), findsOneWidget);
+      expect(h.repo.saved, isEmpty);
+    });
+
+    testWidgets('a failed save stays open with the error and does not ask', (
+      tester,
+    ) async {
+      final h = UiHarness();
+      h.repo.saveError = const AppError(
+        ErrorCategory.parseError,
+        debugDetail: 'invalid address',
+      );
+      await openEditor(tester, h);
+      await _fillValid(tester);
+      await _tap(tester, find.text('Save'));
+      expect(find.text('Discard changes?'), findsNothing);
+      expect(find.text("Couldn't save the server"), findsOneWidget);
+      expect(find.text('Add server'), findsOneWidget);
+    });
+  });
+
   group('unsaved changes', () {
     testWidgets('back with edits asks first; keep editing stays', (
       tester,

@@ -250,6 +250,68 @@ void main() {
       expect(items.single.day, DateTime.utc(2026, 3, 13));
     });
 
+    test('recent: remote-only artwork gets the server API poster', () async {
+      final row = historyRowJson(id: 1, movieId: 41, title: 'Example Movie');
+      (row['movie']! as Map<String, Object?>)['images'] = [
+        {
+          'coverType': 'poster',
+          'url': 'https://img.example/t/p/original/a.jpg',
+          'remoteUrl': 'https://img.example/t/p/original/a.jpg',
+        },
+      ];
+      server.routes['history'] = (_) => jsonBody(page([row]));
+      final r = await radarrDashboardSource.recent!(
+        ctx(ServiceKind.radarr, server),
+      );
+      expect(
+        r.valueOrNull!.single.artwork.toString(),
+        'https://x.example/api/v3/mediacover/41/poster.jpg',
+      );
+    });
+
+    test('recent: a local MediaCover poster is mapped as before', () async {
+      server.routes['history'] = (_) => jsonBody(
+        page([historyRowJson(id: 1, movieId: 41, title: 'Example Movie')]),
+      );
+      final r = await radarrDashboardSource.recent!(
+        ctx(ServiceKind.radarr, server),
+      );
+      expect(
+        r.valueOrNull!.single.artwork!.path,
+        '/api/v3/mediacover/41/poster.jpg',
+      );
+    });
+
+    test('recent: no id and remote-only artwork gives no artwork', () async {
+      final row = historyRowJson(id: 1, movieId: 41, title: 'Example Movie')
+        ..remove('movieId');
+      (row['movie']! as Map<String, Object?>)
+        ..remove('id')
+        ..['images'] = [
+          {'coverType': 'poster', 'url': 'https://img.example/a.jpg'},
+        ];
+      server.routes['history'] = (_) => jsonBody(page([row]));
+      final r = await radarrDashboardSource.recent!(
+        ctx(ServiceKind.radarr, server),
+      );
+      expect(r.valueOrNull!.single.artwork, isNull);
+    });
+
+    test('recent (Sonarr): remote-only artwork uses the series id', () async {
+      final row = historyRowJson(id: 1, seriesId: 7);
+      (row['series']! as Map<String, Object?>)['images'] = [
+        {'coverType': 'poster', 'url': 'https://img.invalid/p.jpg'},
+      ];
+      server.routes['history'] = (_) => jsonBody(page([row]));
+      final r = await sonarrDashboardSource.recent!(
+        ctx(ServiceKind.sonarr, server),
+      );
+      expect(
+        r.valueOrNull!.single.artwork.toString(),
+        'https://x.example/api/v3/mediacover/7/poster.jpg',
+      );
+    });
+
     test('recent: movie link, no episode numbers', () async {
       server.routes['history'] = (_) => jsonBody(
         page([historyRowJson(id: 1, movieId: 41, title: 'Example Movie')]),
