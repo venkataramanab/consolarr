@@ -2,7 +2,7 @@
 name: consolarr
 description: Consolarr (foss) - remote control for self-hosted media services.
 publish_to: none
-version: 0.2.1+5
+version: 0.2.2+6
 resolution: workspace
 
 environment:
