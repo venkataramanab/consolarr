@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'dart:async';
+
 import 'package:consolarr/features/servers/application/profiles_providers.dart';
 import 'package:consolarr/features/shell/presentation/floating_top_bar_scaffold.dart';
 import 'package:consolarr/features/shell/presentation/nav_drawer.dart';
@@ -181,5 +183,29 @@ void main() {
     await _pumpAll(tester);
     expect(_location(router), '/settings/profiles');
     expect(find.byType(GlassDrawer), findsNothing);
+  });
+
+  testWidgets('closing the drawer after a switch removes the drawer, not a '
+      'route that was pushed above it meanwhile', (tester) async {
+    await pump(tester);
+    await _openSheet(tester);
+    final above = UniqueKey();
+    final footer = tester.element(find.byType(NavDrawerProfileFooter));
+    // The switch completes; a route appears above the drawer before the
+    // footer closes it.
+    env.navigator.onRoot = () {
+      router.go('/');
+      unawaited(
+        Navigator.of(footer, rootNavigator: true).push<void>(
+          MaterialPageRoute<void>(builder: (_) => SizedBox(key: above)),
+        ),
+      );
+    };
+
+    await tester.tap(find.text(shown('Work')));
+    await _pumpAll(tester);
+
+    expect(find.byType(GlassDrawer), findsNothing, reason: 'the drawer closed');
+    expect(find.byKey(above), findsOneWidget, reason: 'the other route stays');
   });
 }
