@@ -100,10 +100,13 @@ class _ProfilesBodyState extends ConsumerState<_ProfilesBody> {
     if (to < 0 || to >= profiles.length) return false;
     final ids = [for (final p in profiles) p.id];
     ids.insert(to, ids.removeAt(from));
+    // Read before the await: the screen can go away while storage works.
+    final repo = ref.read(connectionProfileRepositoryProvider);
+    final failed = context.l10n.profilesActionFailed;
     try {
-      await ref.read(connectionProfileRepositoryProvider).reorder(ids);
+      await repo.reorder(ids);
     } on Object {
-      _say(context.l10n.profilesActionFailed);
+      _say(failed);
       return false;
     }
     return true;

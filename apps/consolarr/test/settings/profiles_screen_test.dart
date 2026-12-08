@@ -4,10 +4,12 @@ import 'dart:async';
 
 import 'package:consolarr/features/servers/application/profiles_providers.dart';
 import 'package:consolarr/features/servers/application/servers_providers.dart';
+import 'package:consolarr/features/servers/data/drift_connection_profile_repository.dart';
 import 'package:consolarr/features/servers/data/server_secret_keys.dart';
 import 'package:consolarr/features/servers/domain/connection_profile.dart';
 import 'package:consolarr/features/servers/domain/server_models.dart';
 import 'package:consolarr/features/settings/presentation/profiles_screen.dart';
+import 'package:consolarr/src/providers.dart' show databaseProvider;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:l10n/l10n.dart';
@@ -70,6 +72,19 @@ Future<List<String>> _order(ProfilesEnv env) async => [
 Future<void> _openDialogAndEnter(WidgetTester tester, String text) async {
   await tester.enterText(find.byType(TextField), text);
   await _pumpAll(tester);
+}
+
+/// A reorder that fails only once the test says so.
+class _SlowFailingReorder extends DriftConnectionProfileRepository {
+  _SlowFailingReorder({required super.db, required super.servers});
+
+  final Completer<void> gate = Completer<void>();
+
+  @override
+  Future<void> reorder(List<String> idsInOrder) async {
+    await gate.future;
+    throw StateError('storage failed');
+  }
 }
 
 void main() {
@@ -349,6 +364,37 @@ void main() {
   });
 
   group('reorder with buttons', () {
+    testWidgets('a failing reorder that ends after the screen is gone '
+        'throws nothing', (tester) async {
+      final env = ProfilesEnv();
+      env.disposeAfter(tester);
+      applyVariantView(tester, _v);
+      late _SlowFailingReorder repo;
+      await tester.pumpWidget(
+        ProfilesEnv.withScope(_v, const ProfilesScreen(), [
+          ...env.overrides,
+          connectionProfileRepositoryProvider.overrideWith(
+            (ref) => repo = _SlowFailingReorder(
+              db: ref.watch(databaseProvider),
+              servers: ref.watch(serverRepositoryProvider),
+            ),
+          ),
+        ]),
+      );
+      await _pumpAll(tester);
+      final c = env.containerOf(tester);
+      await _real(tester, () => addProfileTo(c, 'Work'));
+      final l10n = _l10n(tester);
+
+      await tester.tap(_button(l10n.profilesMoveDown(l10n.profileDefaultName)));
+      await tester.pump();
+      // The screen goes away while the reorder is still pending.
+      await tester.pumpWidget(const SizedBox());
+      repo.gate.complete();
+      await _pumpAll(tester);
+      expectNoFrameworkExceptions(tester);
+    });
+
     testWidgets('moves a profile, keeps focus on the moved row\'s button and '
         'announces the new position', (tester) async {
       final handle = tester.ensureSemantics();
