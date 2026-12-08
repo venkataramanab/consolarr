@@ -66,11 +66,6 @@ final List<AppSection> radarrSections = [
   ),
 ];
 
-/// The location of the section with id [id]; the first section (the service
-/// root) for an unknown or malformed id.
-String radarrSectionLocation(String? id) =>
-    radarrSections[sectionIndexForId(radarrSections, id)].path;
-
 /// Whether Add can be used: a Radarr server is configured and its connection
 /// is resolved (not still loading, not failed). Selects the one bool, so a
 /// change that leaves it unchanged rebuilds nothing. The bar has no disabled

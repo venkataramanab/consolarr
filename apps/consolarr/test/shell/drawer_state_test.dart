@@ -233,4 +233,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(GlassDrawer), findsOneWidget);
   });
+
+  testWidgets('a quick unlock before the drawer builds leaves it open', (
+    tester,
+  ) async {
+    final lock = NotifierProvider<_Lock, bool>(_Lock.new);
+    applyVariantView(tester, phone);
+    await tester.pumpWidget(
+      shellApp(
+        phone,
+        servers: _known,
+        overrides: [appLockedProvider.overrideWith((ref) => ref.watch(lock))],
+      ),
+    );
+    await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(Scaffold).first),
+    );
+    await tester.tap(menuButton);
+    container.read(lock.notifier).locked = true;
+    // The frame that builds the drawer runs the lock's listener; the app is
+    // unlocked again right after that frame, before the close it scheduled.
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => container.read(lock.notifier).locked = false,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(GlassDrawer), findsOneWidget);
+  });
 }

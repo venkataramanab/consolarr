@@ -179,7 +179,8 @@ class _AppShellState extends ConsumerState<AppShell> {
       _closePending = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _closePending = false;
-        if (mounted) _closeDrawer();
+        // Unlocked again in the meantime: the drawer is the user's now.
+        if (mounted && ref.read(appLockedProvider)) _closeDrawer();
       });
       return;
     }

@@ -91,6 +91,23 @@ void main() {
     expect(find.text('Which service?'), findsOneWidget);
   });
 
+  testWidgets('system back goes to the previous step, then leaves from the '
+      'welcome step', (tester) async {
+    await _pump(tester, UiHarness());
+    await _toDetails(tester);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Which service?'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Welcome to Consolarr'), findsOneWidget);
+    final scope = tester.widget<PopScope<Object?>>(
+      find.byWidgetPredicate((w) => w is PopScope),
+    );
+    // Only the first step lets back leave the flow.
+    expect(scope.canPop, isTrue);
+  });
+
   testWidgets('finish is disabled until the test succeeded, then saves', (
     tester,
   ) async {

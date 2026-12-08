@@ -32,9 +32,14 @@ class LoadedTorrentList extends TorrentListNotifier {
 ///
 /// [sections] gives a destination (by id) sections: the first one is its
 /// root, [screen] builds nothing for it.
+///
+/// With [realRoutes] a destination's child routes keep their real paths,
+/// nesting and navigator (full-screen pages stay above the shell), each
+/// built as a stub page named by its location.
 List<AppDestination> stubDestinations({
   Widget Function(AppDestination d)? screen,
   Map<String, List<AppSection>> sections = const {},
+  bool realRoutes = false,
 }) => [
   for (final d in appDestinations)
     AppDestination(
@@ -63,6 +68,7 @@ List<AppDestination> stubDestinations({
       drawerPlacement: d.drawerPlacement,
       drawerParentId: d.drawerParentId,
       children: [
+        if (realRoutes) ..._stubTree(d.children),
         GoRoute(
           path: 'inner',
           builder: (context, state) => stubScreen('Inner ${d.id}'),
@@ -82,6 +88,19 @@ List<AppDestination> stubDestinations({
       builder: (context, state) =>
           screen?.call(d) ?? stubScreen('Screen ${d.id}'),
     ),
+];
+
+/// The routes of [routes] with the same paths, nesting and navigators, each
+/// built as a stub page.
+List<RouteBase> _stubTree(List<RouteBase> routes) => [
+  for (final r in routes)
+    if (r is GoRoute)
+      GoRoute(
+        path: r.path,
+        parentNavigatorKey: r.parentNavigatorKey,
+        builder: (context, state) => stubScreen('Stub ${state.uri.path}'),
+        routes: _stubTree(r.routes),
+      ),
 ];
 
 /// A real section (label, icon, path, screen name) with a stub screen: the
