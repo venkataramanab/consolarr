@@ -18,7 +18,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
-from http.cookiejar import CookieJar
+from http.cookiejar import CookieJar, DefaultCookiePolicy
 
 SONARR = "http://127.0.0.1:8989"
 QBIT = "http://127.0.0.1:8080"
@@ -119,16 +119,23 @@ def qbit_diag(what, status, answer, user, password):
     )
 
 
+def is_session_cookie(name):
+    """qBittorrent names its session cookie `SID`; newer builds use
+    `QBT_SID_<port>` (the app's client keeps every cookie, so it accepts both)."""
+    return name == "SID" or name.startswith("QBT_SID_")
+
+
 def login_succeeded(status, answer, jar):
     """The app's login rule: 200 with `Ok.` or 204 with an empty body (4.x
-    answers the former, 5.x the latter), and a `SID` session cookie."""
+    answers the former, 5.x the latter), and a session cookie."""
     body_ok = (status == 200 and answer == b"Ok.") or (status == 204 and answer == b"")
-    return body_ok and any(c.name == "SID" for c in jar)
+    return body_ok and any(is_session_cookie(c.name) for c in jar)
 
 
 def qbit_login(base, user, password):
     """Logs in and returns the cookie-carrying opener, or exits with a diagnostic."""
-    jar = CookieJar()
+    # The fixture is plain http: a `Secure` session cookie must still be sent.
+    jar = CookieJar(DefaultCookiePolicy(secure_protocols=("https", "wss", "http")))
     opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
     login = urllib.request.Request(
         f"{base}/api/v2/auth/login",
@@ -143,8 +150,9 @@ def qbit_login(base, user, password):
     except urllib.error.HTTPError as err:
         sys.exit(qbit_diag("login", err.code, err.read().strip(), user, password))
     if not login_succeeded(status, answer, jar):
-        has_sid = any(c.name == "SID" for c in jar)
-        sys.exit(qbit_diag("login", status, answer, user, password) + f", SID cookie {has_sid}")
+        # Only the cookie names (not values) go to the log.
+        names = sorted(c.name for c in jar)
+        sys.exit(qbit_diag("login", status, answer, user, password) + f", cookies {names}")
     return opener
 
 

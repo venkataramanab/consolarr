@@ -11,7 +11,9 @@ import seed  # noqa: E402
 
 
 def serve(login, add=(200, b"Ok.")):
-    """Starts a fake qBittorrent. `login` is (status, body, sets_cookie)."""
+    """Starts a fake qBittorrent. `login` is (status, body, cookie): `cookie` is
+    False (none), True (a `SID` cookie) or the whole `Set-Cookie` value. Once a
+    cookie was set, every other request must send it back, or it gets 403."""
 
     class Handler(http.server.BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -23,9 +25,12 @@ def serve(login, add=(200, b"Ok.")):
                 status, body, cookie = login
             else:
                 (status, body), cookie = add, False
+                if login[2] and "=" not in (self.headers.get("Cookie") or ""):
+                    status, body = 403, b"Forbidden"
             self.send_response(status)
             if cookie:
-                self.send_header("Set-Cookie", "SID=abc123; HttpOnly; path=/")
+                value = "SID=abc123; HttpOnly; path=/" if cookie is True else cookie
+                self.send_header("Set-Cookie", value)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
@@ -47,6 +52,18 @@ class QbitLogin(unittest.TestCase):
 
     def test_accepts_qbit5_204_empty_with_sid(self):
         self.assertIsNotNone(self.run_login((204, b"", True)))
+
+    def test_accepts_qbit5_port_named_session_cookie(self):
+        cookie = "QBT_SID_8080=abc123; HttpOnly; SameSite=Strict; path=/"
+        self.assertIsNotNone(self.run_login((204, b"", cookie)))
+
+    def test_rejects_a_cookie_that_is_not_the_session(self):
+        with self.assertRaises(SystemExit):
+            self.run_login((204, b"", "tracking=abc123; path=/"))
+
+    def test_rejects_no_cookie_at_all(self):
+        with self.assertRaises(SystemExit):
+            self.run_login((204, b"", False))
 
     def test_rejects_204_without_sid(self):
         with self.assertRaises(SystemExit):
@@ -78,6 +95,22 @@ class QbitLogin(unittest.TestCase):
 class QbitAdd(unittest.TestCase):
     def run_seed(self, add):
         server, base = serve((204, b"", True), add)
+        self.addCleanup(server.shutdown)
+        self.addCleanup(server.server_close)
+        seed.time.sleep = lambda _s: None
+        seed.seed_qbit("admin", "hunter-two", base)
+
+    def test_sends_the_port_named_cookie_on_later_requests(self):
+        server, base = serve((204, b"", "QBT_SID_8080=abc123; HttpOnly; path=/"))
+        self.addCleanup(server.shutdown)
+        self.addCleanup(server.server_close)
+        seed.time.sleep = lambda _s: None
+        seed.seed_qbit("admin", "hunter-two", base)  # 403 without the cookie
+
+    def test_sends_a_secure_cookie_over_plain_http(self):
+        # A `Secure` cookie is stored but, by default, never sent over http.
+        cookie = "QBT_SID_8080=abc123; Secure; HttpOnly; path=/"
+        server, base = serve((204, b"", cookie))
         self.addCleanup(server.shutdown)
         self.addCleanup(server.server_close)
         seed.time.sleep = lambda _s: None
