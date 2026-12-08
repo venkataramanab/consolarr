@@ -303,4 +303,52 @@ void main() {
       );
     });
   });
+
+  group('posterUriFor (history and other embedded media)', () {
+    // Embedded media of a history record keeps the metadata source's absolute
+    // address; only the server's own API route may be requested for it.
+    final remoteOnly = [
+      _img(ArrImageType.poster, 'https://img.example/t/p/original/a.jpg'),
+      _img(ArrImageType.fanart, 'http://img.invalid/f.jpg'),
+    ];
+
+    test('remote-only images give the API route of the id', () {
+      final u = _client('https://radarr.example').posterUriFor(remoteOnly, 41)!;
+      expect(
+        u.toString(),
+        'https://radarr.example/api/v3/mediacover/41/poster.jpg',
+      );
+    });
+
+    test('a server-relative poster keeps its own mapping', () {
+      final u = _client('https://radarr.example').posterUriFor([
+        _img(ArrImageType.poster, '/MediaCover/41/poster.jpg?lastWrite=1'),
+      ], 99)!;
+      expect(u.path, '/api/v3/mediacover/41/poster.jpg');
+      expect(u.queryParameters, {'lastWrite': '1'});
+    });
+
+    test('no usable id and no relative image gives null', () {
+      final c = _client('https://radarr.example');
+      expect(c.posterUriFor(remoteOnly, null), isNull);
+      expect(c.posterUriFor(remoteOnly, 0), isNull);
+      expect(c.posterUriFor(remoteOnly, -3), isNull);
+      expect(c.posterUriFor(const [], null), isNull);
+    });
+
+    test('the base path prefix is honoured, never doubled', () {
+      final u = _client('https://nas.example/radarr/')
+          .posterUriFor(remoteOnly, 5)!;
+      expect(u.path, '/radarr/api/v3/mediacover/5/poster.jpg');
+    });
+
+    test('never an absolute or foreign host, never a credential', () {
+      final u = _client('https://radarr.example:7878')
+          .posterUriFor(remoteOnly, 41)!;
+      expect(u.host, 'radarr.example');
+      expect(u.port, 7878);
+      expect(u.hasQuery, isFalse);
+      expect(u.userInfo, isEmpty);
+    });
+  });
 }

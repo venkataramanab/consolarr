@@ -3,7 +3,6 @@
 import 'package:arr_api/arr_api.dart'
     show
         ArrHistoryItem,
-        ArrImageType,
         ArrQueueItem,
         ArrQueueState,
         RadarrClient,
@@ -75,7 +74,7 @@ final DashboardSource sonarrDashboardSource = DashboardSource(
         dio: c.connection.dio,
         artwork: (e) => e.series == null
             ? null
-            : client.artworkUri(e.series!, ArrImageType.poster),
+            : client.posterUriFor(e.series!.images, e.seriesId),
       ),
     );
   },
@@ -86,7 +85,7 @@ final DashboardSource sonarrDashboardSource = DashboardSource(
       (rows) => recentItems(
         rows,
         dio: c.connection.dio,
-        artwork: (h) => client.artworkUriFor(h.images, ArrImageType.poster),
+        artwork: (h) => client.posterUriFor(h.images, h.seriesId),
         link: (h) => h.seriesId == null
             ? _sonarrTab
             : DashboardLink(
@@ -120,7 +119,7 @@ final DashboardSource radarrDashboardSource = DashboardSource(
         movies,
         today: today,
         dio: c.connection.dio,
-        artwork: (m) => client.artworkUri(m, ArrImageType.poster),
+        artwork: (m) => client.posterUriFor(m.images, m.id),
       ),
     );
   },
@@ -131,7 +130,7 @@ final DashboardSource radarrDashboardSource = DashboardSource(
       (rows) => recentItems(
         rows,
         dio: c.connection.dio,
-        artwork: (h) => client.artworkUriFor(h.images, ArrImageType.poster),
+        artwork: (h) => client.posterUriFor(h.images, h.movieId),
         link: (h) => h.movieId == null || h.movieId! <= 0
             ? _radarrTab
             : DashboardLink(

@@ -127,6 +127,24 @@ abstract class ArrClientBase implements ArrApi {
     return null;
   }
 
+  /// The poster of embedded media (a history record's series or movie), whose
+  /// image URLs the server leaves as the metadata source's absolute address
+  /// (only its library endpoints get local `/MediaCover/` paths).
+  ///
+  /// A server-relative poster is mapped as [artworkUriFor] does. Without one,
+  /// the server's own API route `api/v3/mediacover/{mediaId}/poster.jpg` is
+  /// built from [mediaId] (same host, same base path, same API-key header).
+  /// Without a positive id, the other artwork types of [artworkUriFor] are
+  /// tried. An absolute address is never returned.
+  Uri? posterUriFor(List<ArrImage> images, int? mediaId) {
+    final exact = _artworkUriOfType(images, ArrImageType.poster);
+    if (exact != null) return exact;
+    if (mediaId != null && mediaId > 0) {
+      return uri('api/v3/mediacover/$mediaId/poster.jpg');
+    }
+    return artworkUriFor(images, ArrImageType.poster);
+  }
+
   static const _posterFallbacks = [
     ArrImageType.cover,
     ArrImageType.banner,
