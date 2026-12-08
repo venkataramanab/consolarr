@@ -328,6 +328,52 @@ void main() {
       expect(u.queryParameters, {'lastWrite': '1'});
     });
 
+    test('no image entries at all gives null, whatever the id', () {
+      final c = _client('https://radarr.example');
+      expect(c.posterUriFor(const [], 41), isNull);
+      expect(c.posterUriFor([_img(ArrImageType.headshot, 'x')], 41), isNull);
+      expect(c.posterUriFor([_img(ArrImageType.unknown, null)], 41), isNull);
+    });
+
+    test('the first present type decides: poster, cover, banner, fanart', () {
+      final c = _client('https://radarr.example');
+      String? route(List<ArrImage> images) => c.posterUriFor(images, 41)?.path;
+      expect(
+        route([
+          _img(ArrImageType.fanart, 'https://img.example/f.jpg'),
+          _img(ArrImageType.banner, 'https://img.example/b.jpg'),
+        ]),
+        '/api/v3/mediacover/41/banner.jpg',
+      );
+      expect(
+        route([_img(ArrImageType.fanart, 'https://img.example/f.jpg')]),
+        '/api/v3/mediacover/41/fanart.jpg',
+      );
+      expect(
+        route([
+          _img(ArrImageType.banner, 'https://img.example/b.jpg'),
+          _img(ArrImageType.cover, 'https://img.example/c.jpg'),
+        ]),
+        '/api/v3/mediacover/41/cover.jpg',
+      );
+      expect(
+        route([
+          _img(ArrImageType.fanart, 'https://img.example/f.jpg'),
+          _img(ArrImageType.poster, null),
+        ]),
+        '/api/v3/mediacover/41/poster.jpg',
+      );
+    });
+
+    test('a server-relative fanart is mapped, an absolute poster is not', () {
+      final u = _client('https://radarr.example').posterUriFor([
+        _img(ArrImageType.poster, 'https://img.example/p.jpg'),
+        _img(ArrImageType.fanart, '/MediaCover/41/fanart.jpg?lastWrite=1'),
+      ], 99)!;
+      expect(u.path, '/api/v3/mediacover/41/fanart.jpg');
+      expect(u.host, 'radarr.example');
+    });
+
     test('no usable id and no relative image gives null', () {
       final c = _client('https://radarr.example');
       expect(c.posterUriFor(remoteOnly, null), isNull);

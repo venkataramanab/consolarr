@@ -250,6 +250,86 @@ void main() {
       expect(items.single.day, DateTime.utc(2026, 3, 13));
     });
 
+    test('upcoming: a movie without images builds no artwork URI', () async {
+      server.routes['calendar'] = (_) => jsonBody([
+        movieJson(id: 8, digitalRelease: '2026-03-13T00:00:00Z')
+          ..['images'] = <Object?>[],
+      ]);
+      final r = await radarrDashboardSource.upcoming!(
+        ctx(ServiceKind.radarr, server),
+      );
+      expect(r.valueOrNull!.single.artwork, isNull);
+      // only the calendar was requested, never an artwork route
+      expect(server.requests.map((q) => q.uri.path), ['/api/v3/calendar']);
+    });
+
+    test(
+      'upcoming: remote-only poster and fanart give the poster route',
+      () async {
+        server.routes['calendar'] = (_) => jsonBody([
+          movieJson(id: 8, digitalRelease: '2026-03-13T00:00:00Z')
+            ..['images'] = [
+              {'coverType': 'fanart', 'url': 'https://img.example/f.jpg'},
+              {'coverType': 'poster', 'url': 'http://img.invalid/p.jpg'},
+            ],
+        ]);
+        final r = await radarrDashboardSource.upcoming!(
+          ctx(ServiceKind.radarr, server),
+        );
+        final art = r.valueOrNull!.single.artwork!;
+        expect(
+          art.toString(),
+          'https://x.example/api/v3/mediacover/8/poster.jpg',
+        );
+        expect(art.host, 'x.example');
+      },
+    );
+
+    test('upcoming: poster missing, fanart present gives fanart', () async {
+      server.routes['calendar'] = (_) => jsonBody([
+        movieJson(id: 8, digitalRelease: '2026-03-13T00:00:00Z')
+          ..['images'] = [
+            {'coverType': 'fanart', 'url': 'https://img.example/f.jpg'},
+          ],
+      ]);
+      final r = await radarrDashboardSource.upcoming!(
+        ctx(ServiceKind.radarr, server),
+      );
+      expect(
+        r.valueOrNull!.single.artwork.toString(),
+        'https://x.example/api/v3/mediacover/8/fanart.jpg',
+      );
+    });
+
+    test('upcoming (Sonarr): no images, no artwork; no foreign host', () async {
+      Map<String, Object?> episode(int id, List<Object?> images) =>
+          episodeJson(id: id, seriesId: id, airDateUtc: '2026-03-12T01:00:00Z')
+            ..['series'] = (seriesJson(id, 'Example Show')
+              ..['images'] = images);
+      server.routes['calendar'] = (_) => jsonBody([
+        episode(1, const []),
+        episode(2, [
+          {'coverType': 'banner', 'url': 'https://img.example/b.jpg'},
+        ]),
+        episode(3, [
+          {'coverType': 'poster', 'url': 'https://img.example/p.jpg'},
+        ]),
+      ]);
+      final r = await sonarrDashboardSource.upcoming!(
+        ctx(ServiceKind.sonarr, server),
+      );
+      final items = r.valueOrNull!;
+      expect(items.map((i) => i.artwork?.path), [
+        null,
+        '/api/v3/mediacover/2/banner.jpg',
+        '/api/v3/mediacover/3/poster.jpg',
+      ]);
+      for (final i in items) {
+        expect(i.artwork?.host ?? 'x.example', 'x.example');
+        expect(i.artwork.toString(), isNot(contains('img.')));
+      }
+    });
+
     test('recent: remote-only artwork gets the server API poster', () async {
       final row = historyRowJson(id: 1, movieId: 41, title: 'Example Movie');
       (row['movie']! as Map<String, Object?>)['images'] = [
