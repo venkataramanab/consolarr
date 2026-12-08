@@ -292,37 +292,127 @@ to answer the ones a client lacks with the typed `UnsupportedAction`. `ArrApi`
 declares the shared lists (`qualityProfiles`, `rootFolders`, `tags`); fakes mix
 in `EmptyArrLists`.
 
-## 7. Navigation
+## 7. Navigation (NAV-01, NAV-03, NAV-04)
 
-* A destination is an `AppDestination` (`id`, `route`, icons, `label` accessor,
-  `kinds`, `screen`, `switcherKind`, `builder`), contributed by
-  `features/<f>/<f>_routes.dart`.
-* `lib/src/navigation/destinations.dart` lists them in bar order (a slot per
-  planned feature is marked there). The router builds one shell branch per
-  entry and the bar is built from the same list: no enum, no positional
-  coupling.
-* `AppDestination.children` are the branch's child routes. Their paths are
-  **relative to `route`** (for example `series/:id`, not `/sonarr/series/:id`).
-  A child renders inside the shell with the bar visible; a full-screen flow
-  sets `parentNavigatorKey: rootNavigatorKey`. Sheets and menus
-  (`showGlassSheet`, `showNestedMenu`) open on the root navigator, above the
-  bar.
-* **Polling pauses while the app is locked, hidden or in the background.** The
-  content stays mounted (hidden) behind the lock, so every timer or poll that
-  talks to a server must be **cancelled** (not left to tick and skip) while
-  `appLockedProvider` is true, the app is not resumed, the tab is not selected
-  (`TickerMode`) or another route is on top, and started again when that
-  changes. `lib/shared/polling/poll_visibility.dart` (`PollVisibility`) folds
-  all four into one `isVisible` flag; section 15 shows how to use it.
-* **"Today" rolls over at midnight.** A screen that labels days as today or
-  tomorrow watches `currentDayProvider` (`lib/shared/time/current_day.dart`)
-  and reports its visibility with `setVisible(visible, owner: this)`; the
-  midnight timer runs only while some owner is visible (Dashboard, Radarr
-  calendar). Do not write another day timer.
-* A destination with `kinds` is offered once a server of any of those kinds
-  exists; the open branch is always shown, so the bar never highlights another
-  tab for the screen you are on. `routeForKind(kind)` replaces switches that
-  mapped a kind to a route.
+**The model.** One outer shell (`AppShell`, NAV-01) holds a branch per
+primary destination. A top bar with a menu button opens the navigation drawer
+(NAV-03). The drawer lists the main destinations (Dashboard and the services
+that have a configured server), "Add server" only while no server is
+configured and the list is known, and Settings in the footer; Servers has no
+entry of its own and keeps Settings highlighted. A service with several pages has a second, nested shell (`ServiceShell`) that
+puts a floating bottom bar of **sections** under its content. Dashboard and
+Settings have no bar and use the full height.
+
+* **`AppDestination`** describes one outer branch (`id`, `route`, icons, a
+  `label` accessor, `kinds`, `screen`, the switcher kinds, `children`,
+  `drawerPlacement`, `drawerParentId`). Features contribute it from
+  `features/<f>/<f>_routes.dart`; `lib/src/navigation/destinations.dart`
+  lists them in drawer and branch order. The router, the drawer and the back
+  policy are all built from that list: no enum, no positional coupling.
+* **`AppSection`** is a page of a service's bottom bar and a branch of its
+  nested shell (`id`, absolute `path`, icons, `label`, `screen`, `builder`,
+  `children`). The first section is the service root: its path is the
+  destination's `route`. `sectionIndexForPath` and `sectionIndexForId`
+  resolve a location or a link id and fall back to the first section, so an
+  unknown id never leaves a service without a page.
+* **`AppBarAction`** is a button of the bar that is not a section: the filled
+  `primaryAction` next to the sections (Add), or the `barActions` of a
+  destination without sections (Torrents: Limits, Add). It is announced as a
+  button and never selected. The bar has no disabled state: `enabled(ref)`
+  decides whether the action is offered, and an action that cannot be used is
+  left out (the bar disappears when none is left). Select the one bool it
+  needs, so other provider changes do not rebuild the service frame.
+* **Child routes.** `AppDestination.children` and `AppSection.children` use
+  paths **relative to** the destination or section (`series/:id`). A child
+  renders inside the shell with the bar visible; a full-screen flow sets
+  `parentNavigatorKey: rootNavigatorKey` and covers the bar. Children of a
+  service belong to its first section. Sheets, dialogs and the drawer open on
+  the root navigator, above the bar.
+* **Content clears the bar.** `ServiceShell` gives its content the bar's
+  measured height through `MediaQuery.padding.bottom`; scrollables pad
+  themselves with it and never know about the bar. The bar is at most 560 dp
+  wide and centred; the drawer is the smaller of 320 dp and the width minus
+  56 dp. There is no wide-screen layout mode yet, only no breakage.
+* **A single action per place.** An action lives in the bottom bar or in the
+  top bar, never both. Torrents keeps Add in the bar; its top bar keeps the
+  overflow menu (search, sort, pause all, resume all, refresh interval).
+
+**Profile epoch keying.** The root page of each branch and of each section is
+wrapped in a `KeyedSubtree` keyed by `profileEpochProvider` (`_epochKeyed` in
+`router.dart`), so a profile switch drops that page's widget state (search
+text, scroll position). Pages pushed on top are not keyed: they are dropped
+by the reset instead. `SectionShells` remembers which sections of a service
+still belong to the earlier profile; the next visit to a marked section goes
+to its root (`goBranch(initialLocation: true)`, in `AppShell._goTo` and
+`SectionShells.goTo`) instead of restoring its old stack. A section that shows
+its root path clears its own mark however it was entered (drawer, tap, link),
+so a page pushed afterwards survives leaving the section and coming back.
+
+**Back policy (NAV-04).** System back takes the first step that applies:
+
+1. an open drawer, sheet or dialog closes (they are routes above the shell, so
+   they never reach `AppShell`);
+2. a pushed page pops;
+3. a section that is not the first goes to the service's first section and
+   keeps that section's own stack;
+4. a service root that is not Dashboard goes to Dashboard;
+5. Dashboard's root exits, with the system back-to-home preview.
+
+`AppShell` computes `PopScope.canPop` before the gesture starts and it is true
+only in step 5, so the preview plays only where the app really leaves. It is
+recomputed on every router change (push, pop, section change). A screen with
+state to protect (the server editor, onboarding) has its own `PopScope` and
+takes its own step first. `test/shell/back_table_test.dart` is the table of
+every path, drawer, sheet and dialog included; add a row when you add a
+route.
+
+**Page transitions.** `ConsolarrTheme` sets the Android transition
+explicitly (`ConsolarrPageTransitionsBuilder`): the platform's predictive-back
+transition normally, a plain cross-fade when the system setting or the app's
+reduce-motion setting is on. Do not set a transition on a route; use the
+theme's.
+
+**Polling pauses while the app is locked, hidden or in the background.** The
+content stays mounted (hidden) behind the lock, and so does every section of a
+nested shell, so every timer or poll that talks to a server must be
+**cancelled** (not left to tick and skip) while `appLockedProvider` is true,
+the app is not resumed, the branch or section is not the one showing
+(`TickerMode`) or another route is on top, and started again when that
+changes. `lib/shared/polling/poll_visibility.dart` (`PollVisibility`) folds
+all four into one `isVisible` flag; section 15 shows how to use it. Radarr's
+`VisiblePoller` wraps it for the queue.
+
+**"Today" rolls over at midnight.** A screen that labels days as today or
+tomorrow watches `currentDayProvider` (`lib/shared/time/current_day.dart`)
+and reports its visibility with `setVisible(visible, owner: this)`; the
+midnight timer runs only while some owner is visible (Dashboard, Radarr
+calendar). Do not write another day timer.
+
+**Offering a destination.** A destination with `kinds` is offered once a
+server of any of those kinds exists; the open branch is always shown, so the
+drawer never highlights another entry for the screen you are on.
+`routeForKind(kind)` replaces switches that map a kind to a route.
+`drawerPlacement` is `main`, `footer` (after the main group, for Settings) or
+`hidden`; a hidden destination (Servers) names the entry that stays
+highlighted in `drawerParentId`.
+
+**How to add a section.** In the service's routes file add an `AppSection`
+to the destination's `sections` (a path under the destination's route, icons,
+a label accessor to an ARB key whose `@description` says it is a bottom bar
+section, a `screen` name, a `builder`). Wrap nothing in the epoch key or the
+frame: the router does it. Poll with `PollVisibility`. Add a row to the back
+table and a case to the section tests; the bar, the screen reporting and the
+back policy follow from the list.
+
+**How to add a bar action.** Add an `AppBarAction` to `primaryAction` or
+`barActions` with an `enabled` that selects one bool (loaded and reachable,
+not the data itself), a label from an ARB key, and an `onPressed` that opens
+a sheet or pushes a route. Take the action out of the screen's top bar, so it
+is offered once.
+
+**How to add a destination.** One `AppDestination` in the feature's routes
+file and one line in `destinations.dart`; add its drawer label and ARB keys,
+and rows to the back table.
 
 ## 8. Observability
 

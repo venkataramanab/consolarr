@@ -480,10 +480,6 @@
   "@torFilterClear": {
     "description": "Button that resets the status tab and search."
   },
-  "torAddAction": "Add torrent",
-  "@torAddAction": {
-    "description": "Label of the button that opens the add-torrent sheet."
-  },
   "torMenuTooltip": "More options",
   "@torMenuTooltip": {
     "description": "Tooltip of the overflow menu in the torrent list top bar."

@@ -84,19 +84,21 @@ class _ServiceShellState extends ConsumerState<ServiceShell> {
     }
   }
 
-  /// Clears the stale mark of the first section once it shows its root: the
+  /// Clears the stale mark of whichever section shows its root path: the
   /// profile epoch keys its subtree, so at its root it holds nothing of an
-  /// earlier profile, however the service was entered (drawer, link). The
-  /// mark would otherwise reset it a second time on the way back from another
-  /// section, dropping a page pushed since.
+  /// earlier profile, however the service was entered (drawer, link, a link
+  /// to a later section). The mark would otherwise reset it a second time on
+  /// the way back from another section, dropping a page pushed since.
   void _markRootFresh() {
     if (!mounted) return;
     final shell = widget.sectionShell;
     final sections = widget.destination.sections;
-    if (shell == null || sections.isEmpty || shell.currentIndex != 0) return;
+    if (shell == null || sections.isEmpty) return;
+    final index = shell.currentIndex;
+    if (index < 0 || index >= sections.length) return;
     final path = GoRouter.of(context).state.uri.path;
-    if (path == sections.first.path) {
-      widget.sectionShells?.markFresh(widget.destination.id, 0);
+    if (path == sections[index].path) {
+      widget.sectionShells?.markFresh(widget.destination.id, index);
     }
   }
 

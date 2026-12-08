@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'dart:async';
+
 import 'package:consolarr/consolarr.dart';
+import 'package:consolarr/features/about/about_screen.dart';
 import 'package:consolarr/features/settings/application/settings_providers.dart';
 import 'package:consolarr/features/settings/domain/app_settings.dart';
 import 'package:consolarr/features/settings/presentation/app_lock_gate.dart';
@@ -114,4 +117,42 @@ void main() {
     expect(h.crash.enabledCalls, contains(true));
     await _unmount(tester);
   });
+
+  for (final reduced in [false, true]) {
+    testWidgets('the app motion setting '
+        '${reduced ? 'reduced' : 'system'}: a pushed page '
+        '${reduced ? 'cross-fades' : 'slides or zooms'}, on push and pop', (
+      tester,
+    ) async {
+      final c = await _pump(tester, SettingsHarness());
+      if (reduced) {
+        await c
+            .read(settingsProvider.notifier)
+            .setMotion(MotionPreference.reduced);
+        await tester.pumpAndSettle();
+      }
+      final router = c.read(routerProvider);
+      Finder moving() => find.ancestor(
+        of: find.byType(AboutScreen),
+        matching: find.byWidgetPredicate(
+          (w) => w is SlideTransition || w is ScaleTransition,
+        ),
+      );
+      Future<void> midway() async {
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 80));
+      }
+
+      unawaited(router.push<void>('/about'));
+      await midway();
+      expect(moving(), reduced ? findsNothing : findsWidgets, reason: 'push');
+      await tester.pumpAndSettle();
+
+      router.pop();
+      await midway();
+      expect(moving(), reduced ? findsNothing : findsWidgets, reason: 'pop');
+      await tester.pumpAndSettle();
+      await _unmount(tester);
+    });
+  }
 }
