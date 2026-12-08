@@ -14,3 +14,11 @@ analysis_options.yaml   @venkataramanab
 /tools/semgrep/**       @venkataramanab
 /tools/ci/**            @venkataramanab
 /tools/consolarr_lints/** @venkataramanab
+
+# Agent instructions, the project rules they enforce and the tooling config
+# that agents read (MCP servers, skills): changes need the owner's review.
+/CLAUDE.md              @venkataramanab
+/SECURITY.md            @venkataramanab
+/.mcp.json              @venkataramanab
+/.claude/**             @venkataramanab
+/.agents/**             @venkataramanab
