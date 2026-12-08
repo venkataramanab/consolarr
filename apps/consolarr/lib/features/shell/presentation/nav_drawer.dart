@@ -117,8 +117,15 @@ class NavDrawerProfileFooter extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final active = ref.watch(activeProfileProvider);
+    // The drawer's own route, found while it is certain to be this one. Not
+    // `pop()`: whatever sits on top of the navigator by the time the footer
+    // closes the drawer (a switch is asynchronous) is not the drawer.
+    final drawerRoute = ModalRoute.of(context);
+    final navigator = Navigator.of(context);
     void closeDrawer() {
-      if (context.mounted) Navigator.of(context).pop();
+      if (drawerRoute != null && drawerRoute.isActive) {
+        navigator.removeRoute(drawerRoute);
+      }
     }
 
     return Column(

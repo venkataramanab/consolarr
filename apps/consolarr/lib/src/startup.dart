@@ -42,22 +42,27 @@ String? startupProfileToSwitchTo({
 ///     becomes the active server of its kind. Servers of other profiles are
 ///     never considered.
 ///
-/// Returns early, touching nothing more, as soon as [alive] says the app is
-/// gone or the app locked again (checked after every `await`). Never throws:
-/// a failed launch step leaves the app on its dashboard.
-Future<void> runStartup(
+/// Stops, touching nothing more, as soon as [alive] says the app is gone or
+/// the app locked again (checked after every `await`). Returns `false` only
+/// when it stopped because of the lock, so the caller runs it again at the
+/// next unlock; every other end (done, nothing to do, app gone, a failed
+/// step) returns `true`. Never throws: a failed launch step leaves the app on
+/// its dashboard.
+Future<bool> runStartup(
   ProviderContainer ref, {
   required bool Function() alive,
 }) async {
   bool ok() => alive() && !ref.read(appLockedProvider);
+  // Stopped early: only a lock that came back on is worth running again.
+  bool stopped() => alive() && ref.read(appLockedProvider) ? false : true;
   try {
     final repo = ref.read(connectionProfileRepositoryProvider);
     final mode = await repo.watchStartupMode().first;
-    if (!ok()) return;
+    if (!ok()) return stopped();
     final profiles = await repo.loadAll();
-    if (!ok()) return;
+    if (!ok()) return stopped();
     final active = await repo.loadActive();
-    if (!ok()) return;
+    if (!ok()) return stopped();
     final target = startupProfileToSwitchTo(
       mode: mode,
       profiles: profiles,
@@ -67,29 +72,30 @@ Future<void> runStartup(
       await ref
           .read(profileSwitcherProvider)
           .switchTo(target, source: ProfileSwitchSourceParam.startup);
-      if (!ok()) return;
+      if (!ok()) return stopped();
     }
 
     final servers = await ref.read(serverRepositoryProvider).watchAll().first;
-    if (!ok()) return;
+    if (!ok()) return stopped();
     for (final entry in servers) {
       if (!entry.isStartup) continue;
       final kind = entry.profile.kind;
       final route = routeForKind(kind);
-      if (route == null) return;
+      if (route == null) return true;
       await ref
           .read(serverRepositoryProvider)
           .setActive(kind, entry.profile.id);
-      if (!ok()) return;
+      if (!ok()) return stopped();
       if (route == torrentsRoute) {
         await TorrentsPrefs(ref.read(databaseProvider))
             .writeLiveSelectedKind(kind);
-        if (!ok()) return;
+        if (!ok()) return stopped();
       }
       ref.read(routerProvider).go(route);
-      return;
+      return true;
     }
   } on Object {
     // A launch step must never break the app: it stays on the dashboard.
   }
+  return true;
 }

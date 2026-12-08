@@ -23,8 +23,26 @@ class ConsolarrApp extends ConsumerStatefulWidget {
 }
 
 class _ConsolarrAppState extends ConsumerState<ConsolarrApp> {
-  /// The launch work (startup profile and server) runs once per app start.
+  /// The launch work (startup profile and server) completed this launch.
   bool _startupRan = false;
+
+  /// The launch work is running: an unlock meanwhile must not start it twice.
+  bool _startupRunning = false;
+
+  /// Marks the launch work done only when it completed: if the lock came back
+  /// on during its reads it runs again at the next unlock.
+  Future<void> _runStartup(ProviderContainer container) async {
+    try {
+      _startupRan = await runStartup(container, alive: () => mounted);
+    } finally {
+      _startupRunning = false;
+    }
+    // Unlocked again while the stopped run was still returning: run again.
+    if (mounted && !_startupRan && ref.read(startupReadyProvider)) {
+      _startupRunning = true;
+      unawaited(_runStartup(container));
+    }
+  }
 
   @override
   void initState() {
@@ -48,11 +66,9 @@ class _ConsolarrAppState extends ConsumerState<ConsolarrApp> {
     // Startup profile and server: only after the first frame and, with the
     // app lock on, only once it is unlocked.
     ref.listen<bool>(startupReadyProvider, (_, ready) {
-      if (!ready || _startupRan) return;
-      _startupRan = true;
-      unawaited(
-        runStartup(ProviderScope.containerOf(context), alive: () => mounted),
-      );
+      if (!ready || _startupRan || _startupRunning) return;
+      _startupRunning = true;
+      unawaited(_runStartup(ProviderScope.containerOf(context)));
     });
     final themes = ref.watch(appThemesProvider);
     return MaterialApp.router(

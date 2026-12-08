@@ -230,6 +230,46 @@ void main() {
     });
   });
 
+  group('the lock comes back on during startup', () {
+    testWidgets('startup runs again at the next unlock, applied once', (
+      tester,
+    ) async {
+      late String workId;
+      await launch(tester, (c) async {
+        workId = await addProfileTo(c, 'Work');
+        await c
+            .read(connectionProfileRepositoryProvider)
+            .setStartupMode(FixedProfile(workId));
+        // The startup server belongs to the profile that startup switches to.
+        await c.read(connectionProfileRepositoryProvider).setActive(workId);
+        final id = (await addServerTo(c, 'sonarr')).profile.id;
+        await c.read(serverRepositoryProvider).setStartup(id);
+        await c
+            .read(connectionProfileRepositoryProvider)
+            .setActive(defaultProfileId);
+      });
+      final flag = env.containerOf(tester).read(lockFlagProvider.notifier);
+      // The app is backgrounded right after the profile switch completed.
+      env.navigator.onRoot = () => flag.lock(on: true);
+      await _pumpAll(tester);
+      expect(await env.activeId(), workId, reason: 'the switch was applied');
+      expect(where(), '/', reason: 'locked before the server was opened');
+
+      env.navigator.onRoot = null;
+      flag.lock(on: false);
+      await _pumpAll(tester);
+      expect(where(), '/sonarr', reason: 'the next unlock finished startup');
+      expect(env.navigator.roots, 1, reason: 'the switch ran exactly once');
+
+      // Later lock cycles do not run startup a third time.
+      flag.lock(on: true);
+      await tester.pump();
+      flag.lock(on: false);
+      await _pumpAll(tester);
+      expect(env.navigator.roots, 1);
+    });
+  });
+
   group('no read before the first frame', () {
     testWidgets('the startup work creates its providers only afterwards', (
       tester,
