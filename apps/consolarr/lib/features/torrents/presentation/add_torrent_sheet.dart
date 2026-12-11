@@ -218,7 +218,13 @@ class _AddTorrentSheetState extends ConsumerState<AddTorrentSheet> {
             ),
             const SizedBox(height: ConsolarrSpacing.sm),
             Center(
-              child: Text(l10n.torAddOr, style: theme.textTheme.bodySmall),
+              // Secondary ink: tertiary falls under 4.5:1 on the dark sheet.
+              child: Text(
+                l10n.torAddOr,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: context.roles.textSecondary,
+                ),
+              ),
             ),
             const SizedBox(height: ConsolarrSpacing.sm),
             OutlinedButton.icon(
