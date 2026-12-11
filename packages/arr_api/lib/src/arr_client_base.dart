@@ -127,23 +127,43 @@ abstract class ArrClientBase implements ArrApi {
     return null;
   }
 
-  /// The poster of embedded media (a history record's series or movie), whose
-  /// image URLs the server leaves as the metadata source's absolute address
-  /// (only its library endpoints get local `/MediaCover/` paths).
+  /// The artwork of embedded media (a history record's series or movie, a
+  /// calendar entry), whose image URLs the server leaves as the metadata
+  /// source's absolute address (only its library endpoints get local
+  /// `/MediaCover/` paths).
   ///
-  /// A server-relative poster is mapped as [artworkUriFor] does. Without one,
-  /// the server's own API route `api/v3/mediacover/{mediaId}/poster.jpg` is
-  /// built from [mediaId] (same host, same base path, same API-key header).
-  /// Without a positive id, the other artwork types of [artworkUriFor] are
-  /// tried. An absolute address is never returned.
+  /// An item without any poster, cover, banner or fanart entry gives `null`
+  /// (no request at all). A server-relative image is mapped as
+  /// [artworkUriFor] does. Otherwise, when [mediaId] is positive, the server's
+  /// own API route `api/v3/mediacover/{mediaId}/{type}.jpg` is built for the
+  /// first type present in the order poster, cover, banner, fanart (same
+  /// host, same base path, same API-key header). An absolute address is never
+  /// returned or read.
   Uri? posterUriFor(List<ArrImage> images, int? mediaId) {
-    final exact = _artworkUriOfType(images, ArrImageType.poster);
-    if (exact != null) return exact;
-    if (mediaId != null && mediaId > 0) {
-      return uri('api/v3/mediacover/$mediaId/poster.jpg');
+    final relative = artworkUriFor(images, ArrImageType.poster);
+    if (relative != null) return relative;
+    if (mediaId == null || mediaId <= 0) return null;
+    for (final type in _embeddedOrder) {
+      if (images.any((image) => image.type == type)) {
+        // One literal per file name, so the route words stay visible to the
+        // log vocabulary scan.
+        return switch (type) {
+          ArrImageType.cover => uri('api/v3/mediacover/$mediaId/cover.jpg'),
+          ArrImageType.banner => uri('api/v3/mediacover/$mediaId/banner.jpg'),
+          ArrImageType.fanart => uri('api/v3/mediacover/$mediaId/fanart.jpg'),
+          _ => uri('api/v3/mediacover/$mediaId/poster.jpg'),
+        };
+      }
     }
-    return artworkUriFor(images, ArrImageType.poster);
+    return null;
   }
+
+  static const _embeddedOrder = [
+    ArrImageType.poster,
+    ArrImageType.cover,
+    ArrImageType.banner,
+    ArrImageType.fanart,
+  ];
 
   static const _posterFallbacks = [
     ArrImageType.cover,

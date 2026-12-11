@@ -125,6 +125,37 @@ class QbitAdd(unittest.TestCase):
             with self.subTest(answer=answer), self.assertRaises(SystemExit):
                 self.run_seed(answer)
 
+    def test_accepts_the_qbit51_json_answer(self):
+        ok = b'{"success_count":1,"failure_count":0,"pending_count":0,"added_torrent_ids":["x"]}'
+        pending = b'{"success_count":0,"failure_count":0,"pending_count":1,"added_torrent_ids":[]}'
+        for body in (ok, pending, b'{"failure_count":0,"added_torrent_ids":[]}'):
+            with self.subTest(body=body):
+                self.run_seed((200, body))
+
+    def test_rejects_the_qbit51_json_failure(self):
+        failed = b'{"success_count":0,"failure_count":1,"pending_count":0,"added_torrent_ids":[]}'
+        partial = b'{"success_count":1,"failure_count":2,"added_torrent_ids":["x"]}'
+        for body in (failed, partial, b"{}", b'{"added_torrent_ids":[]}'):
+            with self.subTest(body=body), self.assertRaises(SystemExit):
+                self.run_seed((200, body))
+
+    def test_rejects_malformed_or_oversized_json(self):
+        big = b'{"failure_count":0,"pad":"' + b"x" * 70000 + b'"}'
+        bodies = (b'{"added_torrent_ids":[', b"[]", b'{"failure_count":"0"}',
+                  b'{"failure_count":true}', b'{"failure_count":-1}', big)
+        for body in bodies:
+            with self.subTest(body=body[:40]), self.assertRaises(SystemExit):
+                self.run_seed((200, body))
+
+    def test_add_diagnostic_keeps_the_body_cap_and_no_credentials(self):
+        body = b'{"failure_count":1,"added_torrent_ids":["' + b"y" * 200 + b'"]}'
+        with self.assertRaises(SystemExit) as raised:
+            self.run_seed((200, body))
+        message = str(raised.exception)
+        self.assertIn("password length 10", message)
+        self.assertNotIn("hunter-two", message)
+        self.assertNotIn("y" * 100, message)
+
 
 if __name__ == "__main__":
     unittest.main()

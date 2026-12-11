@@ -2,6 +2,7 @@
 
 import 'dart:convert';
 import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:core/core.dart';
 import 'package:dio/dio.dart';
@@ -62,6 +63,131 @@ QBittorrentClient _client(
 
 void main() {
   qbittorrentActionTests();
+  group('add result (torrents/add answers)', () {
+    // 4.x and 5.0 answer `Ok.`/`Fails.`; 5.1 answers a JSON object with
+    // success_count, failure_count, pending_count and added_torrent_ids.
+    const magnet =
+        'magnet:?xt=urn:btih:0000000000000000000000000000000000000000';
+    final bytes = Uint8List.fromList(const [100, 101, 102]);
+
+    Future<List<Result<void>>> both(String answer) async {
+      final a = _server(data: {'torrents/add': answer});
+      final c = _client(a);
+      return [
+        await c.addMagnetOrUrl(magnet),
+        await c.addFile(bytes, fileName: 'example.torrent'),
+      ];
+    }
+
+    Future<void> expectAccepted(String answer) async {
+      for (final r in await both(answer)) {
+        expect(r.isOk, isTrue, reason: 'answer: ${answer.length} chars');
+      }
+    }
+
+    Future<void> expectRefused(String answer, ErrorCategory category) async {
+      for (final r in await both(answer)) {
+        expect(r.errorOrNull?.category, category);
+        // closed words only: never the body, an id or the magnet link
+        final detail = r.errorOrNull?.debugDetail ?? '';
+        expect(detail, isNot(contains('magnet')));
+        expect(detail, isNot(contains('added_torrent_ids')));
+      }
+    }
+
+    test('Ok. and an empty body are success (4.x, 5.0)', () async {
+      await expectAccepted('Ok.');
+      await expectAccepted('');
+      await expectAccepted('  Ok.\n');
+    });
+
+    test('Fails. is refused', () async {
+      await expectRefused('Fails.', ErrorCategory.serverError);
+    });
+
+    test('JSON with failure_count 0 and added ids is success (5.1)', () async {
+      await expectAccepted(
+        '{"success_count":1,"failure_count":0,"pending_count":0,'
+        '"added_torrent_ids":["${'a' * 40}"]}',
+      );
+    });
+
+    test('JSON with failure_count above 0 is refused', () async {
+      await expectRefused(
+        '{"success_count":0,"failure_count":1,"pending_count":0,'
+        '"added_torrent_ids":[]}',
+        ErrorCategory.serverError,
+      );
+      // a partial failure counts as refused too
+      await expectRefused(
+        '{"success_count":1,"failure_count":2,"pending_count":0,'
+        '"added_torrent_ids":["${'a' * 40}"]}',
+        ErrorCategory.serverError,
+      );
+    });
+
+    test(
+      'failure_count 0 with no ids is success: the add is pending',
+      () async {
+        // Upstream answers 409 when nothing was added and nothing is pending,
+        // so a 200 with no ids is a magnet link still resolving its metadata.
+        await expectAccepted(
+          '{"success_count":0,"failure_count":0,"pending_count":1,'
+          '"added_torrent_ids":[]}',
+        );
+        await expectAccepted('{"failure_count":0,"added_torrent_ids":[]}');
+      },
+    );
+
+    test(
+      'without failure_count, success needs an id or a pending add',
+      () async {
+        await expectAccepted('{"added_torrent_ids":["${'b' * 40}"]}');
+        await expectAccepted('{"pending_count":2}');
+        await expectRefused('{}', ErrorCategory.serverError);
+        await expectRefused(
+          '{"added_torrent_ids":[]}',
+          ErrorCategory.serverError,
+        );
+      },
+    );
+
+    test(
+      'malformed JSON, wrong shapes and wrong types are parse errors',
+      () async {
+        for (final body in [
+          '{"added_torrent_ids":[',
+          '{"failure_count',
+          '[]',
+          '{"failure_count":"0"}',
+          '{"failure_count":-1}',
+          '{"failure_count":0,"added_torrent_ids":"x"}',
+        ]) {
+          await expectRefused(body, ErrorCategory.parseError);
+        }
+      },
+    );
+
+    test('a body over 64 KB is malformed, even if it looks fine', () async {
+      final big =
+          '{"failure_count":0,"added_torrent_ids":[],"pad":"${'x' * 70000}"}';
+      await expectRefused(big, ErrorCategory.parseError);
+    });
+
+    test(
+      'the fake can fail: a missing route is not reported as success',
+      () async {
+        final a = FakeAdapter(
+          (o) => o.uri.path.endsWith('/auth/login')
+              ? _loginOk()
+              : FakeAdapter.reply('Forbidden', status: 500),
+        );
+        final r = await _client(a).addMagnetOrUrl(magnet);
+        expect(r.isErr, isTrue);
+      },
+    );
+  });
+
   group('login and session', () {
     test('logs in once, then sends the cookie, Referer and Origin', () async {
       final a = _server(data: {'app/version': 'v4.6.3'});

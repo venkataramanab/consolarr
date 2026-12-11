@@ -289,15 +289,62 @@ class QBittorrentClient implements TorrentClient {
     if (o.paused) ...{'paused': 'true', 'stopped': 'true'},
   };
 
+  /// The longest `torrents/add` answer that is parsed. Real answers are a few
+  /// hundred bytes; anything larger is treated as malformed.
+  static const _maxAddAnswerLength = 64 * 1024;
+
+  /// Checks the answer of `torrents/add`.
+  ///
+  /// `Ok.` or an empty body (4.x, 5.0) is success and `Fails.` is a refusal.
+  /// 5.1 answers a JSON object with `success_count`, `failure_count`,
+  /// `pending_count` and `added_torrent_ids`: it is success when
+  /// `failure_count` is 0 (no ids is fine, a magnet link may still be
+  /// resolving; the server answers 409 when nothing was added or is pending),
+  /// or, without `failure_count`, when an id was added or an add is pending.
+  /// `failure_count` above 0 is a refusal. Anything unreadable is a
+  /// [FormatException] (a `parse_error`). The body, ids and links are never
+  /// put in an error. The tiny body is decoded on the calling isolate.
   void _expectOk(String body) {
-    // qBittorrent answers "Ok." or "Fails." (v4); empty on newer versions.
-    if (body.trim() == 'Fails.') {
-      throw const AppError(
-        ErrorCategory.serverError,
-        debugDetail: 'the server refused the torrent',
-      );
+    final text = body.trim();
+    if (text == 'Fails.') throw _refused();
+    if (!text.startsWith('{') && !text.startsWith('[')) return;
+    if (text.length > _maxAddAnswerLength) {
+      throw const FormatException('add answer too large');
     }
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(text);
+    } on FormatException {
+      throw const FormatException('add answer is not valid JSON');
+    }
+    if (decoded is! Map<String, Object?>) {
+      throw const FormatException('add answer is not an object');
+    }
+    final failures = _count(decoded['failure_count']);
+    final pending = _count(decoded['pending_count']);
+    final ids = decoded['added_torrent_ids'];
+    if (ids != null && ids is! List<Object?>) {
+      throw const FormatException('add answer has bad ids');
+    }
+    if (failures != null) {
+      if (failures > 0) throw _refused();
+      return;
+    }
+    final added = ids is List<Object?> && ids.isNotEmpty;
+    if (!added && (pending ?? 0) <= 0) throw _refused();
   }
+
+  /// A non-negative count of an add answer, `null` when absent.
+  static int? _count(Object? value) {
+    if (value == null) return null;
+    if (value is int && value >= 0) return value;
+    throw const FormatException('add answer has a bad count');
+  }
+
+  AppError _refused() => const AppError(
+    ErrorCategory.serverError,
+    debugDetail: 'the server refused the torrent',
+  );
 
   @override
   Future<Result<void>> addMagnetOrUrl(

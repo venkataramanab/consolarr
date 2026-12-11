@@ -157,6 +157,49 @@ def qbit_login(base, user, password):
     return opener
 
 
+MAX_ADD_ANSWER = 64 * 1024
+
+
+def _count(value):
+    """A non-negative integer count (a bool is not one), or None when absent;
+    anything else raises ValueError."""
+    if value is None:
+        return None
+    if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+        return value
+    raise ValueError("bad count")
+
+
+def add_succeeded(status, answer):
+    """Whether a `torrents/add` answer means the torrent was added: 200 with
+    `Ok.` or nothing (4.x, 5.0), or (5.1) a JSON object whose `failure_count`
+    is 0. Without `failure_count` it needs an added id or a pending add. Bodies
+    that are not an object, are malformed or exceed 64 KB are failures. The
+    same rule as the app's `_expectOk`."""
+    if status != 200:
+        return False
+    if answer in (b"Ok.", b""):
+        return True
+    if answer == b"Fails." or not answer.startswith((b"{", b"[")):
+        return False
+    if len(answer) > MAX_ADD_ANSWER:
+        return False
+    try:
+        data = json.loads(answer)
+        if not isinstance(data, dict):
+            return False
+        failures = _count(data.get("failure_count"))
+        pending = _count(data.get("pending_count")) or 0
+        ids = data.get("added_torrent_ids")
+        if ids is not None and not isinstance(ids, list):
+            return False
+    except ValueError:
+        return False
+    if failures is not None:
+        return failures == 0
+    return bool(ids) or pending > 0
+
+
 def seed_qbit(user, password, base=QBIT):
     opener = qbit_login(base, user, password)
     boundary, body = multipart(
@@ -168,14 +211,14 @@ def seed_qbit(user, password, base=QBIT):
         data=body,
         headers={"Content-Type": f"multipart/form-data; boundary={boundary}", "Referer": base},
     )
-    # Both major versions answer 200 `Ok.` on success and 200 `Fails.` when the
-    # torrent is rejected; an empty 200 is tolerated, anything else is not.
+    # 4.x and 5.0 answer 200 `Ok.` (or nothing); 200 `Fails.` is a rejection.
+    # 5.1 answers a JSON object, see `add_succeeded`.
     try:
         with opener.open(add, timeout=30) as resp:
             status, answer = resp.status, resp.read().strip()
     except urllib.error.HTTPError as err:
         sys.exit(qbit_diag("torrents/add", err.code, err.read().strip(), user, password))
-    if status != 200 or answer not in (b"Ok.", b""):
+    if not add_succeeded(status, answer):
         sys.exit(qbit_diag("torrents/add", status, answer, user, password))
     time.sleep(2)
 

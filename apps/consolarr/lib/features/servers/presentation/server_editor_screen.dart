@@ -38,7 +38,6 @@ class _ServerEditorScreenState extends ConsumerState<ServerEditorScreen> {
   bool _loading = true;
   bool _saving = false;
   bool _discarding = false;
-  bool _saved = false;
   AppError? _saveError;
 
   @override
@@ -80,32 +79,34 @@ class _ServerEditorScreenState extends ConsumerState<ServerEditorScreen> {
       _saving = true;
       _saveError = null;
     });
-    final repo = ref.read(serverRepositoryProvider);
-    final existing = c.existing;
-    final stored = existing == null || c.originChanged
-        ? ServerCredentials.empty
-        : await repo.loadCredentials(existing.profile);
-    final result = await repo.save(c.toDraft(storedHeaders: stored.headers));
-    if (!mounted) return;
-    switch (result) {
-      case Ok():
-        c.markSaved();
-        ref.invalidate(serversProvider);
-        // `markSaved` does not notify, so the `PopScope` below still holds the
-        // pre-save `canPop: false` until the next frame. Allow the pop and let
-        // that frame build before popping.
-        setState(() {
-          _saving = false;
-          _saved = true;
-        });
-        await WidgetsBinding.instance.endOfFrame;
-        if (!mounted) return;
-        await Navigator.of(context).maybePop();
-      case Err(:final error):
-        setState(() {
-          _saving = false;
-          _saveError = error;
-        });
+    try {
+      final repo = ref.read(serverRepositoryProvider);
+      final existing = c.existing;
+      final stored = existing == null || c.originChanged
+          ? ServerCredentials.empty
+          : await repo.loadCredentials(existing.profile);
+      if (!mounted) return;
+      final result = await repo.save(c.toDraft(storedHeaders: stored.headers));
+      if (!mounted) return;
+      switch (result) {
+        case Ok():
+          c.markSaved();
+          ref.invalidate(serversProvider);
+          // `markSaved` does not notify, so the `PopScope` below still holds
+          // the pre-save `canPop: false` until the next frame. Rebuild, let
+          // that frame finish and only then pop. `_saving` stays true all the
+          // while, so a second tap cannot save the server again.
+          setState(() {});
+          await WidgetsBinding.instance.endOfFrame;
+          if (!mounted) return;
+          await Navigator.of(context).maybePop();
+        case Err(:final error):
+          setState(() => _saveError = error);
+      }
+    } finally {
+      // Save is enabled again once the pop has happened (the widget is gone
+      // then) or did not happen, or the save failed.
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -128,9 +129,10 @@ class _ServerEditorScreenState extends ConsumerState<ServerEditorScreen> {
         ],
       ),
     );
+    if (!mounted) return;
     if (discard ?? false) {
       setState(() => _discarding = true);
-      if (mounted) await Navigator.of(context).maybePop();
+      await Navigator.of(context).maybePop();
     }
   }
 
@@ -158,7 +160,7 @@ class _ServerEditorScreenState extends ConsumerState<ServerEditorScreen> {
       child: ListenableBuilder(
         listenable: c,
         builder: (context, _) => PopScope(
-          canPop: _discarding || _saved || !c.isDirty,
+          canPop: _discarding || !c.isDirty,
           onPopInvokedWithResult: (didPop, _) {
             if (!didPop) _confirmDiscard();
           },

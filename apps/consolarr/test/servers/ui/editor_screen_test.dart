@@ -627,6 +627,43 @@ void main() {
       expect(h.repo.saved, isEmpty);
     });
 
+    for (final pumps in [0, 1, 2, 3]) {
+      testWidgets('two Save taps in a row on a new server save it once '
+          '(second tap after $pumps frames)', (tester) async {
+        final h = UiHarness();
+        await openEditor(tester, h);
+        await _fillValid(tester);
+        final save = find.text('Save');
+        await tester.tap(save);
+        for (var i = 0; i < pumps; i++) {
+          await tester.pump();
+        }
+        await tester.tap(save, warnIfMissed: false);
+        await tester.pumpAndSettle();
+        expect(h.repo.saved, hasLength(1));
+        expect(h.repo.entries, hasLength(1));
+        expect(find.text('Add server'), findsNothing);
+      });
+    }
+
+    testWidgets('after a failed save, back with edits still asks', (
+      tester,
+    ) async {
+      final h = UiHarness();
+      h.repo.saveError = const AppError(
+        ErrorCategory.parseError,
+        debugDetail: 'invalid address',
+      );
+      await openEditor(tester, h);
+      await _fillValid(tester);
+      await _tap(tester, find.text('Save'));
+      expect(find.text("Couldn't save the server"), findsOneWidget);
+      unawaited(tester.binding.handlePopRoute());
+      await tester.pumpAndSettle();
+      expect(find.text('Discard changes?'), findsOneWidget);
+      expect(find.text('Add server'), findsOneWidget);
+    });
+
     testWidgets('a failed save stays open with the error and does not ask', (
       tester,
     ) async {

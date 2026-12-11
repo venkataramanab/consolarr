@@ -2,7 +2,7 @@
 name: consolarr_play
 description: Consolarr Play Store entry point. The only app allowed to add telemetry SDKs.
 publish_to: none
-version: 0.2.1+5
+version: 0.2.2+6
 resolution: workspace
 
 environment:
