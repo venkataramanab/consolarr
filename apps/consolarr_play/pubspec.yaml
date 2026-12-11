@@ -17,7 +17,7 @@ dependencies:
   observability:
 
 dev_dependencies:
-  material_ui: ^1.11.1
+  material_ui: ^1.13.0
   flutter_test:
     sdk: flutter
   integration_test:

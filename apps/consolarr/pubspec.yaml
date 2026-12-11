@@ -9,7 +9,7 @@ environment:
   sdk: ^3.14.0
 
 dependencies:
-  material_ui: ^1.11.1
+  material_ui: ^1.13.0
   design_system:
   flutter:
     sdk: flutter
