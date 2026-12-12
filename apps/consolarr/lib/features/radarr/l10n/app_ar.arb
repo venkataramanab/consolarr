@@ -32,6 +32,18 @@
   "@radarrTabMissing": {
     "description": "Label of the Radarr bottom bar section that shows missing and upcoming movies."
   },
+  "radarrCalendarTitle": "التقويم",
+  "@radarrCalendarTitle": {
+    "description": "Top bar title of the Radarr Calendar section."
+  },
+  "radarrQueueTitle": "الطابور",
+  "@radarrQueueTitle": {
+    "description": "Top bar title of the Radarr Queue section (active downloads)."
+  },
+  "radarrMissingTitle": "المفقودة",
+  "@radarrMissingTitle": {
+    "description": "Top bar title of the Radarr Missing section (missing and upcoming movies)."
+  },
   "radarrLoadingLabel": "جارٍ تحميل الأفلام",
   "@radarrLoadingLabel": {
     "description": "Accessible label of the skeleton shown while Radarr data loads."
