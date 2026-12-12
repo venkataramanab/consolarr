@@ -1190,5 +1190,65 @@
   "radarrAddFailed": "تعذّرت إضافة الفيلم.",
   "@radarrAddFailed": {
     "description": "Message when adding fails; the reason follows."
+  },
+  "radarrMovieMenu": "إجراءات أخرى",
+  "@radarrMovieMenu": {
+    "description": "Tooltip of the overflow menu on the movie detail screen."
+  },
+  "radarrDeleteMovie": "حذف الفيلم",
+  "@radarrDeleteMovie": {
+    "description": "Overflow menu item that starts deleting the movie from Radarr."
+  },
+  "radarrDeleteMovieTitle": "حذف \u2068{title}\u2069؟",
+  "@radarrDeleteMovieTitle": {
+    "description": "Title of the dialog that confirms deleting a movie.",
+    "placeholders": {
+      "title": {
+        "type": "String",
+        "description": "The movie's title."
+      }
+    }
+  },
+  "radarrDeleteMovieBody": "تتم إزالة الفيلم من Radarr.",
+  "@radarrDeleteMovieBody": {
+    "description": "Body of the delete movie dialog. Radarr is a product name; do not translate it."
+  },
+  "radarrDeleteMovieFiles": "حذف ملفات الفيلم أيضًا",
+  "@radarrDeleteMovieFiles": {
+    "description": "Checkbox in the delete movie dialog, off by default."
+  },
+  "radarrDeleteMovieFilesDetail": "يحذف مجلد الفيلم وكل ما فيه من القرص. لا يمكن التراجع عن ذلك.",
+  "@radarrDeleteMovieFilesDetail": {
+    "description": "What the delete-files checkbox does."
+  },
+  "radarrDeleteMovieExclusion": "منع إضافته مرة أخرى",
+  "@radarrDeleteMovieExclusion": {
+    "description": "Checkbox in the delete movie dialog that adds an import list exclusion; off by default."
+  },
+  "radarrDeleteMovieExclusionDetail": "يضيف استثناءً من قوائم الاستيراد، فلا تضيف القوائم هذا الفيلم مرة أخرى.",
+  "@radarrDeleteMovieExclusionDetail": {
+    "description": "What the exclusion checkbox does."
+  },
+  "radarrDeleteMovieConfirm": "حذف",
+  "@radarrDeleteMovieConfirm": {
+    "description": "Button that deletes the movie, drawn in the error colour."
+  },
+  "radarrDeletingMovie": "جارٍ الحذف…",
+  "@radarrDeletingMovie": {
+    "description": "Shown in the delete movie dialog while the server deletes the movie."
+  },
+  "radarrDeleteMovieFailed": "تعذّر حذف الفيلم.",
+  "@radarrDeleteMovieFailed": {
+    "description": "Shown in the delete movie dialog when deleting fails; the reason follows."
+  },
+  "radarrMovieDeleted": "تم حذف \u2068{title}\u2069",
+  "@radarrMovieDeleted": {
+    "description": "Snackbar after a movie was deleted.",
+    "placeholders": {
+      "title": {
+        "type": "String",
+        "description": "The movie's title."
+      }
+    }
   }
 }
