@@ -293,24 +293,14 @@ class _PinSectionState extends ConsumerState<PinSection> {
 
   Future<void> _remove(CertificateFingerprint pinned) async {
     final l10n = context.l10n;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.serverPinRemoveTitle),
-        content: Text(l10n.serverPinRemoveBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l10n.serversCancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(l10n.serverPinRemoveConfirm),
-          ),
-        ],
-      ),
+    final confirmed = await showConfirmDialog(
+      context,
+      title: l10n.serverPinRemoveTitle,
+      message: l10n.serverPinRemoveBody,
+      cancelLabel: l10n.serversCancel,
+      confirmLabel: l10n.serverPinRemoveConfirm,
     );
-    if (!(confirmed ?? false) || !mounted) return;
+    if (!confirmed || !mounted) return;
     // Directly after the user's explicit confirmation of this exact removal.
     await ref
         .read(pinStoreProvider)

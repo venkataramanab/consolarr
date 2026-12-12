@@ -7,6 +7,7 @@ export 'src/blur_levels.dart';
 export 'src/busy_indicator.dart';
 export 'src/certificate_trust_sheet.dart';
 export 'src/color_roles.dart';
+export 'src/confirm_dialog.dart';
 export 'src/contrast.dart';
 export 'src/effects.dart';
 export 'src/floating_nav_bar.dart';

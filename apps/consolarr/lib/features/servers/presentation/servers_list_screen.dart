@@ -262,24 +262,14 @@ class _ServerRow extends ConsumerWidget {
   Future<void> _delete(BuildContext context, WidgetRef ref) async {
     final l10n = context.l10n;
     final name = entry.profile.name;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.serverDeleteTitle(name)),
-        content: Text(l10n.serverDeleteBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(l10n.serversCancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(l10n.serverDeleteConfirm),
-          ),
-        ],
-      ),
+    final confirmed = await showConfirmDialog(
+      context,
+      title: l10n.serverDeleteTitle(name),
+      message: l10n.serverDeleteBody,
+      cancelLabel: l10n.serversCancel,
+      confirmLabel: l10n.serverDeleteConfirm,
     );
-    if (confirmed ?? false) {
+    if (confirmed) {
       await ref.read(serverRepositoryProvider).delete(entry.profile.id);
     }
   }

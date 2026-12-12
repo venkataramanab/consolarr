@@ -12,6 +12,7 @@ import 'package:consolarr/src/providers.dart';
 import 'package:core/core.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:material_ui/material_ui.dart';
 import 'package:observability/observability.dart';
@@ -298,4 +299,22 @@ class UiHarness {
       ConsolarrEffectsScope(reduceMotion: true, child: home),
     ),
   );
+}
+
+/// F20: a destructive confirm starts on Cancel and shows its action in the
+/// error colour.
+void expectDestructiveConfirm(WidgetTester tester, String action) {
+  expect(find.byType(ConfirmDialog), findsOneWidget);
+  final cancel = find.descendant(
+    of: find.byType(ConfirmDialog),
+    matching: find.text('Cancel'),
+  );
+  expect(Focus.of(tester.element(cancel)).hasFocus, isTrue);
+  final confirm = tester.element(
+    find.descendant(
+      of: find.byType(ConfirmDialog),
+      matching: find.text(action),
+    ),
+  );
+  expect(DefaultTextStyle.of(confirm).style.color, confirm.roles.error);
 }

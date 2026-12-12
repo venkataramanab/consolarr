@@ -291,6 +291,7 @@ void main() {
         expect(find.text(fp.display), findsOneWidget);
         await _tap(tester, find.text('Remove trusted certificate'));
         expect(await h.pins.read(key), isNotNull, reason: 'needs confirmation');
+        expectDestructiveConfirm(tester, 'Remove');
         await tester.tap(
           find.descendant(
             of: find.byType(AlertDialog),
