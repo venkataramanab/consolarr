@@ -68,6 +68,12 @@ mechanical follow-up. Do not add further cross-feature imports.
   (unreachable, timeout, 5xx, not found, parse, too large) may fall back to
   cached or last-good data. `auth_failed`, `unsupported_version` and every TLS
   category are shown as such, never hidden behind old data.
+* **Checking on open (Radarr):** data loaded earlier is only marked offline
+  by its next load, so a screen that shows it calls
+  `SnapshotNotifier.checkReachable()` when it opens and when it becomes
+  visible again (`PollVisibility`, after the first frame): one status call, no
+  reload. Unreachable marks the shown snapshot offline (banner, writes off);
+  reachable while offline, or a failure that may not fall back, reloads.
 * **Per-row tolerance:** list parsers use `parseRowsTolerant` / `parseArrList`:
   malformed rows are skipped and only their *count* is logged (clients take an
   `onRowsSkipped` callback); a payload where no row parses is `parse_error`.
