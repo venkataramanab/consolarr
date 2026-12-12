@@ -15,15 +15,19 @@ class CastEntry {
   final ImageProvider? photo;
 }
 
-/// Width of one card and size of the round photo.
+/// Width of one card at the default text size, and size of the round photo.
+/// The card widens with the system text scale (up to [_maxCardScale]) so an
+/// ordinary name is not cut mid-word at large text.
 const _cardWidth = 96.0;
+const _maxCardScale = 2.0;
 const _photoSize = 72.0;
 
 /// A horizontally scrolling row of cast members: round photo (a placeholder
 /// icon when there is none, or when it fails to load), name and role.
 ///
-/// Photos are decoded at display size. The row's height follows the text
-/// scale, so large text wraps instead of overflowing.
+/// Photos are decoded at display size. The row's height and the cards'
+/// width follow the text scale: a name or role takes at most two lines and
+/// ends in an ellipsis instead of being clipped.
 class CastRow extends StatelessWidget {
   const CastRow({required this.entries, super.key});
 
@@ -36,22 +40,27 @@ class CastRow extends StatelessWidget {
     final lineHeight = scaler.scale((textStyle?.fontSize ?? 12) * 1.5);
     // Photo, gap and up to two lines of name and two of role.
     final height = _photoSize + ConsolarrSpacing.sm + lineHeight * 4;
+    final cardWidth = scaler
+        .scale(_cardWidth)
+        .clamp(_cardWidth, _cardWidth * _maxCardScale);
     return SizedBox(
       height: height,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: entries.length,
         separatorBuilder: (_, _) => const SizedBox(width: ConsolarrSpacing.sm),
-        itemBuilder: (context, i) => _CastCard(entry: entries[i]),
+        itemBuilder: (context, i) =>
+            _CastCard(entry: entries[i], width: cardWidth),
       ),
     );
   }
 }
 
 class _CastCard extends StatelessWidget {
-  const _CastCard({required this.entry});
+  const _CastCard({required this.entry, required this.width});
 
   final CastEntry entry;
+  final double width;
 
   @override
   Widget build(BuildContext context) {
@@ -72,7 +81,7 @@ class _CastCard extends StatelessWidget {
           : l10n.castMemberSemantics(entry.name, role),
       excludeSemantics: true,
       child: SizedBox(
-        width: _cardWidth,
+        width: width,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
