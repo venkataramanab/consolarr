@@ -189,6 +189,58 @@ abstract class SnapshotNotifier<T> extends AsyncNotifier<RadarrState<T>> {
     state = AsyncData(_toState(result));
   }
 
+  /// The check in flight, shared by every caller until it answers.
+  Future<void>? _check;
+
+  /// Asks the server whether it answers, with the cheap status call, when a
+  /// screen opens (RAD-22): no reload while it does.
+  ///
+  /// Unreachable (a `kOfflineFallbackCategories` failure): what is shown is
+  /// marked offline at once, so the banner shows and writes are disabled
+  /// without waiting for the next refresh. Reachable while marked offline,
+  /// or any other failure (auth, TLS, version): a reload, so the screen shows
+  /// fresh data or the failure as such. Does nothing before the first load;
+  /// a reload or server switch meanwhile drops its answer. A call while
+  /// a check runs waits for that check instead of starting another, so a
+  /// caller always returns after an answer.
+  Future<void> checkReachable() {
+    final running = _check;
+    if (running != null) return running;
+    final generation = _generation;
+    final context = _context;
+    final shown = state;
+    if (context == null ||
+        shown is! AsyncData<RadarrState<T>> ||
+        shown.value is! RadarrData<T>) {
+      return Future.value();
+    }
+    final check = _runCheck(context, generation);
+    _check = check;
+    return check.whenComplete(() {
+      if (identical(_check, check)) _check = null;
+    });
+  }
+
+  Future<void> _runCheck(RadarrContext context, int generation) async {
+    final status = await context.api.systemStatus();
+    if (!ref.mounted || generation != _generation) return;
+    final current = state.value;
+    if (current is! RadarrData<T>) return;
+    final error = status.errorOrNull;
+    if (error == null) {
+      if (current.isOffline) await refresh();
+      return;
+    }
+    if (!kOfflineFallbackCategories.contains(error.category)) {
+      await refresh();
+      return;
+    }
+    if (current.isOffline) return;
+    recordApiError(ref.read(breadcrumbsProvider), error);
+    logOfflineFallback(ref.read(loggerProvider), OfflineArea.radarr, error);
+    state = AsyncData(RadarrData(current.snapshot.withOfflineError(error)));
+  }
+
   /// Replaces the shown value after a successful write.
   void replace(T value) {
     final current = state.value;
@@ -479,10 +531,14 @@ Future<VisibleMovies> _computeVisible(
 
 /// Wanted movies of one scope, computed once per library, clock and scope:
 /// rebuilding the list never sorts again.
+///
+/// `null` while no library is known (loading, failed with no cache, no
+/// server): an empty list always means "a library was read and nothing in it
+/// is wanted", never "unknown".
 final wantedMoviesProvider = Provider.autoDispose
-    .family<List<RadarrMovie>, WantedScope>((ref, scope) {
+    .family<List<RadarrMovie>?, WantedScope>((ref, scope) {
       final state = ref.watch(movieLibraryProvider).value;
-      if (state is! RadarrData<List<RadarrMovie>>) return const [];
+      if (state is! RadarrData<List<RadarrMovie>>) return null;
       return wantedMovies(state.value, scope, ref.watch(clockProvider)());
     });
 
