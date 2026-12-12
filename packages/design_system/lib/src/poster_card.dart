@@ -41,8 +41,9 @@ class PosterCard extends StatelessWidget {
     this.aspectRatio = 2 / 3,
     this.selected = false,
     this.semanticsLabel,
+    this.subtitleMaxLines = 1,
     super.key,
-  });
+  }) : assert(subtitleMaxLines > 0);
 
   final String title;
   final String? subtitle;
@@ -59,6 +60,10 @@ class PosterCard extends StatelessWidget {
 
   /// Overrides the default `title, subtitle` announcement.
   final String? semanticsLabel;
+
+  /// Lines the subtitle may take before it ends in an ellipsis. Screen
+  /// readers always hear the whole subtitle.
+  final int subtitleMaxLines;
 
   @override
   Widget build(BuildContext context) {
@@ -121,7 +126,7 @@ class PosterCard extends StatelessWidget {
                         if (subtitle != null)
                           Text(
                             subtitle!,
-                            maxLines: 1,
+                            maxLines: subtitleMaxLines,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: roles.textSecondary,
