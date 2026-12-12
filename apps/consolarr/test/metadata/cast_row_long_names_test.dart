@@ -119,6 +119,7 @@ void main() {
           hasLength(1),
           reason: 'Bartholomew is not broken across lines ($v)',
         );
+        await expectAccessible(tester);
       },
     );
   });
@@ -126,21 +127,25 @@ void main() {
   testWidgets('a name with no spaces breaks onto a second line', (
     tester,
   ) async {
-    const v = HarnessVariant(
-      size: Size(360, 800),
-      textScale: 1,
-      locale: Locale('en'),
-      brightness: Brightness.dark,
+    await pumpMatrix(
+      tester,
+      (v) => harnessApp(v, Scaffold(body: CastRow(entries: entries))),
+      variants: const [
+        HarnessVariant(
+          size: Size(360, 800),
+          textScale: 1,
+          locale: Locale('en'),
+          brightness: Brightness.dark,
+        ),
+      ],
+      verify: (v) async {
+        final p = paragraph(tester, names[1]);
+        // Two lines, not one line cut off mid-word at the card edge.
+        expect(p.size.height, greaterThan(p.preferredLineHeight * 1.5));
+        expect(p.size.width, lessThanOrEqualTo(96));
+        await expectAccessible(tester);
+      },
     );
-    applyVariantView(tester, v);
-    await tester.pumpWidget(
-      harnessApp(v, Scaffold(body: CastRow(entries: entries))),
-    );
-    await tester.pumpAndSettle();
-    final p = paragraph(tester, names[1]);
-    // Two lines, not one line cut off mid-word at the card edge.
-    expect(p.size.height, greaterThan(p.preferredLineHeight * 1.5));
-    expect(p.size.width, lessThanOrEqualTo(96));
   });
 
   testWidgets('nonlinear text scaling (as on Android 14): the card follows the '

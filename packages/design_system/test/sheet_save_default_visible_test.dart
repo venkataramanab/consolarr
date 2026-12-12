@@ -134,6 +134,13 @@ const _short = [
     locale: Locale('en'),
     brightness: Brightness.dark,
   ),
+  // Landscape with large text: the shortest viewport the footer must clear.
+  HarnessVariant(
+    size: Size(640, 360),
+    textScale: 2,
+    locale: Locale('en'),
+    brightness: Brightness.dark,
+  ),
   HarnessVariant(
     size: Size(320, 568),
     textScale: 2,
