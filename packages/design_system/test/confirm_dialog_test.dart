@@ -92,6 +92,14 @@ void main() {
     expect(await result, isFalse);
   });
 
+  testWidgets('Back closes the dialog and resolves false', (tester) async {
+    final result = await _open(tester);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(await result, isFalse);
+    expect(find.byType(ConfirmDialog), findsNothing);
+  });
+
   for (final brightness in Brightness.values) {
     for (final a11y in [A11yVariant.normal, A11yVariant.highContrastVariant]) {
       testWidgets('the action is in the error colour at 4.5:1 '
@@ -123,6 +131,13 @@ void main() {
           tester.element(find.text('Cancel')),
         ).style;
         expect(cancelStyle.color, isNot(roles.error));
+        // Pressing tints in the error colour too.
+        final overlay = tester
+            .widget<TextButton>(_button('Delete'))
+            .style!
+            .overlayColor!
+            .resolve({WidgetState.pressed})!;
+        expect(overlay.withValues(alpha: 1), roles.error.withValues(alpha: 1));
       });
     }
   }

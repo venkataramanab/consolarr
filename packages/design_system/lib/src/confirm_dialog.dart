@@ -8,41 +8,26 @@ import 'package:material_ui/material_ui.dart';
 /// Focus starts on Cancel, so Enter or a stray key press never confirms.
 /// The confirm action is drawn in the error colour, and its label must name
 /// the action ("Delete"), so the danger is never shown by colour alone.
-/// [content] replaces [message] when the dialog needs more than text (for
-/// example, options); it pops `true` through [ConfirmDialog.confirm].
 class ConfirmDialog extends StatelessWidget {
   const ConfirmDialog({
     required this.title,
     required this.cancelLabel,
     required this.confirmLabel,
-    this.message,
-    this.content,
-    this.onConfirm,
+    required this.message,
     super.key,
-  }) : assert(
-         message == null || content == null,
-         'Give message or content, not both',
-       );
+  });
 
   final String title;
-  final String? message;
-  final Widget? content;
+  final String message;
   final String cancelLabel;
   final String confirmLabel;
-
-  /// Called instead of popping `true` when set.
-  final VoidCallback? onConfirm;
-
-  /// Closes the dialog with `true`.
-  static void confirm(BuildContext context) => Navigator.of(context).pop(true);
 
   @override
   Widget build(BuildContext context) {
     final error = context.roles.error;
-    final body = content ?? (message == null ? null : Text(message!));
     return AlertDialog(
       title: Text(title),
-      content: body,
+      content: Text(message),
       actions: [
         TextButton(
           autofocus: true,
@@ -50,11 +35,9 @@ class ConfirmDialog extends StatelessWidget {
           child: Text(cancelLabel),
         ),
         TextButton(
-          style: TextButton.styleFrom(
-            foregroundColor: error,
-            overlayColor: error,
-          ),
-          onPressed: onConfirm ?? () => confirm(context),
+          // The press overlay follows the foreground colour.
+          style: TextButton.styleFrom(foregroundColor: error),
+          onPressed: () => Navigator.of(context).pop(true),
           child: Text(confirmLabel),
         ),
       ],

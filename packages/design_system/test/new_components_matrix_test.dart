@@ -17,6 +17,7 @@ const _new = [
   'SettingsSection',
   'SettingsRow (disabled)',
   'SwitchRow (off, disabled)',
+  'ConfirmDialog',
 ];
 
 const _a11y = [
