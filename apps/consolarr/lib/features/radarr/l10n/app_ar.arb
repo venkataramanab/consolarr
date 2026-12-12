@@ -32,6 +32,18 @@
   "@radarrTabMissing": {
     "description": "Label of the Radarr bottom bar section that shows missing and upcoming movies."
   },
+  "radarrCalendarTitle": "التقويم",
+  "@radarrCalendarTitle": {
+    "description": "Top bar title of the Radarr Calendar section."
+  },
+  "radarrQueueTitle": "الطابور",
+  "@radarrQueueTitle": {
+    "description": "Top bar title of the Radarr Queue section (active downloads)."
+  },
+  "radarrMissingTitle": "المفقودة",
+  "@radarrMissingTitle": {
+    "description": "Top bar title of the Radarr Missing section (missing and upcoming movies)."
+  },
   "radarrLoadingLabel": "جارٍ تحميل الأفلام",
   "@radarrLoadingLabel": {
     "description": "Accessible label of the skeleton shown while Radarr data loads."
@@ -1042,6 +1054,14 @@
   "radarrUpcomingEmptyMessage": "ستظهر هنا الأفلام المتابَعة التي لم تصدر بعد.",
   "@radarrUpcomingEmptyMessage": {
     "description": "Hint under the no-upcoming headline."
+  },
+  "radarrMissingOfflineEmptyHeadline": "لا أفلام في النسخة المحفوظة",
+  "@radarrMissingOfflineEmptyHeadline": {
+    "description": "Headline on the Missing screen when Radarr cannot be reached and the saved (cached) library has no movie for the chosen scope. Must not claim that nothing is missing on the server."
+  },
+  "radarrMissingOfflineEmptyMessage": "تعذّر الوصول إلى الخادم، لذا قد تكون هذه القائمة المحفوظة قديمة. أعد المحاولة للتحقق.",
+  "@radarrMissingOfflineEmptyMessage": {
+    "description": "Hint under the saved-copy headline on the Missing screen while Radarr cannot be reached."
   },
   "radarrMissingRowSemantics": "\u2068{title}\u2069، \u2068{details}\u2069",
   "@radarrMissingRowSemantics": {

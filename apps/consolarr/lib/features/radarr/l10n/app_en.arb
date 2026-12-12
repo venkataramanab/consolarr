@@ -32,6 +32,18 @@
   "@radarrTabMissing": {
     "description": "Label of the Radarr bottom bar section that shows missing and upcoming movies."
   },
+  "radarrCalendarTitle": "Calendar",
+  "@radarrCalendarTitle": {
+    "description": "Top bar title of the Radarr Calendar section."
+  },
+  "radarrQueueTitle": "Queue",
+  "@radarrQueueTitle": {
+    "description": "Top bar title of the Radarr Queue section (active downloads)."
+  },
+  "radarrMissingTitle": "Missing",
+  "@radarrMissingTitle": {
+    "description": "Top bar title of the Radarr Missing section (missing and upcoming movies)."
+  },
   "radarrLoadingLabel": "Loading movies",
   "@radarrLoadingLabel": {
     "description": "Accessible label of the skeleton shown while Radarr data loads."
@@ -1042,6 +1054,14 @@
   "radarrUpcomingEmptyMessage": "Monitored movies that are not released yet will show up here.",
   "@radarrUpcomingEmptyMessage": {
     "description": "Hint under the no-upcoming headline."
+  },
+  "radarrMissingOfflineEmptyHeadline": "No movies in the saved copy",
+  "@radarrMissingOfflineEmptyHeadline": {
+    "description": "Headline on the Missing screen when Radarr cannot be reached and the saved (cached) library has no movie for the chosen scope. Must not claim that nothing is missing on the server."
+  },
+  "radarrMissingOfflineEmptyMessage": "The server can't be reached, so this saved list may be out of date. Try again to check.",
+  "@radarrMissingOfflineEmptyMessage": {
+    "description": "Hint under the saved-copy headline on the Missing screen while Radarr cannot be reached."
   },
   "radarrMissingRowSemantics": "{title}, {details}",
   "@radarrMissingRowSemantics": {
