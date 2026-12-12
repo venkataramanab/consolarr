@@ -183,6 +183,9 @@ class _CalendarPageState extends ConsumerState<CalendarPage>
     }
     // One list for everything, so a long calendar builds only what is shown.
     final head = <Widget>[
+      // Clear of the top bar, by more as the text grows (on the 4 dp grid),
+      // above the banner when there is one.
+      SizedBox(height: _chipsGap(context)),
       if (snapshot.isOffline)
         Padding(
           padding: const EdgeInsets.only(bottom: ConsolarrSpacing.sm),
@@ -193,26 +196,22 @@ class _CalendarPageState extends ConsumerState<CalendarPage>
             onRetry: refresh,
           ),
         ),
-      // Clear of the top bar, by more as the text grows (on the 4 dp grid).
-      Padding(
-        padding: EdgeInsets.only(top: _chipsGap(context)),
-        child: Wrap(
-          spacing: ConsolarrSpacing.sm,
-          children: [
-            for (final t in ReleaseType.values)
-              FilterChip(
-                avatar: Icon(releaseTypeIcon(t), size: 18),
-                label: Text(releaseTypeText(l10n, t)),
-                selected: types.contains(t),
-                // The fill shows the state; a check mark would sit over the
-                // type icon.
-                showCheckmark: false,
-                materialTapTargetSize: MaterialTapTargetSize.padded,
-                onSelected: (_) =>
-                    ref.read(calendarTypesProvider.notifier).toggle(t),
-              ),
-          ],
-        ),
+      Wrap(
+        spacing: ConsolarrSpacing.sm,
+        children: [
+          for (final t in ReleaseType.values)
+            FilterChip(
+              avatar: Icon(releaseTypeIcon(t), size: 18),
+              label: Text(releaseTypeText(l10n, t)),
+              selected: types.contains(t),
+              // The fill shows the state; a check mark would sit over the
+              // type icon.
+              showCheckmark: false,
+              materialTapTargetSize: MaterialTapTargetSize.padded,
+              onSelected: (_) =>
+                  ref.read(calendarTypesProvider.notifier).toggle(t),
+            ),
+        ],
       ),
     ];
     Widget buildRow(_Row row) {
@@ -303,7 +302,11 @@ class _CalendarPageState extends ConsumerState<CalendarPage>
                     child: EmptyState(
                       icon: Icons.filter_alt_off_outlined,
                       headline: l10n.radarrCalendarNoTypesHeadline,
-                      message: l10n.radarrCalendarNoTypesMessage,
+                      message: l10n.radarrCalendarNoTypesMessage(
+                        releaseTypeText(l10n, ReleaseType.cinema),
+                        releaseTypeText(l10n, ReleaseType.digital),
+                        releaseTypeText(l10n, ReleaseType.physical),
+                      ),
                       actionLabel: l10n.radarrCalendarShowAll,
                       onAction: ref
                           .read(calendarTypesProvider.notifier)

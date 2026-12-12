@@ -958,9 +958,23 @@
   "@radarrCalendarNoTypesHeadline": {
     "description": "Calendar empty state when every release type chip is unselected."
   },
-  "radarrCalendarNoTypesMessage": "اختر سينما أو رقمي أو أقراص في الأعلى، أو اعرضها كلها.",
+  "radarrCalendarNoTypesMessage": "اختر \u2068{cinema}\u2069 أو \u2068{digital}\u2069 أو \u2068{disc}\u2069 في الأعلى، أو اعرضها كلها.",
   "@radarrCalendarNoTypesMessage": {
-    "description": "Hint under the no-release-types headline; Cinema, Digital and Disc are the chip labels."
+    "description": "Hint under the no-release-types headline, naming the three chips by their labels.",
+    "placeholders": {
+      "cinema": {
+        "type": "String",
+        "description": "Label of the Cinema chip."
+      },
+      "digital": {
+        "type": "String",
+        "description": "Label of the Digital chip."
+      },
+      "disc": {
+        "type": "String",
+        "description": "Label of the Disc chip."
+      }
+    }
   },
   "radarrCalendarShowAll": "عرض الكل",
   "@radarrCalendarShowAll": {

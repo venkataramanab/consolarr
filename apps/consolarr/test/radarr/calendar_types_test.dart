@@ -9,10 +9,13 @@
 import 'package:arr_api/arr_api.dart';
 import 'package:consolarr/features/radarr/application/radarr_providers.dart';
 import 'package:consolarr/features/radarr/presentation/calendar_page.dart';
+import 'package:consolarr/features/radarr/presentation/common.dart';
 import 'package:core/core.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:design_system/design_system.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:l10n/l10n.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:test_harness/test_harness.dart';
 
 import 'harness.dart';
@@ -98,6 +101,8 @@ void main() {
       expect(_chip(tester, 'Cinema').selected, isFalse);
       expect(find.text('Cinema One'), findsNothing);
       expect(find.text('Digital Two'), findsOneWidget);
+      // Picked and unpicked chips side by side.
+      await expectAccessible(tester);
     });
 
     testWidgets('no type picked says so, and "Show all" brings them back', (
@@ -124,6 +129,20 @@ void main() {
         expect(_chip(tester, t).selected, isTrue, reason: t);
       }
       expect(find.text('Cinema One'), findsOneWidget);
+    });
+
+    test('the hint names each chip by its own label', () async {
+      for (final locale in AppLocalizations.supportedLocales) {
+        final l10n = await AppLocalizations.delegate.load(locale);
+        final hint = l10n.radarrCalendarNoTypesMessage(
+          releaseTypeText(l10n, ReleaseType.cinema),
+          releaseTypeText(l10n, ReleaseType.digital),
+          releaseTypeText(l10n, ReleaseType.physical),
+        );
+        for (final t in ReleaseType.values) {
+          expect(hint, contains(releaseTypeText(l10n, t)), reason: '$locale');
+        }
+      }
     });
 
     testWidgets('the empty selection is accessible in every variant', (
@@ -158,7 +177,43 @@ void main() {
           ),
         );
         final top = tester.getTopLeft(find.byType(FilterChip).first).dy;
-        expect(top - _pad.top, greaterThanOrEqualTo(gap));
+        expect(top - _pad.top, gap);
+      });
+
+      testWidgets('offline, the gap at text scale $scale sits above the '
+          'banner, not between it and the chips', (tester) async {
+        final cache = MemoryPayloadCache();
+        await cache.write(
+          'srv1',
+          'radarr.calendar',
+          moviesJson(_movies),
+          fixedNow.subtract(const Duration(minutes: 30)),
+        );
+        final api = FakeRadarrApi()
+          ..calendarResult = const Result.err(
+            AppError(ErrorCategory.networkUnreachable),
+          );
+        await pumpMatrix(
+          tester,
+          (v) => radarrApp(
+            v,
+            api,
+            const CalendarPage(padding: _pad),
+            cache: cache,
+          ),
+          variants: harnessMatrix(
+            sizes: const [Size(360, 800)],
+            textScales: [scale],
+            locales: const [Locale('en')],
+            brightnesses: const [Brightness.dark],
+          ),
+          verify: (v) => expectAccessible(tester),
+        );
+        final banner = find.byType(OfflineBanner);
+        expect(banner, findsOneWidget);
+        expect(tester.getTopLeft(banner).dy - _pad.top, gap);
+        final chips = tester.getTopLeft(find.byType(FilterChip).first).dy;
+        expect(chips - tester.getBottomLeft(banner).dy, ConsolarrSpacing.sm);
       });
     }
   });
