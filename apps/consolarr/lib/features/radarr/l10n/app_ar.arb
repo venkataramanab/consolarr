@@ -1089,6 +1089,10 @@
   "@radarrSearchAllDone": {
     "description": "Result of the search-all command."
   },
+  "radarrAddSearchLabel": "البحث عن أفلام",
+  "@radarrAddSearchLabel": {
+    "description": "Label of the add-movie search field; the hint below it gives example input."
+  },
   "radarrAddSearchHint": "العنوان أو tmdb:المعرّف أو imdb:المعرّف",
   "@radarrAddSearchHint": {
     "description": "Hint of the add-movie search field."
