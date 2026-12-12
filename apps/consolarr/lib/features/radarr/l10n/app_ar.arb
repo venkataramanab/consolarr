@@ -68,7 +68,7 @@
   "@radarrSaveFailed": {
     "description": "Message shown in the edit sheet when saving fails; the reason follows."
   },
-  "radarrMovieUpdated": "تم تحديث {title}",
+  "radarrMovieUpdated": "تم تحديث \u2068{title}\u2069",
   "@radarrMovieUpdated": {
     "description": "Snackbar shown after the edits to a movie were saved. {title} is the movie's title.",
     "placeholders": {
