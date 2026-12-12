@@ -96,8 +96,10 @@ class _ConnectionTestPanelState extends ConsumerState<ConnectionTestPanel> {
   /// gesture zone can be taller. The revealed area therefore runs past the
   /// result by the gesture zone plus a margin.
   void _reveal() {
+    // Runs a frame later: the result may be gone by then (a new test).
+    if (!mounted || (_state is! _Success && _state is! _Failure)) return;
     final box = _resultKey.currentContext?.findRenderObject();
-    if (!mounted || box is! RenderBox || !box.attached || !box.hasSize) return;
+    if (box is! RenderBox || !box.attached || !box.hasSize) return;
     final below =
         MediaQuery.systemGestureInsetsOf(context).bottom + ConsolarrSpacing.md;
     box.showOnScreen(
