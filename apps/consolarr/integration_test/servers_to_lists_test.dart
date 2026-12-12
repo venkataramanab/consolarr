@@ -18,6 +18,8 @@ import 'package:integration_test/integration_test.dart';
 import 'package:l10n/l10n.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'drawer_nav.dart';
+
 const _host = String.fromEnvironment('IT_HOST');
 const _sonarrPort = String.fromEnvironment('IT_SONARR_PORT');
 const _qbitPort = String.fromEnvironment('IT_QBIT_PORT');
@@ -99,12 +101,12 @@ void main() {
     await tester.pumpAndSettle();
 
     // Series library.
-    await tester.tap(find.text(l10n.navSonarr));
+    await openDrawerDestination(tester, l10n, l10n.navSonarr);
     await _pumpUntil(tester, find.byType(PosterCard));
     expect(find.byType(PosterCard), findsWidgets);
 
     // Torrent list.
-    await tester.tap(find.text(l10n.navTorrents));
+    await openDrawerDestination(tester, l10n, l10n.navTorrents);
     await _pumpUntil(tester, find.byType(ProgressFillRow));
     expect(find.byType(ProgressFillRow), findsWidgets);
 
@@ -124,7 +126,7 @@ void main() {
       'type': 'latency',
       'attributes': {'latency': 800},
     });
-    await tester.tap(find.text(l10n.navSonarr));
+    await openDrawerDestination(tester, l10n, l10n.navSonarr);
     await _pumpUntil(tester, find.byType(PosterCard));
 
     await _toxiRequest('POST', '/proxies/sonarr/toxics', {
