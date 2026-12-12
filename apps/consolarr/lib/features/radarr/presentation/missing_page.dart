@@ -78,15 +78,29 @@ class MissingPage extends ConsumerWidget {
         RadarrFailure(:final error) => pane(
           radarrErrorView(context, error, onRetry: refresh),
         ),
-        RadarrData(:final snapshot) => _list(
-          context,
-          ref,
-          snapshot,
-          scope,
-          now,
-          refresh,
-          l10n,
-        ),
+        // The wanted rows come from the same library state. Unknown rows
+        // (null) are an error, never "nothing is missing".
+        RadarrData(:final snapshot) => switch (ref.watch(
+          wantedMoviesProvider(scope),
+        )) {
+          null => pane(
+            radarrErrorView(
+              context,
+              snapshot.offlineError ?? const AppError(ErrorCategory.parseError),
+              onRetry: refresh,
+            ),
+          ),
+          final rows => _list(
+            context,
+            ref,
+            snapshot,
+            rows,
+            scope,
+            now,
+            refresh,
+            l10n,
+          ),
+        },
       };
     }
     return body;
@@ -96,13 +110,12 @@ class MissingPage extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     Snapshot<List<RadarrMovie>> snapshot,
+    List<RadarrMovie> rows,
     WantedScope scope,
     DateTime now,
     Future<void> Function() refresh,
     AppLocalizations l10n,
   ) {
-    // Computed once per library and scope; scrolling never sorts again.
-    final rows = ref.watch(wantedMoviesProvider(scope));
     final allPhase = ref.watch(
       searchPhaseProvider(SearchStatusNotifier.allMissingKey),
     );
@@ -193,6 +206,18 @@ class MissingPage extends ConsumerWidget {
         itemCount: head.length + (rows.isEmpty ? 1 : rows.length),
         itemBuilder: (context, i) {
           if (i < head.length) return head[i];
+          if (rows.isEmpty && offline) {
+            // Only the saved copy is known: it must not read as the
+            // server's answer.
+            return ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 320),
+              child: EmptyState(
+                icon: Icons.cloud_off_outlined,
+                headline: l10n.radarrMissingOfflineEmptyHeadline,
+                message: l10n.radarrMissingOfflineEmptyMessage,
+              ),
+            );
+          }
           if (rows.isEmpty) {
             return ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 320),

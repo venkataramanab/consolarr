@@ -1043,6 +1043,14 @@
   "@radarrUpcomingEmptyMessage": {
     "description": "Hint under the no-upcoming headline."
   },
+  "radarrMissingOfflineEmptyHeadline": "لا أفلام في النسخة المحفوظة",
+  "@radarrMissingOfflineEmptyHeadline": {
+    "description": "Headline on the Missing screen when Radarr cannot be reached and the saved (cached) library has no movie for the chosen scope. Must not claim that nothing is missing on the server."
+  },
+  "radarrMissingOfflineEmptyMessage": "تعذّر الوصول إلى الخادم، لذا قد تكون هذه القائمة المحفوظة قديمة. أعد المحاولة للتحقق.",
+  "@radarrMissingOfflineEmptyMessage": {
+    "description": "Hint under the saved-copy headline on the Missing screen while Radarr cannot be reached."
+  },
   "radarrMissingRowSemantics": "\u2068{title}\u2069، \u2068{details}\u2069",
   "@radarrMissingRowSemantics": {
     "description": "Screen reader label of a missing row.",

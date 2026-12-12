@@ -479,10 +479,14 @@ Future<VisibleMovies> _computeVisible(
 
 /// Wanted movies of one scope, computed once per library, clock and scope:
 /// rebuilding the list never sorts again.
+///
+/// `null` while no library is known (loading, failed with no cache, no
+/// server): an empty list always means "a library was read and nothing in it
+/// is wanted", never "unknown".
 final wantedMoviesProvider = Provider.autoDispose
-    .family<List<RadarrMovie>, WantedScope>((ref, scope) {
+    .family<List<RadarrMovie>?, WantedScope>((ref, scope) {
       final state = ref.watch(movieLibraryProvider).value;
-      if (state is! RadarrData<List<RadarrMovie>>) return const [];
+      if (state is! RadarrData<List<RadarrMovie>>) return null;
       return wantedMovies(state.value, scope, ref.watch(clockProvider)());
     });
 
