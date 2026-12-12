@@ -10,6 +10,7 @@ import 'package:consolarr/features/radarr/presentation/common.dart';
 import 'package:consolarr/features/radarr/presentation/movie_views.dart';
 import 'package:consolarr/features/radarr/presentation/navigation.dart';
 import 'package:consolarr/shared/l10n/discard_prompt.dart';
+import 'package:consolarr/shared/polling/poll_visibility.dart';
 import 'package:consolarr/shared/presentation/empty_sliver.dart';
 import 'package:consolarr/src/providers.dart';
 import 'package:core/core.dart';
@@ -46,7 +47,8 @@ class LibraryPage extends ConsumerStatefulWidget {
   ConsumerState<LibraryPage> createState() => _LibraryPageState();
 }
 
-class _LibraryPageState extends ConsumerState<LibraryPage> {
+class _LibraryPageState extends ConsumerState<LibraryPage>
+    with WidgetsBindingObserver, PollVisibility<LibraryPage> {
   final _scroll = ScrollController();
   final _search = TextEditingController();
   Timer? _debounce;
@@ -64,6 +66,25 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     _debounce?.cancel();
     _search.clear();
     ref.read(libraryQueryProvider.notifier).setSearch('');
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    // Opening the screen asks the server whether it answers (a status call,
+    // not a reload), so a stopped server shows the offline banner at once.
+    // After the first frame: a provider must not change while widgets build.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkServer());
+  }
+
+  @override
+  void onVisibilityChanged({required bool visible}) {
+    if (visible) _checkServer();
+  }
+
+  void _checkServer() {
+    if (!mounted || !isVisible) return;
+    unawaited(ref.read(movieLibraryProvider.notifier).checkReachable());
   }
 
   @override
