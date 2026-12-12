@@ -32,6 +32,18 @@
   "@radarrTabMissing": {
     "description": "Label of the Radarr bottom bar section that shows missing and upcoming movies."
   },
+  "radarrCalendarTitle": "Calendar",
+  "@radarrCalendarTitle": {
+    "description": "Top bar title of the Radarr Calendar section."
+  },
+  "radarrQueueTitle": "Queue",
+  "@radarrQueueTitle": {
+    "description": "Top bar title of the Radarr Queue section (active downloads)."
+  },
+  "radarrMissingTitle": "Missing",
+  "@radarrMissingTitle": {
+    "description": "Top bar title of the Radarr Missing section (missing and upcoming movies)."
+  },
   "radarrLoadingLabel": "Loading movies",
   "@radarrLoadingLabel": {
     "description": "Accessible label of the skeleton shown while Radarr data loads."
