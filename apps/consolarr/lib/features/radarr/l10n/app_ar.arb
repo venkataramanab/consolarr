@@ -942,6 +942,18 @@
   "@radarrCalendarEmptyMessage": {
     "description": "Hint under the empty calendar headline."
   },
+  "radarrCalendarNoTypesHeadline": "لم يتم اختيار أي نوع إصدار",
+  "@radarrCalendarNoTypesHeadline": {
+    "description": "Calendar empty state when every release type chip is unselected."
+  },
+  "radarrCalendarNoTypesMessage": "اختر سينما أو رقمي أو أقراص في الأعلى، أو اعرضها كلها.",
+  "@radarrCalendarNoTypesMessage": {
+    "description": "Hint under the no-release-types headline; Cinema, Digital and Disc are the chip labels."
+  },
+  "radarrCalendarShowAll": "عرض الكل",
+  "@radarrCalendarShowAll": {
+    "description": "Button in the calendar's empty state when no release type is selected: selects cinema, digital and physical again."
+  },
   "radarrCalendarNothingUpcoming": "لا توجد إصدارات قادمة. مرّر لأعلى لعرض الإصدارات السابقة.",
   "@radarrCalendarNothingUpcoming": {
     "description": "Row at the top of the Radarr calendar when every release date in the loaded window is before today: nothing is upcoming, and the earlier days are above."

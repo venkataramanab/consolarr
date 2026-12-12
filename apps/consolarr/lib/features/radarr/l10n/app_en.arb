@@ -942,6 +942,18 @@
   "@radarrCalendarEmptyMessage": {
     "description": "Hint under the empty calendar headline."
   },
+  "radarrCalendarNoTypesHeadline": "No release types selected",
+  "@radarrCalendarNoTypesHeadline": {
+    "description": "Calendar empty state when every release type chip is unselected."
+  },
+  "radarrCalendarNoTypesMessage": "Pick Cinema, Digital or Disc above, or show them all.",
+  "@radarrCalendarNoTypesMessage": {
+    "description": "Hint under the no-release-types headline; Cinema, Digital and Disc are the chip labels."
+  },
+  "radarrCalendarShowAll": "Show all",
+  "@radarrCalendarShowAll": {
+    "description": "Button in the calendar's empty state when no release type is selected: selects cinema, digital and physical again."
+  },
   "radarrCalendarNothingUpcoming": "No upcoming releases. Scroll up for earlier ones.",
   "@radarrCalendarNothingUpcoming": {
     "description": "Row at the top of the Radarr calendar when every release date in the loaded window is before today: nothing is upcoming, and the earlier days are above."

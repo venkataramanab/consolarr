@@ -41,6 +41,7 @@ class FakeRadarrApi with EmptyArrLists implements RadarrApi {
   final List<ArrQualityProfile> profiles;
   final List<String> calls = [];
   int moviesCalls = 0;
+  int calendarCalls = 0;
   int queueCalls = 0;
   int commandCalls = 0;
 
@@ -84,8 +85,10 @@ class FakeRadarrApi with EmptyArrLists implements RadarrApi {
       );
 
   @override
-  Future<Result<List<RadarrMovie>>> calendar(DateTime s, DateTime e) async =>
-      calendarResult;
+  Future<Result<List<RadarrMovie>>> calendar(DateTime s, DateTime e) async {
+    calendarCalls++;
+    return calendarResult;
+  }
 
   @override
   Future<Result<RadarrMovie>> updateMovie(
