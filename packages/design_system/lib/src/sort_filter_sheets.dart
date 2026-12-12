@@ -217,25 +217,15 @@ class _SheetFrame extends StatelessWidget {
                 footer,
               ],
             )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: SingleChildScrollView(
-                    controller: scrolling,
-                    padding: const EdgeInsets.fromLTRB(
-                      ConsolarrSpacing.lg,
-                      ConsolarrSpacing.sm,
-                      ConsolarrSpacing.lg,
-                      ConsolarrSpacing.md,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: children,
-                    ),
-                  ),
-                ),
-                DecoratedBox(
+          : LayoutBuilder(
+              builder: (context, constraints) {
+                const bodyPadding = EdgeInsets.fromLTRB(
+                  ConsolarrSpacing.lg,
+                  ConsolarrSpacing.sm,
+                  ConsolarrSpacing.lg,
+                  ConsolarrSpacing.md,
+                );
+                final footerBox = DecoratedBox(
                   decoration: BoxDecoration(
                     border: Border(top: BorderSide(color: roles.track)),
                   ),
@@ -248,8 +238,54 @@ class _SheetFrame extends StatelessWidget {
                     ),
                     child: footer,
                   ),
-                ),
-              ],
+                );
+                // A pinned footer needs room left above it for at least two
+                // rows of content. On a short sheet (landscape, large text)
+                // it would leave the list no height at all, with "Save as
+                // default" out of reach under it: the footer then scrolls
+                // with the content, after the last row.
+                final touch = TouchTargets.of(context).minimum;
+                final footerHeight =
+                    touch +
+                    2 * ConsolarrSpacing.md +
+                    glassSheetBottomInset(context);
+                final pinned =
+                    constraints.maxHeight - footerHeight >= 2 * touch;
+                if (!pinned) {
+                  return SingleChildScrollView(
+                    controller: scrolling,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: bodyPadding,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: children,
+                          ),
+                        ),
+                        footerBox,
+                      ],
+                    ),
+                  );
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: SingleChildScrollView(
+                        controller: scrolling,
+                        padding: bodyPadding,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: children,
+                        ),
+                      ),
+                    ),
+                    footerBox,
+                  ],
+                );
+              },
             ),
     );
   }
