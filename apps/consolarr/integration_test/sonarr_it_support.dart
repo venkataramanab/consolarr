@@ -12,6 +12,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:l10n/l10n.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'drawer_nav.dart';
+
 const _host = String.fromEnvironment('IT_HOST');
 const _sonarrPort = String.fromEnvironment('IT_SONARR_PORT');
 const _sonarrKey = String.fromEnvironment('IT_SONARR_API_KEY');
@@ -54,7 +56,7 @@ Future<AppLocalizations> openSonarr(WidgetTester tester) async {
       );
   expect(saved.isOk, isTrue);
   await tester.pumpAndSettle();
-  await tester.tap(find.text(l10n.navSonarr));
+  await openDrawerDestination(tester, l10n, l10n.navSonarr);
   await tester.pump(const Duration(milliseconds: 500));
   return l10n;
 }
