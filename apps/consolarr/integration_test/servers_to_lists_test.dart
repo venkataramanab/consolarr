@@ -72,7 +72,9 @@ String _libraryState(ProviderContainer container) {
   return 'loading=${state.isLoading} error=${state.hasError} $shown';
 }
 
-Future<void> _toxiRequest(String method, String path, [Object? body]) async {
+/// Calls the toxiproxy API; a refused call fails the test at once instead of
+/// leaving the scenario without its fault.
+Future<String> _toxiRequest(String method, String path, [Object? body]) async {
   final client = HttpClient();
   try {
     final request = await client.openUrl(method, Uri.parse('$_toxiApi$path'));
@@ -81,10 +83,42 @@ Future<void> _toxiRequest(String method, String path, [Object? body]) async {
       request.write(jsonEncode(body));
     }
     final response = await request.close();
-    await response.drain<void>();
+    final text = await response.transform(utf8.decoder).join();
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      fail('toxiproxy $method answered ${response.statusCode}');
+    }
+    return text;
   } finally {
     client.close();
   }
+}
+
+/// Whether a refresh is running: the indicator spins (no value) only while
+/// `onRefresh` runs; while dragging it shows a determinate value.
+bool _refreshing() => find
+    .byType(RefreshProgressIndicator)
+    .evaluate()
+    .map((e) => e.widget as RefreshProgressIndicator)
+    .any((w) => w.value == null);
+
+/// Pulls [target] down until a refresh actually starts (or [done] already
+/// holds), at most [attempts] times. Returns how many pulls it took, or 0
+/// when no pull started one.
+Future<int> _pullToRefresh(
+  WidgetTester tester,
+  Finder target, {
+  required bool Function() done,
+  int attempts = 3,
+}) async {
+  for (var i = 1; i <= attempts; i++) {
+    await tester.fling(target.first, const Offset(0, 400), 800);
+    final end = DateTime.now().add(const Duration(seconds: 3));
+    while (DateTime.now().isBefore(end)) {
+      await tester.pump(const Duration(milliseconds: 50));
+      if (_refreshing() || done()) return i;
+    }
+  }
+  return 0;
 }
 
 void main() {
@@ -174,17 +208,27 @@ void main() {
       'type': 'limit_data',
       'attributes': {'bytes': 0},
     });
-    // Pull to refresh while the connection drops: the cached list stays and
-    // the offline banner appears.
-    await tester.fling(
-      find.byType(PosterCard).first,
-      const Offset(0, 400),
-      800,
+    expect(
+      await _toxiRequest('GET', '/proxies/sonarr/toxics'),
+      contains('"drop"'),
+      reason: 'the drop toxic is in place before the pull',
     );
+    // Pull to refresh while the connection drops: the cached list stays and
+    // the offline banner appears. A pull that only scrolls is repeated, so a
+    // failure below is about the app, not the gesture.
+    bool banner() => find.byType(OfflineBanner).evaluate().isNotEmpty;
+    final pulls = await _pullToRefresh(
+      tester,
+      find.byType(PosterCard),
+      done: banner,
+    );
+    expect(pulls, isNot(0), reason: 'a pull starts a refresh');
     await _pumpUntilTrue(
       tester,
-      () => find.byType(OfflineBanner).evaluate().isNotEmpty,
-      describe: () => 'no offline banner; library: ${_libraryState(container)}',
+      banner,
+      describe: () =>
+          'no offline banner after $pulls pull(s), refresh running '
+          '${_refreshing()}; library: ${_libraryState(container)}',
     );
     expect(find.byType(PosterCard), findsWidgets);
 
