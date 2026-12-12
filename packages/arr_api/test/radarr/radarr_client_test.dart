@@ -554,6 +554,54 @@ void main() {
     });
   });
 
+  group('writes refuse redirects', () {
+    // Followed, a 301, 302 or 303 turns a write into a body-less GET whose
+    // 200 would read as success although nothing changed.
+    FakeAdapter server() => FakeAdapter((o) {
+      if (o.method != 'GET' && o.uri.path.endsWith('/api/v3/command')) {
+        return FakeAdapter.reply('{"id":5,"status":"queued"}');
+      }
+      return FakeAdapter.reply(jsonEncode(_movie));
+    });
+    final writes = <String, Future<Result<Object?>> Function(RadarrClient)>{
+      'updateMovie': (c) => c.updateMovie(7, monitored: false),
+      'deleteMovie': (c) =>
+          c.deleteMovie(7, deleteFiles: false, addImportExclusion: false),
+      'addMovie': (c) => c.addMovie(
+        AddMovieRequest(
+          lookup: RadarrMovie.fromJson({..._movie, 'id': 0}),
+          qualityProfileId: 4,
+          rootFolderPath: '/movies',
+          minimumAvailability: MinimumAvailability.released,
+          monitored: true,
+        ),
+      ),
+      'removeQueueItem': (c) => c.removeQueueItem(
+        3,
+        removeFromClient: true,
+        blocklist: ArrBlocklistChoice.none,
+      ),
+      'searchMovies': (c) => c.searchMovies([7]),
+      'searchAllMissing': (c) => c.searchAllMissing(),
+      'grab': (c) =>
+          c.grab(const ArrRelease(guid: 'g1', title: 'T', indexerId: 2)),
+    };
+    for (final MapEntry(key: name, value: call) in writes.entries) {
+      test('$name sets refuseRedirectsKey on its write only', () async {
+        final adapter = server();
+        expect((await call(client(adapter))).isOk, isTrue);
+        final sent = adapter.requests.where((r) => r.method != 'GET');
+        expect(sent, isNotEmpty);
+        for (final r in sent) {
+          expect(r.extra[refuseRedirectsKey], isTrue, reason: r.method);
+        }
+        for (final r in adapter.requests.where((r) => r.method == 'GET')) {
+          expect(r.extra[refuseRedirectsKey], isNull, reason: 'a read');
+        }
+      });
+    }
+  });
+
   group('commands', () {
     test('search posts the ids; command status maps', () async {
       final adapter = FakeAdapter.fixed('{"id":5,"status":"queued"}');

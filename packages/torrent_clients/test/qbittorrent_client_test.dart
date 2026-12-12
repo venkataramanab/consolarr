@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:core/core.dart';
 import 'package:dio/dio.dart';
+import 'package:security/security.dart';
 import 'package:test/test.dart';
 import 'package:torrent_clients/torrent_clients.dart';
 
@@ -527,6 +528,46 @@ void qbittorrentActionTests() {
       expect((await c.pause([exampleHash])).isOk, isTrue);
       expect(inner.torrents.single.paused, isTrue);
     });
+  });
+
+  group('writes refuse redirects', () {
+    // Followed, a 301, 302 or 303 turns a write into a body-less GET whose
+    // answer (often an HTML page) would read as success although nothing
+    // changed. Login keeps the default policy: it checks the answering origin.
+    final writes = <String, Future<Result<void>> Function(QBittorrentClient)>{
+      'pause': (c) => c.pause([exampleHash]),
+      'resume': (c) => c.resume([exampleHash]),
+      'delete': (c) => c.delete([exampleHash], deleteFiles: false),
+      'addMagnetOrUrl': (c) => c.addMagnetOrUrl('magnet:?xt=urn:btih:0'),
+      'addFile': (c) =>
+          c.addFile(Uint8List.fromList([1, 2]), fileName: 'a.torrent'),
+      'setGlobalLimits': (c) =>
+          c.setGlobalLimits(const GlobalLimits(download: 1, upload: 2)),
+      'setAlternativeSpeed': (c) => c.setAlternativeSpeed(true),
+    };
+    for (final MapEntry(key: name, value: call) in writes.entries) {
+      test('$name sets refuseRedirectsKey on its writes only', () async {
+        final s = FakeQBittorrent();
+        final c = QBittorrentClient(
+          dio: dioWith(s.adapter),
+          username: 'test-user',
+          password: 'test-password',
+        );
+        expect((await call(c)).isOk, isTrue);
+        final requests = s.adapter.requests;
+        bool isLogin(RequestOptions r) => r.uri.path.endsWith('/auth/login');
+        final writes = requests.where((r) => r.method != 'GET' && !isLogin(r));
+        expect(writes, isNotEmpty);
+        for (final r in writes) {
+          expect(r.extra[refuseRedirectsKey], isTrue, reason: r.uri.path);
+        }
+        for (final r in requests.where(
+          (r) => r.method == 'GET' || isLogin(r),
+        )) {
+          expect(r.extra[refuseRedirectsKey], isNull, reason: r.uri.path);
+        }
+      });
+    }
   });
 }
 

@@ -27,3 +27,6 @@ Radarr (v3 API, the same tolerance):
 - `GET api/v3/release`, `POST release`
 
 The API key travels only in the `X-Api-Key` header, never in a URL.
+Every write (PUT, POST, DELETE) refuses redirects (`refuseRedirectsKey`):
+followed, a 301, 302 or 303 would turn it into a GET whose 200 reads as
+success although nothing changed.

@@ -170,6 +170,7 @@ class RadarrClient extends ArrClientBase
       options: Options(
         responseType: ResponseType.plain,
         contentType: Headers.jsonContentType,
+        extra: ArrClientBase.refuseRedirects,
       ),
     );
     final text = response.data ?? '';
@@ -189,9 +190,7 @@ class RadarrClient extends ArrClientBase
           'addImportExclusion': '$addImportExclusion',
         },
       ),
-      // A redirect must fail: followed, it becomes a GET whose 200 would
-      // report a delete that never happened.
-      options: Options(extra: {refuseRedirectsKey: true}),
+      options: Options(extra: ArrClientBase.refuseRedirects),
     );
   });
 
@@ -233,6 +232,7 @@ class RadarrClient extends ArrClientBase
           options: Options(
             responseType: ResponseType.plain,
             contentType: Headers.jsonContentType,
+            extra: ArrClientBase.refuseRedirects,
           ),
         );
         return parseMovie(response.data ?? '');
@@ -283,6 +283,7 @@ class RadarrClient extends ArrClientBase
           'skipRedownload': '${blocklist == ArrBlocklistChoice.blocklistOnly}',
         },
       ),
+      options: Options(extra: ArrClientBase.refuseRedirects),
     );
   });
 
@@ -293,6 +294,7 @@ class RadarrClient extends ArrClientBase
       options: Options(
         responseType: ResponseType.plain,
         contentType: Headers.jsonContentType,
+        extra: ArrClientBase.refuseRedirects,
       ),
     );
     final m = JsonRead.map(jsonDecode(response.data ?? ''));
@@ -350,6 +352,7 @@ class RadarrClient extends ArrClientBase
       options: Options(
         contentType: Headers.jsonContentType,
         receiveTimeout: _grabTimeout,
+        extra: ArrClientBase.refuseRedirects,
       ),
     );
   });

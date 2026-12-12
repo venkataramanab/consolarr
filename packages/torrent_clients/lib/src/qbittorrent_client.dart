@@ -172,6 +172,10 @@ class QBittorrentClient implements TorrentClient {
           contentType: contentType,
           responseType: ResponseType.plain,
           headers: _csrfHeaders,
+          // A write must fail on a redirect: followed, a 301, 302 or 303
+          // becomes a body-less GET whose answer (often an HTML page) reads
+          // as success although nothing changed. Login is not sent here.
+          extra: method == 'GET' ? null : const {refuseRedirectsKey: true},
         ),
       );
       return response.data ?? '';

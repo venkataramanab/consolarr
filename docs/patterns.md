@@ -190,6 +190,17 @@ mechanical follow-up. Do not add further cross-feature imports.
   `requestDeadline` bounds the whole request (all redirect hops and the body);
   the API body cap is 16 MiB (images raise it per request with
   `maxResponseBytesKey`).
+* **Writes refuse redirects.** The adapter follows a 301, 302 or 303 answer
+  to a non-GET request as a body-less GET, so a redirected write could come
+  back 200 and read as success although nothing changed. Every API write
+  therefore sets `refuseRedirectsKey` in `Options.extra`, and any redirect
+  fails it with `redirect_refused reason=method`: all Radarr and Sonarr
+  PUT/POST/DELETE requests (`ArrClientBase.refuseRedirects`) and every
+  qBittorrent write except the login. The qBittorrent login keeps the default
+  policy (it checks the answering origin itself). Transmission and Deluge are
+  left alone: their RPC answers must say `success` (or carry a JSON-RPC
+  envelope), which a followed GET cannot fake, and their 307/308 setups keep
+  working.
 * TOFU: `CertificateDecisionRequired` -> trust sheet -> on accept the feature
   code builds `UserPinConfirmation.userAccepted(...)` (only allowed under
   `apps/*/lib/features/`) and calls `PinStore.write`, then retries.

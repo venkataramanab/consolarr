@@ -55,6 +55,12 @@ abstract class ArrClientBase implements ArrApi {
   /// Oldest supported major version (Sonarr and Radarr v3).
   static const minMajorVersion = 3;
 
+  /// `Options.extra` for every write (PUT, POST, DELETE): the secure adapter
+  /// fails a redirect instead of following it. Followed, a 301, 302 or 303
+  /// turns the write into a body-less GET whose 200 would read as success
+  /// although the server changed nothing.
+  static const refuseRedirects = <String, Object?>{refuseRedirectsKey: true};
+
   final Dio dio;
   final ParseRunner runner;
 
