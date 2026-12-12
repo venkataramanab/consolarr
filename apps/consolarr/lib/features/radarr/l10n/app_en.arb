@@ -942,6 +942,10 @@
   "@radarrCalendarEmptyMessage": {
     "description": "Hint under the empty calendar headline."
   },
+  "radarrCalendarShowAll": "Show all",
+  "@radarrCalendarShowAll": {
+    "description": "Calendar filter chip that shows releases of every type (cinema, digital and physical); selected when no single type is picked."
+  },
   "radarrCalendarNothingUpcoming": "No upcoming releases. Scroll up for earlier ones.",
   "@radarrCalendarNothingUpcoming": {
     "description": "Row at the top of the Radarr calendar when every release date in the loaded window is before today: nothing is upcoming, and the earlier days are above."

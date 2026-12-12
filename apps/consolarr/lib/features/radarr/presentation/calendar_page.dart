@@ -196,6 +196,14 @@ class _CalendarPageState extends ConsumerState<CalendarPage>
       Wrap(
         spacing: ConsolarrSpacing.sm,
         children: [
+          FilterChip(
+            avatar: const Icon(Icons.done_all, size: 18),
+            label: Text(l10n.radarrCalendarShowAll),
+            selected: types.isEmpty,
+            materialTapTargetSize: MaterialTapTargetSize.padded,
+            onSelected: (_) =>
+                ref.read(calendarTypesProvider.notifier).showAll(),
+          ),
           for (final t in ReleaseType.values)
             FilterChip(
               avatar: Icon(releaseTypeIcon(t), size: 18),

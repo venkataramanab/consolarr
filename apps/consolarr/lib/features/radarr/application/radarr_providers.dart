@@ -656,6 +656,8 @@ class CalendarEntry {
   final DateTime date;
 }
 
+/// The release dates of [movies] of the [types] picked, between [from] and
+/// [to], soonest first. No type picked means every type.
 List<CalendarEntry> calendarEntries(
   List<RadarrMovie> movies,
   Set<ReleaseType> types, {
@@ -669,7 +671,9 @@ List<CalendarEntry> calendarEntries(
       (ReleaseType.digital, m.digitalRelease),
       (ReleaseType.physical, m.physicalRelease),
     ]) {
-      if (date == null || !types.contains(type)) continue;
+      if (date == null || (types.isNotEmpty && !types.contains(type))) {
+        continue;
+      }
       if (from != null && date.isBefore(from)) continue;
       if (to != null && date.isAfter(to)) continue;
       out.add(CalendarEntry(m, type, date));
@@ -709,16 +713,21 @@ final calendarTypesProvider =
       CalendarTypesNotifier.new,
     );
 
+/// The release types the calendar is narrowed to. None picked (the start)
+/// shows every type; picking a type shows only the types picked.
 class CalendarTypesNotifier extends Notifier<Set<ReleaseType>> {
   @override
-  Set<ReleaseType> build() => {...ReleaseType.values};
+  Set<ReleaseType> build() => const {};
 
   void toggle(ReleaseType type) {
     final next = {...state};
     if (!next.remove(type)) next.add(type);
-    // Never leave the calendar with no type at all.
-    state = next.isEmpty ? {...ReleaseType.values} : next;
+    // Unpicking the last type is allowed: the calendar then shows them all.
+    state = next;
   }
+
+  /// Back to every type.
+  void showAll() => state = const {};
 }
 
 // --- Queue (RAD-11) --------------------------------------------------------
@@ -1309,6 +1318,10 @@ Future<AppError?> _addMovie(Ref ref, AddMovieRequest request) async {
   );
   if (ref.read(movieLibraryProvider.exists)) {
     unawaited(ref.read(movieLibraryProvider.notifier).refresh());
+  }
+  // The new movie's release dates belong on a calendar already shown.
+  if (ref.read(calendarProvider.exists)) {
+    unawaited(ref.read(calendarProvider.notifier).refresh());
   }
   return null;
 }
