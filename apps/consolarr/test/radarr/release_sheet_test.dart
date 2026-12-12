@@ -95,7 +95,14 @@ void main() {
         FakeRadarrApi(),
         variants: _both,
         verify: (v) async {
-          if (_en(v)) expect(find.text('No releases found'), findsOneWidget);
+          if (_en(v)) {
+            expect(find.text('No releases found'), findsOneWidget);
+            // F29: says where to look.
+            expect(
+              find.textContaining('Check your indexers in Radarr.'),
+              findsOneWidget,
+            );
+          }
           await expectAccessible(tester);
         },
       );
