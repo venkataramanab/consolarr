@@ -87,6 +87,23 @@ void main() {
     expect(c.read(movieLibraryProvider).value, isA<RadarrFailure>());
   });
 
+  test('a second call while a check runs waits for that check, and makes '
+      'no second status call', () async {
+    final api = _HeldStatusApi(fakeMovies(2));
+    final c = _container(api);
+    await c.read(movieLibraryProvider.future);
+    final notifier = c.read(movieLibraryProvider.notifier);
+    final first = notifier.checkReachable();
+    var secondDone = false;
+    final second = notifier.checkReachable().then((_) => secondDone = true);
+    await Future<void>.delayed(Duration.zero);
+    expect(secondDone, isFalse, reason: 'the answer is not known yet');
+    api.status.complete(const Result.err(_unreachable));
+    await Future.wait([first, second]);
+    expect(_data(c).isOffline, isTrue);
+    expect(api.heldCalls, 1);
+  });
+
   test('before the library has loaded it does nothing', () async {
     final api = FakeRadarrApi(moviesResult: Result.ok(fakeMovies(2)));
     final c = _container(api);
@@ -115,6 +132,10 @@ class _HeldStatusApi extends FakeRadarrApi {
   _HeldStatusApi(List<RadarrMovie> movies)
     : super(moviesResult: Result.ok(movies));
   final status = Completer<Result<ArrSystemStatus>>();
+  int heldCalls = 0;
   @override
-  Future<Result<ArrSystemStatus>> systemStatus() => status.future;
+  Future<Result<ArrSystemStatus>> systemStatus() {
+    heldCalls++;
+    return status.future;
+  }
 }
