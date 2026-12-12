@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:arr_api/arr_api.dart';
 import 'package:core/core.dart';
 import 'package:dio/dio.dart';
+import 'package:security/security.dart';
 import 'package:test/test.dart';
 
 import '../support/fake_adapter.dart';
@@ -522,6 +523,11 @@ void main() {
         'addImportExclusion': 'false',
       });
       expect(req.data, isNull, reason: 'nothing in the body');
+      expect(
+        req.extra[refuseRedirectsKey],
+        isTrue,
+        reason: 'a redirected DELETE must fail, not follow as a GET',
+      );
 
       await c.deleteMovie(7, deleteFiles: false, addImportExclusion: true);
       expect(adapter.requests.last.uri.queryParameters, {
@@ -537,6 +543,14 @@ void main() {
       final broken = await client(FakeAdapter.fixed('', status: 500))
           .deleteMovie(7, deleteFiles: false, addImportExclusion: false);
       expect(broken.errorOrNull!.category, ErrorCategory.serverError);
+    });
+
+    test('a redirect answer is never a success', () async {
+      for (final status in [301, 302, 303, 307, 308]) {
+        final r = await client(FakeAdapter.fixed('', status: status))
+            .deleteMovie(7, deleteFiles: false, addImportExclusion: false);
+        expect(r.isOk, isFalse, reason: '$status');
+      }
     });
   });
 

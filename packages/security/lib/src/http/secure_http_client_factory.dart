@@ -354,6 +354,22 @@ class _SecureAdapter implements HttpClientAdapter {
       }
 
       unawaited(response.stream.listen((_) {}).cancel());
+      if (options.extra[refuseRedirectsKey] == true) {
+        Uri? to;
+        try {
+          to = uri.resolve(location);
+        } on FormatException {
+          to = null;
+        }
+        throw _fail(
+          current,
+          RedirectRefusedError(
+            RedirectRefusalReason.method,
+            target: to == null ? null : RedirectTargetRelation.between(uri, to),
+            status: status,
+          ),
+        );
+      }
       if (++hops > limits.maxRedirects) {
         Uri? over;
         try {

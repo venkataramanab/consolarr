@@ -161,6 +161,11 @@ abstract class SnapshotNotifier<T> extends AsyncNotifier<RadarrState<T>> {
   /// A 404 means the thing no longer exists (detail pages).
   bool get goneOnNotFound => false;
 
+  /// The id of the server what is shown was loaded from, or null while
+  /// (re)building. A write about what is shown names this server, so it can
+  /// never reach another one after a switch.
+  String? get serverId => _context?.serverId;
+
   /// Reloads without clearing what is on screen.
   Future<void> refresh() async {
     final generation = _generation;
@@ -1305,36 +1310,55 @@ final addMovieActionProvider =
           (request) => _addMovie(ref, request),
     );
 
-/// Deletes a movie: `(id, deleteFiles:, addImportExclusion:)`, returning the
-/// failure, if any. A function value so the detail screen can pop as soon as
-/// it succeeds: it uses the provider's own `ref`, never a widget's.
+/// The active Radarr server is no longer the one a write was meant for, so
+/// nothing was sent: a movie id means another movie on another server.
+class RadarrServerSwitchedError extends AppError {
+  const RadarrServerSwitchedError()
+    : super(ErrorCategory.notFound, debugDetail: 'active server changed');
+}
+
+/// Deletes movie `id` of server `serverId` (the server the movie was shown
+/// from), returning the failure, if any. A function value so the detail
+/// screen can pop as soon as it succeeds: it uses the provider's own `ref`,
+/// never a widget's.
 typedef DeleteMovieAction = Future<AppError?> Function(
   int id, {
+  required String serverId,
   required bool deleteFiles,
   required bool addImportExclusion,
 });
 
 final deleteMovieActionProvider = Provider<DeleteMovieAction>(
   (ref) =>
-      (id, {required deleteFiles, required addImportExclusion}) => _deleteMovie(
+      (
+        id, {
+        required serverId,
+        required deleteFiles,
+        required addImportExclusion,
+      }) => _deleteMovie(
         ref,
         id,
+        serverId: serverId,
         deleteFiles: deleteFiles,
         addImportExclusion: addImportExclusion,
       ),
 );
 
-/// On success the movie leaves the shown library at once, and the library
-/// and calendar reload. When the server was switched while deleting, the
-/// answer belongs to the old server and nothing shown is touched.
+/// When [serverId] is no longer the active server nothing is sent and a
+/// [RadarrServerSwitchedError] is returned. On success the movie leaves the
+/// shown library at once, and the library and calendar reload. When the
+/// server was switched while deleting, the answer belongs to the old server
+/// and nothing shown is touched.
 Future<AppError?> _deleteMovie(
   Ref ref,
   int id, {
+  required String serverId,
   required bool deleteFiles,
   required bool addImportExclusion,
 }) async {
   final context = await ref.read(radarrContextProvider.future);
   if (context == null) return const AppError(ErrorCategory.notFound);
+  if (context.serverId != serverId) return const RadarrServerSwitchedError();
   final result = await context.repository.deleteMovie(
     id,
     deleteFiles: deleteFiles,

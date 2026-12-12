@@ -189,6 +189,9 @@ class RadarrClient extends ArrClientBase
           'addImportExclusion': '$addImportExclusion',
         },
       ),
+      // A redirect must fail: followed, it becomes a GET whose 200 would
+      // report a delete that never happened.
+      options: Options(extra: {refuseRedirectsKey: true}),
     );
   });
 

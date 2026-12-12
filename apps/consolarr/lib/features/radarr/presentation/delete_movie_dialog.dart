@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import 'package:arr_api/arr_api.dart';
+import 'package:consolarr/features/radarr/application/radarr_providers.dart';
 import 'package:consolarr/shared/errors/connection_error_message.dart';
 import 'package:core/core.dart';
 import 'package:design_system/design_system.dart';
@@ -75,9 +76,14 @@ class _DeleteMovieDialogState extends State<_DeleteMovieDialog> {
     final theme = Theme.of(context);
     final roles = context.roles;
     final error = _error;
-    final message = error == null
-        ? null
-        : connectionErrorMessage(l10n, error, kind: ServiceKind.radarr);
+    final message = switch (error) {
+      null => null,
+      RadarrServerSwitchedError() => ErrorMessage(
+        message: l10n.radarrDeleteMovieServerChanged,
+        hint: l10n.radarrDeleteMovieServerChangedHint,
+      ),
+      _ => connectionErrorMessage(l10n, error, kind: ServiceKind.radarr),
+    };
     return AlertDialog(
       title: Text(l10n.radarrDeleteMovieTitle(widget.movie.title)),
       scrollable: true,

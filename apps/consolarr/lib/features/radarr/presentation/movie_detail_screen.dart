@@ -111,11 +111,16 @@ class _MovieMenu extends ConsumerWidget {
     final messenger = ScaffoldMessenger.maybeOf(context);
     final deletedText = context.l10n.radarrMovieDeleted(movie.title);
     final delete = ref.read(deleteMovieActionProvider);
+    // The server this movie was loaded from: the delete is refused if
+    // another server is active by the time it is confirmed.
+    final serverId = ref.read(movieDetailProvider(movie.id).notifier).serverId;
+    if (serverId == null) return;
     final deleted = await showDeleteMovieDialog(
       context: context,
       movie: movie,
       onConfirm: (choice) => delete(
         movie.id,
+        serverId: serverId,
         deleteFiles: choice.deleteFiles,
         addImportExclusion: choice.addImportExclusion,
       ),

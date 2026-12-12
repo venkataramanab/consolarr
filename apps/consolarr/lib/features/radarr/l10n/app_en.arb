@@ -1241,6 +1241,14 @@
   "@radarrDeleteMovieFailed": {
     "description": "Shown in the delete movie dialog when deleting fails; the reason follows."
   },
+  "radarrDeleteMovieServerChanged": "Another Radarr server is active now, so nothing was deleted.",
+  "@radarrDeleteMovieServerChanged": {
+    "description": "Shown in the delete movie dialog when the active server changed after it opened, so the delete was not sent."
+  },
+  "radarrDeleteMovieServerChangedHint": "Close this and open the movie again to delete it from the active server.",
+  "@radarrDeleteMovieServerChangedHint": {
+    "description": "Hint under radarrDeleteMovieServerChanged: what to do instead."
+  },
   "radarrMovieDeleted": "{title} deleted",
   "@radarrMovieDeleted": {
     "description": "Snackbar after a movie was deleted.",

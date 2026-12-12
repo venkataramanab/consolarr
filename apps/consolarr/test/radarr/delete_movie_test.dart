@@ -4,9 +4,12 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:arr_api/arr_api.dart';
+import 'package:consolarr/features/radarr/application/radarr_providers.dart';
 import 'package:consolarr/features/radarr/presentation/movie_detail_screen.dart';
 import 'package:core/core.dart';
 import 'package:design_system/design_system.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:l10n/l10n.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,6 +17,7 @@ import 'package:test_harness/test_harness.dart';
 
 import 'harness.dart';
 import 'support.dart';
+import 'switching.dart';
 
 /// PR 6b: Delete movie from the detail screen's overflow menu.
 void main() {
@@ -34,10 +38,13 @@ void main() {
     HarnessVariant v,
     FakeRadarrApi api, {
     MemoryPayloadCache? cache,
+    List<Override> extra = const [],
   }) => radarrApp(
     v,
     api,
     cache: cache,
+    extra: extra,
+    includeContext: extra.isEmpty,
     Builder(
       builder: (context) => Center(
         child: TextButton(
@@ -57,13 +64,14 @@ void main() {
     FakeRadarrApi api, {
     HarnessVariant v = en,
     MemoryPayloadCache? cache,
+    List<Override> extra = const [],
   }) async {
     applyVariantView(tester, v);
     // Keyed per variant: a fresh navigator, no route or dialog left over.
     await tester.pumpWidget(
       KeyedSubtree(
         key: ValueKey(v.label),
-        child: app(v, api, cache: cache),
+        child: app(v, api, cache: cache, extra: extra),
       ),
     );
     await tester.tap(find.text('list'));
@@ -236,5 +244,36 @@ void main() {
       expect(find.byType(AlertDialog), findsOneWidget, reason: '$v');
       await expectAccessible(tester);
     }
+  });
+
+  testWidgets('the server switched while the dialog was open: nothing is '
+      'deleted on either server and the dialog says why', (tester) async {
+    final a = api();
+    // Movie 7 of srvB is another movie with the same id.
+    final b = api();
+    final holder = ContextHolderProvider(
+      () => ContextHolder(serverContext(a, 'srvA')),
+    );
+    final l10n = await pumpDetail(
+      tester,
+      a,
+      extra: [
+        radarrContextProvider.overrideWith((ref) async => ref.watch(holder)),
+      ],
+    );
+    await openDialog(tester, l10n);
+    ProviderScope.containerOf(tester.element(find.byType(AlertDialog)))
+        .read(holder.notifier)
+        .activate(serverContext(b, 'srvB'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(deleteButton(l10n));
+    await tester.pumpAndSettle();
+    expect(b.calls, isEmpty);
+    expect(a.calls, isEmpty);
+    expect(find.text(l10n.radarrDeleteMovieServerChanged), findsOneWidget);
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text(l10n.radarrMovieDeleted(title)), findsNothing);
+    await expectAccessible(tester);
   });
 }

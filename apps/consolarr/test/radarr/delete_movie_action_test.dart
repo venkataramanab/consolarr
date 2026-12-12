@@ -47,6 +47,7 @@ void main() {
         ..calendarResult = const Result.ok([]);
       final pending = c.read(deleteMovieActionProvider)(
         2,
+        serverId: 'srv1',
         deleteFiles: true,
         addImportExclusion: true,
       );
@@ -66,6 +67,7 @@ void main() {
     final c = await loaded(api);
     await c.read(deleteMovieActionProvider)(
       1,
+      serverId: 'srv1',
       deleteFiles: false,
       addImportExclusion: false,
     );
@@ -85,6 +87,7 @@ void main() {
       final libraryLoads = api.moviesCalls;
       final error = await c.read(deleteMovieActionProvider)(
         2,
+        serverId: 'srv1',
         deleteFiles: false,
         addImportExclusion: false,
       );
@@ -104,6 +107,7 @@ void main() {
     addTearDown(c.dispose);
     final error = await c.read(deleteMovieActionProvider)(
       2,
+      serverId: 'srv1',
       deleteFiles: false,
       addImportExclusion: false,
     );
@@ -121,6 +125,7 @@ void main() {
 
     final pending = c.read(deleteMovieActionProvider)(
       2,
+      serverId: 'srvA',
       deleteFiles: false,
       addImportExclusion: false,
     );
@@ -135,5 +140,68 @@ void main() {
     expect(ids(c), [1, 2, 3, 4, 5], reason: 'movie 2 of srvB is untouched');
     expect(b.moviesCalls, bLoads);
     expect(b.calls, isEmpty);
+  });
+
+  test(
+    'confirmed after a switch: refused, nothing sent to either server',
+    () async {
+      final a = FakeRadarrApi(moviesResult: Result.ok(fakeMovies(3)));
+      final b = FakeRadarrApi(moviesResult: Result.ok(fakeMovies(5)));
+      final (c, holder) = switchingContainer(serverContext(a, 'srvA'));
+      c.listen(movieLibraryProvider, (_, _) {});
+      await c.read(movieLibraryProvider.future);
+      // The dialog was opened for srvA's movie 2; srvB became active.
+      c.read(holder.notifier).activate(serverContext(b, 'srvB'));
+      await c.read(movieLibraryProvider.future);
+      await settle();
+      final bLoads = b.moviesCalls;
+
+      final error = await c.read(deleteMovieActionProvider)(
+        2,
+        serverId: 'srvA',
+        deleteFiles: true,
+        addImportExclusion: false,
+      );
+      expect(error, isA<RadarrServerSwitchedError>());
+      expect(b.calls, isEmpty, reason: 'srvB movie 2 is another movie');
+      expect(a.calls, isEmpty, reason: 'srvA is no longer active');
+      await settle();
+      expect(ids(c), [1, 2, 3, 4, 5]);
+      expect(b.moviesCalls, bLoads, reason: 'nothing reloads');
+    },
+  );
+
+  test('switched away and back: the delete goes to that server', () async {
+    final a = FakeRadarrApi(moviesResult: Result.ok(fakeMovies(3)));
+    final b = FakeRadarrApi(moviesResult: Result.ok(fakeMovies(5)));
+    final (c, holder) = switchingContainer(serverContext(a, 'srvA'));
+    c.listen(movieLibraryProvider, (_, _) {});
+    await c.read(movieLibraryProvider.future);
+    c.read(holder.notifier).activate(serverContext(b, 'srvB'));
+    await settle();
+    c.read(holder.notifier).activate(serverContext(a, 'srvA'));
+    await c.read(movieLibraryProvider.future);
+
+    final error = await c.read(deleteMovieActionProvider)(
+      2,
+      serverId: 'srvA',
+      deleteFiles: false,
+      addImportExclusion: false,
+    );
+    expect(error, isNull);
+    expect(a.calls, ['delete 2 files=false exclusion=false']);
+    expect(b.calls, isEmpty);
+  });
+
+  test('the detail notifier names the server its movie came from', () async {
+    final a = FakeRadarrApi(moviesResult: Result.ok(fakeMovies(3)));
+    final b = FakeRadarrApi(moviesResult: Result.ok(fakeMovies(3)));
+    final (c, holder) = switchingContainer(serverContext(a, 'srvA'));
+    c.listen(movieDetailProvider(2), (_, _) {});
+    await c.read(movieDetailProvider(2).future);
+    expect(c.read(movieDetailProvider(2).notifier).serverId, 'srvA');
+    c.read(holder.notifier).activate(serverContext(b, 'srvB'));
+    await c.read(movieDetailProvider(2).future);
+    expect(c.read(movieDetailProvider(2).notifier).serverId, 'srvB');
   });
 }
