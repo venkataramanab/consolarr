@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:arr_api/arr_api.dart';
@@ -27,6 +28,10 @@ class FakeRadarrApi with EmptyArrLists implements RadarrApi {
   Result<List<ArrRelease>> releasesResult = const Result.ok([]);
   Result<List<RadarrMovie>> lookupResult = const Result.ok([]);
   Result<void> removeResult = const Result.ok(null);
+  Result<void> deleteResult = const Result.ok(null);
+
+  /// Holds a delete until completed (for the busy state).
+  Completer<void>? deleteGate;
   Result<void> grabResult = const Result.ok(null);
   Result<RadarrMovie>? updateResult;
   Result<RadarrMovie>? addResult;
@@ -83,9 +88,13 @@ class FakeRadarrApi with EmptyArrLists implements RadarrApi {
         ),
       );
 
+  int calendarCalls = 0;
+
   @override
-  Future<Result<List<RadarrMovie>>> calendar(DateTime s, DateTime e) async =>
-      calendarResult;
+  Future<Result<List<RadarrMovie>>> calendar(DateTime s, DateTime e) async {
+    calendarCalls++;
+    return calendarResult;
+  }
 
   @override
   Future<Result<RadarrMovie>> updateMovie(
@@ -100,6 +109,17 @@ class FakeRadarrApi with EmptyArrLists implements RadarrApi {
       'min=${minimumAvailability?.name} tags=$tags',
     );
     return updateResult ?? movie(id);
+  }
+
+  @override
+  Future<Result<void>> deleteMovie(
+    int id, {
+    required bool deleteFiles,
+    required bool addImportExclusion,
+  }) async {
+    calls.add('delete $id files=$deleteFiles exclusion=$addImportExclusion');
+    await deleteGate?.future;
+    return deleteResult;
   }
 
   @override

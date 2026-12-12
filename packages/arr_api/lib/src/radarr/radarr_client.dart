@@ -177,6 +177,22 @@ class RadarrClient extends ArrClientBase
   });
 
   @override
+  Future<Result<void>> deleteMovie(
+    int id, {
+    required bool deleteFiles,
+    required bool addImportExclusion,
+  }) => guard(() async {
+    await dio.deleteUri<void>(
+      uri('api/v3/movie/$id').replace(
+        queryParameters: {
+          'deleteFiles': '$deleteFiles',
+          'addImportExclusion': '$addImportExclusion',
+        },
+      ),
+    );
+  });
+
+  @override
   Future<Result<List<RadarrMovie>>> lookup(String term) => guard(() async {
     final response = await dio.getUri<String>(
       uri('api/v3/movie/lookup').replace(queryParameters: {'term': term}),

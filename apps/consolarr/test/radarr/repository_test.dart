@@ -99,6 +99,81 @@ void main() {
     expect(lib.valueOrNull!.isOffline, isTrue);
   });
 
+  group('deleteMovie', () {
+    Future<void> seed() async {
+      api.moviesResult = Result.ok(fakeMovies(3));
+      await repo.library();
+      api.movieResult = Result.ok(fakeMovie(2));
+      await repo.movie(2);
+      api.calendarResult = Result.ok([fakeMovie(2), fakeMovie(3)]);
+      await repo.calendar(fixedNow, fixedNow);
+    }
+
+    Future<void> expectForgotten() async {
+      for (final c in [
+        ErrorCategory.timeout,
+        ErrorCategory.networkUnreachable,
+      ]) {
+        api
+          ..movieResult = Result.err(AppError(c))
+          ..moviesResult = Result.err(AppError(c))
+          ..calendarResult = Result.err(AppError(c));
+        expect((await repo.movie(2)).isErr, isTrue, reason: c.code);
+        final lib = await repo.library();
+        expect([for (final m in lib.valueOrNull!.value) m.id], [1, 3]);
+        final cal = await repo.calendar(fixedNow, fixedNow);
+        expect([for (final m in cal.valueOrNull!.value) m.id], [3]);
+      }
+    }
+
+    test('passes both choices through and forgets the cached copies', () async {
+      await seed();
+      final r = await repo.deleteMovie(
+        2,
+        deleteFiles: true,
+        addImportExclusion: false,
+      );
+      expect(r.isOk, isTrue);
+      expect(api.calls.last, 'delete 2 files=true exclusion=false');
+      await expectForgotten();
+    });
+
+    test('a movie already gone counts as deleted', () async {
+      await seed();
+      api.deleteResult = const Result.err(AppError(ErrorCategory.notFound));
+      final r = await repo.deleteMovie(
+        2,
+        deleteFiles: false,
+        addImportExclusion: true,
+      );
+      expect(r.isOk, isTrue);
+      await expectForgotten();
+    });
+
+    test('a failure keeps every cached copy and returns the error', () async {
+      await seed();
+      for (final c in [
+        ErrorCategory.timeout,
+        ErrorCategory.serverError,
+        ErrorCategory.authFailed,
+      ]) {
+        api.deleteResult = Result.err(AppError(c));
+        final r = await repo.deleteMovie(
+          2,
+          deleteFiles: false,
+          addImportExclusion: false,
+        );
+        expect(r.errorOrNull?.category, c);
+      }
+      api
+        ..movieResult = const Result.err(AppError(ErrorCategory.timeout))
+        ..moviesResult = const Result.err(AppError(ErrorCategory.timeout));
+      expect((await repo.movie(2)).valueOrNull?.value.id, 2);
+      final lib = await repo.library();
+      expect(lib.valueOrNull!.value, hasLength(3));
+    });
+  });
+
   test('a movie that was never cached is not_found', () async {
     api.movieResult = const Result.err(AppError(ErrorCategory.notFound));
     final missing = await repo.movie(77);

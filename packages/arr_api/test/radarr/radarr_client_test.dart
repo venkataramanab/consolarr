@@ -504,6 +504,42 @@ void main() {
     });
   });
 
+  group('deleteMovie', () {
+    test('sends DELETE with both choices as query parameters', () async {
+      final adapter = FakeAdapter.fixed('');
+      final c = client(adapter);
+      final r = await c.deleteMovie(
+        7,
+        deleteFiles: true,
+        addImportExclusion: false,
+      );
+      expect(r.isOk, isTrue);
+      final req = adapter.requests.single;
+      expect(req.method, 'DELETE');
+      expect(req.uri.path, '/prefix/api/v3/movie/7');
+      expect(req.uri.queryParameters, {
+        'deleteFiles': 'true',
+        'addImportExclusion': 'false',
+      });
+      expect(req.data, isNull, reason: 'nothing in the body');
+
+      await c.deleteMovie(7, deleteFiles: false, addImportExclusion: true);
+      expect(adapter.requests.last.uri.queryParameters, {
+        'deleteFiles': 'false',
+        'addImportExclusion': 'true',
+      });
+    });
+
+    test('a movie already gone is notFound; a server error maps', () async {
+      final gone = await client(FakeAdapter.fixed('', status: 404))
+          .deleteMovie(7, deleteFiles: false, addImportExclusion: false);
+      expect(gone.errorOrNull!.category, ErrorCategory.notFound);
+      final broken = await client(FakeAdapter.fixed('', status: 500))
+          .deleteMovie(7, deleteFiles: false, addImportExclusion: false);
+      expect(broken.errorOrNull!.category, ErrorCategory.serverError);
+    });
+  });
+
   group('commands', () {
     test('search posts the ids; command status maps', () async {
       final adapter = FakeAdapter.fixed('{"id":5,"status":"queued"}');

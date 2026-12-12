@@ -1305,6 +1305,65 @@ final addMovieActionProvider =
           (request) => _addMovie(ref, request),
     );
 
+/// Deletes a movie: `(id, deleteFiles:, addImportExclusion:)`, returning the
+/// failure, if any. A function value so the detail screen can pop as soon as
+/// it succeeds: it uses the provider's own `ref`, never a widget's.
+typedef DeleteMovieAction = Future<AppError?> Function(
+  int id, {
+  required bool deleteFiles,
+  required bool addImportExclusion,
+});
+
+final deleteMovieActionProvider = Provider<DeleteMovieAction>(
+  (ref) =>
+      (id, {required deleteFiles, required addImportExclusion}) => _deleteMovie(
+        ref,
+        id,
+        deleteFiles: deleteFiles,
+        addImportExclusion: addImportExclusion,
+      ),
+);
+
+/// On success the movie leaves the shown library at once, and the library
+/// and calendar reload. When the server was switched while deleting, the
+/// answer belongs to the old server and nothing shown is touched.
+Future<AppError?> _deleteMovie(
+  Ref ref,
+  int id, {
+  required bool deleteFiles,
+  required bool addImportExclusion,
+}) async {
+  final context = await ref.read(radarrContextProvider.future);
+  if (context == null) return const AppError(ErrorCategory.notFound);
+  final result = await context.repository.deleteMovie(
+    id,
+    deleteFiles: deleteFiles,
+    addImportExclusion: addImportExclusion,
+  );
+  if (!ref.mounted) return result.errorOrNull;
+  final error = result.errorOrNull;
+  if (error != null) {
+    recordApiError(ref.read(breadcrumbsProvider), error);
+    return error;
+  }
+  if (!identical(ref.read(radarrContextProvider).value, context)) return null;
+  if (ref.read(movieLibraryProvider.exists)) {
+    final library = ref.read(movieLibraryProvider.notifier);
+    final shown = ref.read(movieLibraryProvider).value;
+    if (shown is RadarrData<List<RadarrMovie>>) {
+      library.replace([
+        for (final m in shown.value)
+          if (m.id != id) m,
+      ]);
+    }
+    unawaited(library.refresh());
+  }
+  if (ref.read(calendarProvider.exists)) {
+    unawaited(ref.read(calendarProvider.notifier).refresh());
+  }
+  return null;
+}
+
 /// Whether [error] leaves it open that the movie was added anyway.
 bool _maybeAdded(AppError error) => switch (error.category) {
   ErrorCategory.timeout ||
