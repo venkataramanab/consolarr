@@ -193,27 +193,26 @@ class _CalendarPageState extends ConsumerState<CalendarPage>
             onRetry: refresh,
           ),
         ),
-      Wrap(
-        spacing: ConsolarrSpacing.sm,
-        children: [
-          FilterChip(
-            avatar: const Icon(Icons.done_all, size: 18),
-            label: Text(l10n.radarrCalendarShowAll),
-            selected: types.isEmpty,
-            materialTapTargetSize: MaterialTapTargetSize.padded,
-            onSelected: (_) =>
-                ref.read(calendarTypesProvider.notifier).showAll(),
-          ),
-          for (final t in ReleaseType.values)
-            FilterChip(
-              avatar: Icon(releaseTypeIcon(t), size: 18),
-              label: Text(releaseTypeText(l10n, t)),
-              selected: types.contains(t),
-              materialTapTargetSize: MaterialTapTargetSize.padded,
-              onSelected: (_) =>
-                  ref.read(calendarTypesProvider.notifier).toggle(t),
-            ),
-        ],
+      // Clear of the top bar, by more as the text grows (on the 4 dp grid).
+      Padding(
+        padding: EdgeInsets.only(top: _chipsGap(context)),
+        child: Wrap(
+          spacing: ConsolarrSpacing.sm,
+          children: [
+            for (final t in ReleaseType.values)
+              FilterChip(
+                avatar: Icon(releaseTypeIcon(t), size: 18),
+                label: Text(releaseTypeText(l10n, t)),
+                selected: types.contains(t),
+                // The fill shows the state; a check mark would sit over the
+                // type icon.
+                showCheckmark: false,
+                materialTapTargetSize: MaterialTapTargetSize.padded,
+                onSelected: (_) =>
+                    ref.read(calendarTypesProvider.notifier).toggle(t),
+              ),
+          ],
+        ),
       ),
     ];
     Widget buildRow(_Row row) {
@@ -298,6 +297,20 @@ class _CalendarPageState extends ConsumerState<CalendarPage>
                 if (i == 0) return SizedBox(height: padding.top);
                 i -= 1;
                 if (i < head.length) return head[i];
+                if (types.isEmpty) {
+                  return ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 320),
+                    child: EmptyState(
+                      icon: Icons.filter_alt_off_outlined,
+                      headline: l10n.radarrCalendarNoTypesHeadline,
+                      message: l10n.radarrCalendarNoTypesMessage,
+                      actionLabel: l10n.radarrCalendarShowAll,
+                      onAction: ref
+                          .read(calendarTypesProvider.notifier)
+                          .showAll,
+                    ),
+                  );
+                }
                 if (entries.isEmpty) {
                   return ConstrainedBox(
                     constraints: const BoxConstraints(minHeight: 320),
@@ -333,4 +346,11 @@ class _CalendarPageState extends ConsumerState<CalendarPage>
       ),
     );
   }
+}
+
+/// The gap above the type chips: [ConsolarrSpacing.sm] at the default text
+/// size, growing with it, rounded to the 4 dp grid.
+double _chipsGap(BuildContext context) {
+  final scaled = MediaQuery.textScalerOf(context).scale(ConsolarrSpacing.sm);
+  return (scaled / 4).round() * 4.0;
 }

@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// F10: the type chips narrow the calendar to the types picked; none picked
-// shows every type, and "Show all" goes back to that. Adding a movie reads a
-// calendar already loaded again.
+// The Calendar's release-type chips. All three types start picked and each
+// chip shows its own state by its fill (F15: no check mark over the type
+// icon). Unpicking every type is allowed and says so, with "Show all" (F27,
+// decision D4). The chips keep a gap under the top bar that grows with the
+// text size (F32). F10: adding a movie reads a calendar already loaded again.
 
 import 'package:arr_api/arr_api.dart';
 import 'package:consolarr/features/radarr/application/radarr_providers.dart';
@@ -40,68 +42,52 @@ Future<void> _tapChip(WidgetTester tester, String label) async {
 
 void main() {
   group('calendar types', () {
-    test('none picked at first; picking narrows, unpicking empties', () {
+    test('all picked at first; unpicking the last leaves none', () {
       final c = ProviderContainer();
       addTearDown(c.dispose);
       final n = c.read(calendarTypesProvider.notifier);
-      expect(c.read(calendarTypesProvider), isEmpty);
+      expect(c.read(calendarTypesProvider), {...ReleaseType.values});
       n.toggle(ReleaseType.cinema);
-      expect(c.read(calendarTypesProvider), {ReleaseType.cinema});
-      n.toggle(ReleaseType.digital);
       expect(c.read(calendarTypesProvider), {
-        ReleaseType.cinema,
         ReleaseType.digital,
+        ReleaseType.physical,
       });
-      n.toggle(ReleaseType.cinema);
-      n.toggle(ReleaseType.digital);
-      // Empty is allowed: it shows every type.
-      expect(c.read(calendarTypesProvider), isEmpty);
       n
-        ..toggle(ReleaseType.physical)
-        ..showAll();
+        ..toggle(ReleaseType.digital)
+        ..toggle(ReleaseType.physical);
+      // Empty is allowed and stays empty.
       expect(c.read(calendarTypesProvider), isEmpty);
+      n.showAll();
+      expect(c.read(calendarTypesProvider), {...ReleaseType.values});
     });
 
-    test('no type picked lists every type', () {
-      final m = fakeMovie(
-        1,
-        inCinemas: DateTime.utc(2026, 5, 2),
-        digital: DateTime.utc(2026, 5, 1),
-        physical: DateTime.utc(2026, 5, 3),
-      );
-      expect(
-        [
-          for (final e in calendarEntries([m], const {})) e.type,
-        ],
-        [ReleaseType.digital, ReleaseType.cinema, ReleaseType.physical],
-      );
+    test('no type picked lists nothing', () {
+      final m = fakeMovie(1, inCinemas: DateTime.utc(2026, 5, 2));
+      expect(calendarEntries([m], const {}), isEmpty);
     });
   });
 
   group('calendar chips', () {
-    testWidgets('open on "Show all" with every type listed', (tester) async {
+    testWidgets('open with every type picked, shown by fill, not a check '
+        'mark over the icon', (tester) async {
       final api = FakeRadarrApi()..calendarResult = Result.ok(_movies);
-      await pumpMatrix(
-        tester,
-        (v) => radarrApp(v, api, const CalendarPage(padding: _pad)),
-        variants: [...phone, ...stress],
-        verify: (v) => expectAccessible(tester),
-      );
       await pumpMatrix(
         tester,
         (v) => radarrApp(v, api, const CalendarPage(padding: _pad)),
         variants: phone,
       );
-      expect(_chip(tester, 'Show all').selected, isTrue);
       for (final t in ['Cinema', 'Digital', 'Disc']) {
-        expect(_chip(tester, t).selected, isFalse, reason: t);
+        final chip = _chip(tester, t);
+        expect(chip.selected, isTrue, reason: t);
+        expect(chip.showCheckmark, isFalse, reason: t);
+        expect(chip.avatar, isNotNull, reason: t);
       }
       expect(find.text('Cinema One'), findsOneWidget);
       expect(find.text('Digital Two'), findsOneWidget);
       expect(find.text('Disc Three'), findsOneWidget);
     });
 
-    testWidgets('tapping Cinema shows only cinema releases', (tester) async {
+    testWidgets('unpicking a type hides its releases', (tester) async {
       final api = FakeRadarrApi()..calendarResult = Result.ok(_movies);
       await pumpMatrix(
         tester,
@@ -109,21 +95,12 @@ void main() {
         variants: phone,
       );
       await _tapChip(tester, 'Cinema');
-      expect(_chip(tester, 'Cinema').selected, isTrue);
-      expect(_chip(tester, 'Show all').selected, isFalse);
-      expect(find.text('Cinema One'), findsOneWidget);
-      expect(find.text('Digital Two'), findsNothing);
-      expect(find.text('Disc Three'), findsNothing);
-      await expectAccessible(tester);
-
-      // A second type adds to the first.
-      await _tapChip(tester, 'Digital');
-      expect(find.text('Cinema One'), findsOneWidget);
+      expect(_chip(tester, 'Cinema').selected, isFalse);
+      expect(find.text('Cinema One'), findsNothing);
       expect(find.text('Digital Two'), findsOneWidget);
-      expect(find.text('Disc Three'), findsNothing);
     });
 
-    testWidgets('"Show all" and unpicking the last type list everything', (
+    testWidgets('no type picked says so, and "Show all" brings them back', (
       tester,
     ) async {
       final api = FakeRadarrApi()..calendarResult = Result.ok(_movies);
@@ -132,21 +109,58 @@ void main() {
         (v) => radarrApp(v, api, const CalendarPage(padding: _pad)),
         variants: phone,
       );
-      await _tapChip(tester, 'Disc');
+      for (final t in ['Cinema', 'Digital', 'Disc']) {
+        await _tapChip(tester, t);
+      }
+      expect(find.text('No release types selected'), findsOneWidget);
+      expect(find.text('No releases in this period'), findsNothing);
       expect(find.text('Cinema One'), findsNothing);
-      await _tapChip(tester, 'Show all');
-      expect(_chip(tester, 'Show all').selected, isTrue);
-      expect(_chip(tester, 'Disc').selected, isFalse);
-      expect(find.text('Cinema One'), findsOneWidget);
-      expect(find.text('Disc Three'), findsOneWidget);
+      await expectAccessible(tester);
 
-      await _tapChip(tester, 'Digital');
-      expect(find.text('Cinema One'), findsNothing);
-      await _tapChip(tester, 'Digital');
-      expect(_chip(tester, 'Show all').selected, isTrue);
+      await tester.tap(find.text('Show all'));
+      await tester.pumpAndSettle();
+      expect(find.text('No release types selected'), findsNothing);
+      for (final t in ['Cinema', 'Digital', 'Disc']) {
+        expect(_chip(tester, t).selected, isTrue, reason: t);
+      }
       expect(find.text('Cinema One'), findsOneWidget);
-      expect(find.text('Digital Two'), findsOneWidget);
     });
+
+    testWidgets('the empty selection is accessible in every variant', (
+      tester,
+    ) async {
+      final api = FakeRadarrApi()..calendarResult = Result.ok(_movies);
+      await pumpMatrix(
+        tester,
+        (v) => radarrApp(
+          v,
+          api,
+          const CalendarPage(padding: _pad),
+          extra: [calendarTypesProvider.overrideWith(_NoTypes.new)],
+        ),
+        variants: [...phone, ...stress],
+        verify: (v) => expectAccessible(tester),
+      );
+    });
+
+    for (final (scale, gap) in [(1.0, 8.0), (2.0, 16.0)]) {
+      testWidgets('the chips keep $gap dp under the top bar at text scale '
+          '$scale', (tester) async {
+        final api = FakeRadarrApi()..calendarResult = Result.ok(_movies);
+        await pumpMatrix(
+          tester,
+          (v) => radarrApp(v, api, const CalendarPage(padding: _pad)),
+          variants: harnessMatrix(
+            sizes: const [Size(360, 800)],
+            textScales: [scale],
+            locales: const [Locale('en')],
+            brightnesses: const [Brightness.dark],
+          ),
+        );
+        final top = tester.getTopLeft(find.byType(FilterChip).first).dy;
+        expect(top - _pad.top, greaterThanOrEqualTo(gap));
+      });
+    }
   });
 
   group('adding a movie', () {
@@ -202,4 +216,10 @@ void main() {
       expect(api.calendarCalls, 0);
     });
   });
+}
+
+/// No type picked, from the start.
+class _NoTypes extends CalendarTypesNotifier {
+  @override
+  Set<ReleaseType> build() => const {};
 }

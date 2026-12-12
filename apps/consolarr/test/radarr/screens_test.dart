@@ -213,12 +213,10 @@ void main() {
         variants: phone,
       );
       expect(find.text('Cinema One'), findsOneWidget);
-      expect(find.text('Digital Two'), findsOneWidget);
-      // A type chip narrows the list to that type.
       await tester.tap(find.text('Cinema').first);
       await tester.pumpAndSettle();
-      expect(find.text('Cinema One'), findsOneWidget);
-      expect(find.text('Digital Two'), findsNothing);
+      expect(find.text('Cinema One'), findsNothing);
+      expect(find.text('Digital Two'), findsOneWidget);
     });
 
     testWidgets('empty', (tester) async {
