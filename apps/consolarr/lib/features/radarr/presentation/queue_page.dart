@@ -64,7 +64,9 @@ class QueuePage extends ConsumerWidget {
             when value.isEmpty && !isOffline =>
           pane(
             EmptyState(
-              icon: Icons.download_done,
+              // A download icon, not a check mark: nothing is downloading,
+              // which is not the same as "everything finished".
+              icon: Icons.downloading_outlined,
               headline: context.l10n.radarrQueueEmptyHeadline,
               message: context.l10n.radarrQueueEmptyMessage,
             ),
