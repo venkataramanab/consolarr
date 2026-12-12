@@ -43,9 +43,12 @@ RadarrContext serverContext(FakeRadarrApi api, String id) => RadarrContext(
 );
 
 /// A container whose active server can be switched with
-/// `c.read(holder.notifier).activate(...)`.
+/// `c.read(holder.notifier).activate(...)`. [connecting], when given, runs
+/// before the context of the next server is ready (to hold a switch in its
+/// loading state).
 (ProviderContainer, ContextHolderProvider) switchingContainer(
   RadarrContext first, {
+  Future<void> Function(RadarrContext? next)? connecting,
   Duration pollInterval = Duration.zero,
   List<Override> extra = const [],
   MemoryPrefs? prefs,
@@ -53,7 +56,11 @@ RadarrContext serverContext(FakeRadarrApi api, String id) => RadarrContext(
   final holder = ContextHolderProvider(() => ContextHolder(first));
   final c = ProviderContainer(
     overrides: [
-      radarrContextProvider.overrideWith((ref) async => ref.watch(holder)),
+      radarrContextProvider.overrideWith((ref) async {
+        final next = ref.watch(holder);
+        await connecting?.call(next);
+        return next;
+      }),
       radarrPrefsProvider.overrideWithValue(prefs ?? MemoryPrefs()),
       clockProvider.overrideWithValue(() => fixedNow),
       appLockedProvider.overrideWithValue(false),

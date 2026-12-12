@@ -490,6 +490,11 @@ void main() {
       );
       var q = adapter.requests.last.uri.queryParameters;
       expect(adapter.requests.last.method, 'DELETE');
+      expect(
+        adapter.requests.last.extra[refuseRedirectsKey],
+        isTrue,
+        reason: 'a redirected removal must fail, not follow as a GET',
+      );
       expect(q['removeFromClient'], 'true');
       expect(q['blocklist'], 'true');
       expect(q['blacklist'], 'true');

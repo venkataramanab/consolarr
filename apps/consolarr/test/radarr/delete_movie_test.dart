@@ -172,11 +172,42 @@ void main() {
           .every((b) => b.onChanged == null),
       isTrue,
     );
+    await expectAccessible(tester);
     await tester.tap(deleteButton(l10n), warnIfMissed: false);
+    // System Back cannot close the dialog mid-delete either: the request is
+    // under way, and its outcome must be shown.
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(seconds: 1));
+    final route = ModalRoute.of(tester.element(find.byType(AlertDialog)))!;
+    expect(route.isActive, isTrue, reason: 'Back did not close the dialog');
+    expect(route.isCurrent, isTrue);
+    expect(find.text(l10n.radarrDeletingMovie), findsOneWidget);
     a.deleteGate!.complete();
     await tester.pumpAndSettle();
     expect(a.calls, hasLength(1));
     expect(find.byType(MovieDetailScreen), findsNothing);
+    expect(find.text(l10n.radarrMovieDeleted(title)), findsOneWidget);
+  });
+
+  testWidgets('Back before confirming closes the dialog and sends nothing', (
+    tester,
+  ) async {
+    final a = api();
+    final l10n = await pumpDetail(tester, a);
+    await openDialog(tester, l10n);
+    await tester.tap(find.text(l10n.radarrDeleteMovieFiles));
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(a.calls, isEmpty);
+    expect(find.byType(MovieDetailScreen), findsOneWidget);
+    // Tapping outside does not dismiss it either way.
+    await openDialog(tester, l10n);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(a.calls, isEmpty);
   });
 
   testWidgets('a failure stays in the dialog, says why, and can be retried', (
@@ -225,6 +256,7 @@ void main() {
     expect(find.text(l10n.radarrWritesDisabled), findsWidgets);
     expect(find.byType(SnackBar), findsOneWidget);
     expect(a.calls, isEmpty);
+    await expectAccessible(tester);
   });
 
   testWidgets('the menu and dialog are accessible across the stress variants', (

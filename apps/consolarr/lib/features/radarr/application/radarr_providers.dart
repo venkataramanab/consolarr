@@ -1370,7 +1370,14 @@ Future<AppError?> _deleteMovie(
     recordApiError(ref.read(breadcrumbsProvider), error);
     return error;
   }
-  if (!identical(ref.read(radarrContextProvider).value, context)) return null;
+  // A switch still connecting keeps the old context as its value: only the
+  // settled context of this server may have its screens updated.
+  final now = ref.read(radarrContextProvider);
+  if (now.isLoading || !identical(now.value, context)) return null;
+  // Whoever still shows the movie learns it is gone.
+  if (ref.read(movieDetailProvider(id).exists)) {
+    ref.invalidate(movieDetailProvider(id));
+  }
   if (ref.read(movieLibraryProvider.exists)) {
     final library = ref.read(movieLibraryProvider.notifier);
     final shown = ref.read(movieLibraryProvider).value;

@@ -283,6 +283,9 @@ class RadarrClient extends ArrClientBase
           'skipRedownload': '${blocklist == ArrBlocklistChoice.blocklistOnly}',
         },
       ),
+      // As for deleteMovie: a followed redirect would report a removal that
+      // never happened.
+      options: Options(extra: {refuseRedirectsKey: true}),
     );
   });
 

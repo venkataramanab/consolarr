@@ -204,4 +204,77 @@ void main() {
     await c.read(movieDetailProvider(2).future);
     expect(c.read(movieDetailProvider(2).notifier).serverId, 'srvB');
   });
+
+  test(
+    'after a delete the movie detail reloads: it shows the movie gone',
+    () async {
+      final api = FakeRadarrApi(moviesResult: Result.ok(fakeMovies(3)));
+      final c = await loaded(api);
+      c.listen(movieDetailProvider(2), (_, _) {});
+      final shown = await c.read(movieDetailProvider(2).future);
+      expect(shown, isA<RadarrData<RadarrMovie>>());
+      api.movieResult = const Result.err(AppError(ErrorCategory.notFound));
+      final error = await c.read(deleteMovieActionProvider)(
+        2,
+        serverId: 'srv1',
+        deleteFiles: false,
+        addImportExclusion: false,
+      );
+      expect(error, isNull);
+      await settle();
+      expect(
+        await c.read(movieDetailProvider(2).future),
+        isA<RadarrGone<RadarrMovie>>(),
+        reason: 'no stale detail of a deleted movie',
+      );
+    },
+  );
+
+  test(
+    'answered while a switch is still loading: nothing shown is touched',
+    () async {
+      final a = FakeRadarrApi(moviesResult: Result.ok(fakeMovies(3)))
+        ..deleteGate = Completer<void>();
+      final b = FakeRadarrApi(moviesResult: Result.ok(fakeMovies(5)));
+      final contextGate = Completer<void>();
+      final (c, holder) = switchingContainer(
+        serverContext(a, 'srvA'),
+        // srvB takes a while to connect.
+        connecting: (next) async {
+          if (next?.serverId == 'srvB') await contextGate.future;
+        },
+      );
+      c.listen(movieLibraryProvider, (_, _) {});
+      await c.read(movieLibraryProvider.future);
+      final pending = c.read(deleteMovieActionProvider)(
+        2,
+        serverId: 'srvA',
+        deleteFiles: false,
+        addImportExclusion: false,
+      );
+      await settle();
+      c.read(holder.notifier).activate(serverContext(b, 'srvB'));
+      await settle();
+      expect(c.read(radarrContextProvider).isLoading, isTrue);
+      final aLoads = a.moviesCalls;
+      a.deleteGate!.complete();
+      expect(await pending, isNull);
+      await settle();
+      expect(
+        c.read(movieLibraryProvider).isLoading,
+        isTrue,
+        reason: 'mid-switch the library is not handed back srvA\'s list',
+      );
+      contextGate.complete();
+      await c.read(movieLibraryProvider.future);
+      await settle();
+      expect(ids(c), [1, 2, 3, 4, 5], reason: 'srvB list, not srvA minus 2');
+      expect(
+        a.moviesCalls,
+        aLoads,
+        reason: 'no reload of srvA after the switch',
+      );
+      expect(b.calls, isEmpty);
+    },
+  );
 }
