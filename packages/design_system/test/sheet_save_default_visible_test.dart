@@ -11,13 +11,6 @@ import 'support/host.dart';
 // only 23 to 24 dp showing. Scrolled to the end, the whole switch row is
 // above the footer, at least 48 dp tall, and can be tapped.
 
-const _phone = HarnessVariant(
-  size: Size(360, 800),
-  textScale: 1,
-  locale: Locale('en'),
-  brightness: Brightness.dark,
-);
-
 /// Bottom system insets of a gesture-navigation phone.
 const _bottomBar = 24.0;
 const _gestureZone = 32.0;
@@ -189,6 +182,7 @@ void main() {
       await _open(tester, v, (c) => _sort(controller: c));
       await _toEnd(tester);
       _expectSwitchClear(tester, v.label);
+      _expectApplyUsable(tester, v.size, reason: v.label);
       await tester.tap(find.byType(SwitchRow));
       await tester.pumpAndSettle();
       expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
@@ -200,6 +194,7 @@ void main() {
       await _open(tester, v, (c) => _filter(controller: c));
       await _toEnd(tester);
       _expectSwitchClear(tester, v.label);
+      _expectApplyUsable(tester, v.size, reason: v.label);
     });
   }
 
