@@ -143,9 +143,16 @@ Future<void> _toEnd(WidgetTester tester) async {
 }
 
 /// Sizes, scales and locales the content must clear the bar in: the phone
-/// of the device test, the smallest phone and a large one.
+/// of the device test, the smallest phone and a large one, and phones in
+/// landscape (F18), where the bar takes a larger share of the height.
 final _variants = harnessMatrix(
-  sizes: const [Size(320, 568), Size(360, 800), Size(412, 915)],
+  sizes: const [
+    Size(320, 568),
+    Size(360, 800),
+    Size(412, 915),
+    Size(640, 360),
+    Size(800, 360),
+  ],
   brightnesses: const [Brightness.dark],
 );
 
