@@ -20,6 +20,7 @@ class ConsolarrColorRoles {
     required this.card,
     required this.raised,
     required this.track,
+    required this.border,
     required this.textPrimary,
     required this.textSecondary,
     required this.textTertiary,
@@ -39,6 +40,7 @@ class ConsolarrColorRoles {
     card: Color(0xFF1F232A),
     raised: Color(0xFF272C34),
     track: Color(0xFF303640),
+    border: Color(0xFF7A8392),
     textPrimary: Color(0xFFECEFF4),
     textSecondary: Color(0xFFB9C0CC),
     textTertiary: Color(0xFF97A0AF),
@@ -58,6 +60,7 @@ class ConsolarrColorRoles {
     card: Color(0xFFFBFCFD),
     raised: Color(0xFFFFFFFF),
     track: Color(0xFFDCE1E9),
+    border: Color(0xFF7A8391),
     textPrimary: Color(0xFF12161D),
     textSecondary: Color(0xFF3F4856),
     textTertiary: Color(0xFF4A5463),
@@ -78,6 +81,7 @@ class ConsolarrColorRoles {
     card: Color(0xFF161A20),
     raised: Color(0xFF1E232B),
     track: Color(0xFF727C8A),
+    border: Color(0xFF727C8A),
     textPrimary: Color(0xFFFFFFFF),
     textSecondary: Color(0xFFE6EAF0),
     textTertiary: Color(0xFFCFD6E1),
@@ -97,6 +101,7 @@ class ConsolarrColorRoles {
     card: Color(0xFFFFFFFF),
     raised: Color(0xFFFFFFFF),
     track: Color(0xFF6B7280),
+    border: Color(0xFF6B7280),
     textPrimary: Color(0xFF000000),
     textSecondary: Color(0xFF1B222D),
     textTertiary: Color(0xFF2F3947),
@@ -141,6 +146,11 @@ class ConsolarrColorRoles {
   /// Progress track.
   final Color track;
 
+  /// Outlines that alone tell a control from its surface, such as an
+  /// unselected chip: 3:1 (WCAG 1.4.11) on every surface, the glass sheet
+  /// included.
+  final Color border;
+
   // Text tiers.
   final Color textPrimary;
   final Color textSecondary;
@@ -164,7 +174,7 @@ class ConsolarrColorRoles {
 
   /// Non-text colours that must stay distinguishable from every surface (in
   /// the high-contrast variants at 3:1, WCAG 1.4.11).
-  List<Color> get graphics => [track];
+  List<Color> get graphics => [track, border];
 
   /// All text tiers, strongest first.
   List<Color> get textTiers => [textPrimary, textSecondary, textTertiary];

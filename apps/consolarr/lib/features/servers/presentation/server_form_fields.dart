@@ -90,10 +90,26 @@ class ServerFormFields extends StatelessWidget {
                       avatar: Icon(serviceKindIcon(kind), size: 18),
                       label: Text(serviceKindLabel(l10n, kind)),
                       selected: c.kind == kind,
-                      onSelected: c.isEditing ? null : (_) => c.setKind(kind),
+                      // A saved server keeps its service. Its own chip stays
+                      // enabled (a disabled chip's label is drawn at 38%,
+                      // below 4.5:1) and picks nothing new; the others are
+                      // disabled, and the line below says why.
+                      onSelected: !c.isEditing
+                          ? (_) => c.setKind(kind)
+                          : c.kind == kind
+                          ? (_) {}
+                          : null,
                     ),
                 ],
               ),
+              if (c.isEditing)
+                Padding(
+                  padding: const EdgeInsets.only(top: ConsolarrSpacing.sm),
+                  child: Text(
+                    l10n.serverServiceLockedHelper,
+                    style: _helperStyle(context),
+                  ),
+                ),
               const SizedBox(height: ConsolarrSpacing.md),
             ],
             TextField(

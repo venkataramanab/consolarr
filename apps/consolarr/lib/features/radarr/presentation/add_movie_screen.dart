@@ -78,6 +78,7 @@ class _AddMovieScreenState extends ConsumerState<AddMovieScreen> {
                 autofocus: widget.initialTerm == null,
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
+                  labelText: l10n.radarrAddSearchLabel,
                   hintText: l10n.radarrAddSearchHint,
                   prefixIcon: const Icon(Icons.search),
                 ),
