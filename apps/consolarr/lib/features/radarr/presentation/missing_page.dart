@@ -7,6 +7,7 @@ import 'package:consolarr/features/radarr/domain/availability.dart';
 import 'package:consolarr/features/radarr/domain/wanted.dart';
 import 'package:consolarr/features/radarr/presentation/common.dart';
 import 'package:consolarr/features/radarr/presentation/navigation.dart';
+import 'package:consolarr/shared/polling/poll_visibility.dart';
 import 'package:consolarr/src/providers.dart';
 import 'package:core/core.dart';
 import 'package:design_system/design_system.dart';
@@ -32,13 +33,55 @@ String scopeText(AppLocalizations l10n, WantedScope s) => switch (s) {
 };
 
 /// Missing and upcoming movies with per-row search and "search all missing".
-class MissingPage extends ConsumerWidget {
+///
+/// Opening it, showing it again and changing the segment ask the server
+/// whether it answers (`checkReachable`, a status call), so a stopped server
+/// shows the offline state without a pull to refresh. Until that answer has
+/// come, an empty list shows a placeholder: "Nothing is missing" only ever
+/// describes data the server has just vouched for.
+class MissingPage extends ConsumerStatefulWidget {
   const MissingPage({required this.padding, super.key});
 
   final EdgeInsets padding;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MissingPage> createState() => _MissingPageState();
+}
+
+class _MissingPageState extends ConsumerState<MissingPage>
+    with WidgetsBindingObserver, PollVisibility<MissingPage> {
+  /// Bumped by every check; an older check's answer is dropped.
+  int _round = 0;
+
+  /// The server answered the check of this visit and segment.
+  bool _answered = false;
+
+  EdgeInsets get padding => widget.padding;
+
+  @override
+  void initState() {
+    super.initState();
+    ref.listenManual(wantedScopeProvider, (_, _) => _checkServer());
+    // After the first frame: a provider must not change while widgets build.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkServer());
+  }
+
+  @override
+  void onVisibilityChanged({required bool visible}) {
+    if (visible) _checkServer();
+  }
+
+  Future<void> _checkServer() async {
+    if (!mounted || !isVisible) return;
+    final round = ++_round;
+    if (_answered) setState(() => _answered = false);
+    await ref.read(movieLibraryProvider.notifier).checkReachable();
+    if (!mounted || round != _round) return;
+    setState(() => _answered = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = context.l10n;
     final async = ref.watch(movieLibraryProvider);
     final scope = ref.watch(wantedScopeProvider);
@@ -78,15 +121,29 @@ class MissingPage extends ConsumerWidget {
         RadarrFailure(:final error) => pane(
           radarrErrorView(context, error, onRetry: refresh),
         ),
-        RadarrData(:final snapshot) => _list(
-          context,
-          ref,
-          snapshot,
-          scope,
-          now,
-          refresh,
-          l10n,
-        ),
+        // The wanted rows come from the same library state. Unknown rows
+        // (null) are an error, never "nothing is missing".
+        RadarrData(:final snapshot) => switch (ref.watch(
+          wantedMoviesProvider(scope),
+        )) {
+          null => pane(
+            radarrErrorView(
+              context,
+              snapshot.offlineError ?? const AppError(ErrorCategory.parseError),
+              onRetry: refresh,
+            ),
+          ),
+          final rows => _list(
+            context,
+            ref,
+            snapshot,
+            rows,
+            scope,
+            now,
+            refresh,
+            l10n,
+          ),
+        },
       };
     }
     return body;
@@ -96,13 +153,12 @@ class MissingPage extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     Snapshot<List<RadarrMovie>> snapshot,
+    List<RadarrMovie> rows,
     WantedScope scope,
     DateTime now,
     Future<void> Function() refresh,
     AppLocalizations l10n,
   ) {
-    // Computed once per library and scope; scrolling never sorts again.
-    final rows = ref.watch(wantedMoviesProvider(scope));
     final allPhase = ref.watch(
       searchPhaseProvider(SearchStatusNotifier.allMissingKey),
     );
@@ -193,6 +249,31 @@ class MissingPage extends ConsumerWidget {
         itemCount: head.length + (rows.isEmpty ? 1 : rows.length),
         itemBuilder: (context, i) {
           if (i < head.length) return head[i];
+          if (rows.isEmpty && offline) {
+            // Only the saved copy is known: it must not read as the
+            // server's answer.
+            return ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 320),
+              child: EmptyState(
+                icon: Icons.cloud_off_outlined,
+                headline: l10n.radarrMissingOfflineEmptyHeadline,
+                message: l10n.radarrMissingOfflineEmptyMessage,
+              ),
+            );
+          }
+          if (rows.isEmpty && !_answered) {
+            // The server has not answered this visit's check yet.
+            return Semantics(
+              label: l10n.radarrLoadingLabel,
+              liveRegion: true,
+              child: const ExcludeSemantics(
+                child: SkeletonBox(
+                  height: 72,
+                  borderRadius: ConsolarrRadii.card,
+                ),
+              ),
+            );
+          }
           if (rows.isEmpty) {
             return ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 320),

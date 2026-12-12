@@ -48,9 +48,17 @@ class FakeRadarrApi with EmptyArrLists implements RadarrApi {
   @override
   ServiceKind get kind => ServiceKind.radarr;
 
+  /// What the status call answers (the cheap reachability check).
+  Result<ArrSystemStatus> systemStatusResult = const Result.ok(
+    ArrSystemStatus(version: '5.0.0.0'),
+  );
+  int statusCalls = 0;
+
   @override
-  Future<Result<ArrSystemStatus>> systemStatus() async =>
-      const Result.ok(ArrSystemStatus(version: '5.0.0.0'));
+  Future<Result<ArrSystemStatus>> systemStatus() async {
+    statusCalls++;
+    return systemStatusResult;
+  }
 
   @override
   Future<Result<List<ArrQualityProfile>>> qualityProfiles() async =>
