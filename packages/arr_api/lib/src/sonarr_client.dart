@@ -124,7 +124,12 @@ class SonarrClient extends ArrClientBase
     return q.isEmpty ? base : base.replace(queryParameters: q);
   }
 
-  /// Sends a request with a JSON body and returns the response text.
+  /// Sends a write (PUT, POST, DELETE) with an optional JSON body and returns
+  /// the response text.
+  ///
+  /// A redirect fails the write: followed, a 301, 302 or 303 becomes a
+  /// body-less GET whose `200` (the old series, a command) would read as
+  /// success although nothing was changed.
   Future<String> _send(String method, Uri target, {Object? body}) async {
     final response = await dio.requestUri<String>(
       target,
@@ -133,6 +138,7 @@ class SonarrClient extends ArrClientBase
         method: method,
         contentType: body == null ? null : Headers.jsonContentType,
         responseType: ResponseType.plain,
+        extra: {refuseRedirectsKey: true},
       ),
     );
     return response.data ?? '';

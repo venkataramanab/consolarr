@@ -170,6 +170,9 @@ class RadarrClient extends ArrClientBase
       options: Options(
         responseType: ResponseType.plain,
         contentType: Headers.jsonContentType,
+        // Followed, a redirect becomes a GET of the unchanged movie: a 200
+        // that would read as a saved edit.
+        extra: {refuseRedirectsKey: true},
       ),
     );
     final text = response.data ?? '';
@@ -233,6 +236,8 @@ class RadarrClient extends ArrClientBase
           options: Options(
             responseType: ResponseType.plain,
             contentType: Headers.jsonContentType,
+            // As for updateMovie: a followed redirect is a GET, not an add.
+            extra: {refuseRedirectsKey: true},
           ),
         );
         return parseMovie(response.data ?? '');
@@ -296,6 +301,8 @@ class RadarrClient extends ArrClientBase
       options: Options(
         responseType: ResponseType.plain,
         contentType: Headers.jsonContentType,
+        // A followed redirect would read some command back as started.
+        extra: {refuseRedirectsKey: true},
       ),
     );
     final m = JsonRead.map(jsonDecode(response.data ?? ''));
@@ -353,6 +360,8 @@ class RadarrClient extends ArrClientBase
       options: Options(
         contentType: Headers.jsonContentType,
         receiveTimeout: _grabTimeout,
+        // Any 200 reads as grabbed: a followed redirect must not supply one.
+        extra: {refuseRedirectsKey: true},
       ),
     );
   });

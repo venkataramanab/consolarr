@@ -510,6 +510,70 @@ void main() {
     });
   });
 
+  group('writes refuse redirects', () {
+    // Followed, a 301, 302 or 303 turns a write into a body-less GET whose
+    // 200 (the old movie, a command, anything) would read as success.
+    FakeAdapter router() => FakeAdapter((o) {
+      final path = o.uri.path;
+      if (path.endsWith('/command')) {
+        return FakeAdapter.reply('{"id":5,"status":"queued"}');
+      }
+      if (path.endsWith('/release')) return FakeAdapter.reply('{}');
+      if (path.endsWith('/movie') && o.method == 'POST') {
+        return FakeAdapter.reply(jsonEncode({..._movie, 'id': 9}));
+      }
+      return FakeAdapter.reply(o.method == 'DELETE' ? '' : jsonEncode(_movie));
+    });
+
+    final writes = <String, Future<Result<Object?>> Function(RadarrClient)>{
+      'updateMovie': (c) => c.updateMovie(7, monitored: false),
+      'addMovie': (c) => c.addMovie(
+        AddMovieRequest(
+          lookup: RadarrMovie.fromJson({..._movie, 'id': 0}),
+          qualityProfileId: 4,
+          rootFolderPath: '/movies',
+          minimumAvailability: MinimumAvailability.released,
+          monitored: true,
+        ),
+      ),
+      'searchMovies': (c) => c.searchMovies([7]),
+      'searchAllMissing': (c) => c.searchAllMissing(),
+      'grab': (c) =>
+          c.grab(const ArrRelease(guid: 'g1', title: 'T', indexerId: 2)),
+      'deleteMovie': (c) =>
+          c.deleteMovie(7, deleteFiles: false, addImportExclusion: false),
+      'removeQueueItem': (c) => c.removeQueueItem(
+        11,
+        removeFromClient: false,
+        blocklist: ArrBlocklistChoice.none,
+      ),
+    };
+
+    for (final w in writes.entries) {
+      test('${w.key}: every write refuses a redirect', () async {
+        final adapter = router();
+        final r = await w.value(client(adapter));
+        expect(r.isOk, isTrue);
+        final sent = adapter.requests.where((o) => o.method != 'GET').toList();
+        expect(sent, isNotEmpty);
+        for (final o in sent) {
+          expect(
+            o.extra[refuseRedirectsKey],
+            isTrue,
+            reason: '${o.method} ${o.uri.path} must not follow a redirect',
+          );
+        }
+      });
+    }
+
+    test('reads still follow redirects', () async {
+      final adapter = router();
+      await client(adapter).updateMovie(7, monitored: false);
+      final get = adapter.requests.firstWhere((o) => o.method == 'GET');
+      expect(get.extra.containsKey(refuseRedirectsKey), isFalse);
+    });
+  });
+
   group('deleteMovie', () {
     test('sends DELETE with both choices as query parameters', () async {
       final adapter = FakeAdapter.fixed('');

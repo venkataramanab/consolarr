@@ -7,6 +7,7 @@ import 'dart:isolate';
 import 'package:arr_api/arr_api.dart';
 import 'package:core/core.dart';
 import 'package:dio/dio.dart';
+import 'package:security/security.dart';
 import 'package:test/test.dart';
 
 import '../support/fake_adapter.dart';
@@ -672,6 +673,107 @@ void main() {
       expect(a.requests.single.method, 'POST');
       expect(a.requests.single.uri.path, '/sonarr/api/v3/tag');
       expect(jsonDecode(a.requests.single.data as String), {'label': 'kids'});
+    });
+  });
+
+  group('writes refuse redirects', () {
+    // Followed, a 301, 302 or 303 turns a write into a body-less GET whose
+    // 200 (the old series, a command, anything) would read as success.
+    FakeAdapter router({bool bulkMonitor = true}) => FakeAdapter((o) {
+      final path = o.uri.path;
+      if (path.endsWith('/episode/monitor') && !bulkMonitor) {
+        return FakeAdapter.reply('', status: 404);
+      }
+      if (path.endsWith('/languageprofile')) {
+        return FakeAdapter.reply('', status: 404);
+      }
+      if (path.contains('/episode/')) {
+        return FakeAdapter.reply(jsonEncode({'id': 3, 'monitored': false}));
+      }
+      if (path.endsWith('/command')) {
+        return FakeAdapter.reply(
+          jsonEncode({'id': 9, 'name': 'EpisodeSearch', 'status': 'queued'}),
+        );
+      }
+      if (path.endsWith('/tag')) {
+        return FakeAdapter.reply(jsonEncode({'id': 5, 'label': 'kids'}));
+      }
+      return FakeAdapter.reply(_seriesJson());
+    });
+
+    final lookup = SonarrLookupResult.fromJson({
+      'id': 0,
+      'title': 'Example Show',
+      'tvdbId': 123,
+      'titleSlug': 'example-show',
+      'images': <Object?>[],
+      'seasons': [
+        {'seasonNumber': 1, 'monitored': true},
+      ],
+    });
+    const options = SonarrAddOptions(
+      qualityProfileId: 2,
+      rootFolderPath: '/media/tv',
+      seriesType: SeriesType.standard,
+      monitor: SonarrMonitorPreset.all,
+      seasonFolder: true,
+      monitored: true,
+      tags: [],
+      searchForMissing: false,
+    );
+
+    final writes = <String, Future<Result<Object?>> Function(SonarrClient)>{
+      'updateSeries': (c) => c.updateSeries(7, {'id': 7, 'monitored': false}),
+      'setEpisodesMonitored': (c) =>
+          c.setEpisodesMonitored([1, 2], monitored: true),
+      'removeQueueItem': (c) => c.removeQueueItem(
+        5,
+        removeFromClient: false,
+        blocklist: ArrBlocklistChoice.none,
+      ),
+      'startCommand': (c) => c.startCommand(
+        const ArrCommandRequest('EpisodeSearch', {
+          'episodeIds': [1],
+        }),
+      ),
+      'grabRelease': (c) =>
+          c.grabRelease(const ArrRelease(guid: 'g1', title: 'T', indexerId: 3)),
+      'addSeries': (c) => c.addSeries(lookup, options),
+      'createTag': (c) => c.createTag('kids'),
+    };
+
+    void expectRefused(FakeAdapter a) {
+      final sent = a.requests.where((o) => o.method != 'GET').toList();
+      expect(sent, isNotEmpty);
+      for (final o in sent) {
+        expect(
+          o.extra[refuseRedirectsKey],
+          isTrue,
+          reason: '${o.method} ${o.uri.path} must not follow a redirect',
+        );
+      }
+    }
+
+    for (final w in writes.entries) {
+      test('${w.key}: every write refuses a redirect', () async {
+        final a = router();
+        expect((await w.value(_client(a))).isOk, isTrue);
+        expectRefused(a);
+      });
+    }
+
+    test('the per-episode fallback writes refuse a redirect too', () async {
+      final a = router(bulkMonitor: false);
+      final r = await _client(a).setEpisodesMonitored([3], monitored: true);
+      expect(r.isOk, isTrue);
+      expect(a.requests.map((o) => o.method), ['PUT', 'GET', 'PUT']);
+      expectRefused(a);
+    });
+
+    test('reads still follow redirects', () async {
+      final a = router();
+      await _client(a).seriesDetail(7);
+      expect(a.requests.single.extra.containsKey(refuseRedirectsKey), isFalse);
     });
   });
 
