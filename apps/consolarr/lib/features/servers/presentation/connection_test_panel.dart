@@ -61,6 +61,9 @@ class _ConnectionTestPanelState extends ConsumerState<ConnectionTestPanel> {
   _TestState _state = const _Idle();
   bool _disposed = false;
 
+  /// The result below the button, brought into view when it appears.
+  final _resultKey = GlobalKey();
+
   @override
   void initState() {
     super.initState();
@@ -82,6 +85,28 @@ class _ConnectionTestPanelState extends ConsumerState<ConnectionTestPanel> {
     if (_disposed || !mounted) return;
     setState(() => _state = s);
     widget.onResult?.call(s is _Success);
+    if (s is _Success || s is _Failure) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _reveal());
+    }
+  }
+
+  /// Scrolls the whole result into view (F17). The button is often the last
+  /// thing on screen when it is tapped, and the result opens below it, under
+  /// the gesture bar: `SafeArea` clears only the system padding, and the
+  /// gesture zone can be taller. The revealed area therefore runs past the
+  /// result by the gesture zone plus a margin.
+  void _reveal() {
+    final box = _resultKey.currentContext?.findRenderObject();
+    if (!mounted || box is! RenderBox || !box.attached || !box.hasSize) return;
+    final below =
+        MediaQuery.systemGestureInsetsOf(context).bottom + ConsolarrSpacing.md;
+    box.showOnScreen(
+      rect: Offset.zero & Size(box.size.width, box.size.height + below),
+      duration: ConsolarrEffects.of(context).animate
+          ? ConsolarrMotion.standard
+          : Duration.zero,
+      curve: ConsolarrMotion.standardCurve,
+    );
   }
 
   Future<ServerCredentials> _credentials(ServerDraft draft) async {
@@ -170,6 +195,7 @@ class _ConnectionTestPanelState extends ConsumerState<ConnectionTestPanel> {
           ),
         ),
         Semantics(
+          key: _resultKey,
           liveRegion: true,
           child: switch (state) {
             _Success(:final version) => Padding(
