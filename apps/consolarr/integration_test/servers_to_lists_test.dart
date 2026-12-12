@@ -10,6 +10,7 @@ import 'dart:io';
 import 'package:consolarr/consolarr.dart';
 import 'package:consolarr/features/servers/application/servers_providers.dart';
 import 'package:consolarr/features/servers/domain/server_models.dart';
+import 'package:consolarr/features/sonarr/application/sonarr_providers.dart';
 import 'package:core/core.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -40,6 +41,35 @@ Future<void> _pumpUntil(
     if (finder.evaluate().isNotEmpty) return;
   }
   fail('Timed out waiting for $finder');
+}
+
+/// Pumps until [ready] holds, for at most [timeout]; the failure names what
+/// [describe] reports at that point.
+Future<void> _pumpUntilTrue(
+  WidgetTester tester,
+  bool Function() ready, {
+  required String Function() describe,
+  Duration timeout = const Duration(seconds: 60),
+}) async {
+  final end = DateTime.now().add(timeout);
+  while (DateTime.now().isBefore(end)) {
+    await tester.pump(const Duration(milliseconds: 250));
+    if (ready()) return;
+  }
+  fail('Timed out: ${describe()}');
+}
+
+/// The series library as the test sees it, for a failure message.
+String _libraryState(ProviderContainer container) {
+  final state = container.read(seriesLibraryProvider);
+  final value = state.hasValue ? state.requireValue : null;
+  final shown = switch (value) {
+    LibraryData(:final snapshot) =>
+      'data offline=${snapshot.offlineError?.category.name}',
+    LibraryFailure(:final error) => 'failure ${error.category.name}',
+    _ => '$value',
+  };
+  return 'loading=${state.isLoading} error=${state.hasError} $shown';
 }
 
 Future<void> _toxiRequest(String method, String path, [Object? body]) async {
@@ -127,6 +157,16 @@ void main() {
       'attributes': {'latency': 800},
     });
     await openDrawerDestination(tester, l10n, l10n.navSonarr);
+    // The cards of the first server are still on screen while the proxied
+    // one loads (slowly, through the latency): wait for its list itself, or
+    // the pull below lands mid-load, with no list to fall back to.
+    await tester.pump(const Duration(seconds: 1));
+    await _pumpUntilTrue(tester, () {
+      final state = container.read(seriesLibraryProvider);
+      return !state.isLoading &&
+          state.hasValue &&
+          state.requireValue is LibraryData;
+    }, describe: () => 'proxied library: ${_libraryState(container)}');
     await _pumpUntil(tester, find.byType(PosterCard));
 
     await _toxiRequest('POST', '/proxies/sonarr/toxics', {
@@ -141,7 +181,11 @@ void main() {
       const Offset(0, 400),
       800,
     );
-    await _pumpUntil(tester, find.byType(OfflineBanner));
+    await _pumpUntilTrue(
+      tester,
+      () => find.byType(OfflineBanner).evaluate().isNotEmpty,
+      describe: () => 'no offline banner; library: ${_libraryState(container)}',
+    );
     expect(find.byType(PosterCard), findsWidgets);
 
     await _toxiRequest('DELETE', '/proxies/sonarr/toxics/drop');
