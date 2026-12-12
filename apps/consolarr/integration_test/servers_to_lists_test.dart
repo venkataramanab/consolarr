@@ -8,9 +8,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:consolarr/consolarr.dart';
+import 'package:consolarr/features/servers/application/server_connection.dart';
 import 'package:consolarr/features/servers/application/servers_providers.dart';
 import 'package:consolarr/features/servers/domain/server_models.dart';
 import 'package:consolarr/features/sonarr/application/sonarr_providers.dart';
+import 'package:consolarr/features/sonarr/presentation/library/library_body.dart';
 import 'package:core/core.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -70,6 +72,39 @@ String _libraryState(ProviderContainer container) {
     _ => '$value',
   };
   return 'loading=${state.isLoading} error=${state.hasError} $shown';
+}
+
+/// The port of the active Sonarr connection, for a failure message.
+String _activeSonarr(ProviderContainer container) {
+  final c = container.read(activeConnectionProvider(ServiceKind.sonarr));
+  final profile = c.hasValue ? c.requireValue?.profile : null;
+  return 'active sonarr ${profile?.id ?? 'none'} port ${profile?.baseUri.port}';
+}
+
+/// When the shown series list was fetched, or null when none is shown.
+DateTime? _fetchedAt(ProviderContainer container) {
+  final state = container.read(seriesLibraryProvider);
+  final value = state.hasValue ? state.requireValue : null;
+  return value is LibraryData ? value.snapshot.fetchedAt : null;
+}
+
+/// A plain request through the proxy, outside the app: whether the toxics
+/// in place let a Sonarr call through.
+Future<String> _probeProxy() async {
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+  try {
+    final request = await client.getUrl(
+      Uri.parse('http://$_host:$_toxiSonarrPort/api/v3/system/status'),
+    );
+    request.headers.set('X-Api-Key', _sonarrKey);
+    final response = await request.close().timeout(const Duration(seconds: 10));
+    await response.drain<void>();
+    return 'answered ${response.statusCode}';
+  } on Object catch (e) {
+    return 'failed ${e.runtimeType}';
+  } finally {
+    client.close(force: true);
+  }
 }
 
 /// Calls the toxiproxy API; a refused call fails the test at once instead of
@@ -184,24 +219,47 @@ void main() {
         credentials: ServerCredentials(apiKey: _sonarrKey),
       ),
     );
-    await repo.setActive(ServiceKind.sonarr, proxied.valueOrNull!.profile.id);
+    final proxiedId = proxied.valueOrNull!.profile.id;
+    final switchedAt = DateTime.now();
+    await repo.setActive(ServiceKind.sonarr, proxiedId);
     await _toxiRequest('POST', '/proxies/sonarr/toxics', {
       'name': 'latency',
       'type': 'latency',
       'attributes': {'latency': 800},
     });
     await openDrawerDestination(tester, l10n, l10n.navSonarr);
-    // The cards of the first server are still on screen while the proxied
-    // one loads (slowly, through the latency): wait for its list itself, or
-    // the pull below lands mid-load, with no list to fall back to.
-    await tester.pump(const Duration(seconds: 1));
-    await _pumpUntilTrue(tester, () {
-      final state = container.read(seriesLibraryProvider);
-      return !state.isLoading &&
-          state.hasValue &&
-          state.requireValue is LibraryData;
-    }, describe: () => 'proxied library: ${_libraryState(container)}');
-    await _pumpUntil(tester, find.byType(PosterCard));
+    // The app uses the proxied server now.
+    await _pumpUntilTrue(
+      tester,
+      () {
+        final c = container.read(activeConnectionProvider(ServiceKind.sonarr));
+        return c.hasValue && c.requireValue?.profile.id == proxiedId;
+      },
+      describe: () =>
+          'not switched to the proxied server: '
+          '${_activeSonarr(container)}',
+    );
+    // The first server's cards stay on screen while the proxied list loads
+    // (slowly, through the latency). Wait for a list fetched after the
+    // switch: an older one is the first server's, and a pull on it would
+    // never go through the proxy.
+    await _pumpUntilTrue(
+      tester,
+      () {
+        final state = container.read(seriesLibraryProvider);
+        final at = _fetchedAt(container);
+        return !state.isLoading && at != null && at.isAfter(switchedAt);
+      },
+      describe: () =>
+          'no list from the proxied server: '
+          '${_libraryState(container)}, ${_activeSonarr(container)}',
+    );
+    final libraryPosters = find.descendant(
+      of: find.byType(LibraryBody),
+      matching: find.byType(PosterCard),
+    );
+    await _pumpUntil(tester, libraryPosters);
+    final loadedAt = _fetchedAt(container)!;
 
     await _toxiRequest('POST', '/proxies/sonarr/toxics', {
       'name': 'drop',
@@ -213,24 +271,34 @@ void main() {
       contains('"drop"'),
       reason: 'the drop toxic is in place before the pull',
     );
-    // Pull to refresh while the connection drops: the cached list stays and
-    // the offline banner appears. A pull that only scrolls is repeated, so a
-    // failure below is about the app, not the gesture.
-    bool banner() => find.byType(OfflineBanner).evaluate().isNotEmpty;
-    final pulls = await _pullToRefresh(
-      tester,
-      find.byType(PosterCard),
-      done: banner,
-    );
+    // Outside the app, the proxy now fails every call: otherwise the
+    // scenario has no fault and the app cannot show one.
+    final probe = await _probeProxy();
+    expect(probe, startsWith('failed'), reason: 'proxy with drop: $probe');
+    // Pull the library to refresh while the connection drops: the cached
+    // list stays and the offline banner appears. A pull that only scrolls is
+    // repeated, so a failure below is about the app, not the gesture.
+    bool banner() => find
+        .descendant(
+          of: find.byType(LibraryBody),
+          matching: find.byType(OfflineBanner),
+        )
+        .evaluate()
+        .isNotEmpty;
+    final pulls = await _pullToRefresh(tester, libraryPosters, done: banner);
     expect(pulls, isNot(0), reason: 'a pull starts a refresh');
     await _pumpUntilTrue(
       tester,
       banner,
-      describe: () =>
-          'no offline banner after $pulls pull(s), refresh running '
-          '${_refreshing()}; library: ${_libraryState(container)}',
+      describe: () {
+        final at = _fetchedAt(container);
+        final refetched = at != null && at.isAfter(loadedAt);
+        return 'no offline banner after $pulls pull(s), refresh running '
+            '${_refreshing()}, list refetched $refetched; library: '
+            '${_libraryState(container)}, ${_activeSonarr(container)}';
+      },
     );
-    expect(find.byType(PosterCard), findsWidgets);
+    expect(libraryPosters, findsWidgets);
 
     await _toxiRequest('DELETE', '/proxies/sonarr/toxics/drop');
     await _toxiRequest('DELETE', '/proxies/sonarr/toxics/latency');
