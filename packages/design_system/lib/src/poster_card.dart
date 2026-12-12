@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'dart:math' as math;
+
 import 'package:design_system/src/label_separators.dart';
 import 'package:design_system/src/radii.dart';
 import 'package:design_system/src/roles_context.dart';
@@ -63,7 +65,58 @@ class PosterCard extends StatelessWidget {
 
   /// Lines the subtitle may take before it ends in an ellipsis. Screen
   /// readers always hear the whole subtitle.
+  ///
+  /// The title takes up to two lines. When both do not fit the card's height
+  /// (a small card, large text), the subtitle gives up lines first, then the
+  /// title: text is shortened, never cut by the card's edge.
   final int subtitleMaxLines;
+
+  /// Lines for the title and the subtitle (0: hidden) so that both fit
+  /// [height], measured with the styles and text scaler they are drawn with.
+  (int, int) _fitLines(
+    BuildContext context,
+    double width,
+    double height,
+    TextStyle titleStyle,
+    TextStyle? subtitleStyle,
+  ) {
+    final direction = Directionality.of(context);
+    final scaler = MediaQuery.textScalerOf(context);
+    final locale = Localizations.maybeLocaleOf(context);
+    double measure(String text, TextStyle? style, int lines) {
+      if (lines == 0) return 0;
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: direction,
+        textScaler: scaler,
+        maxLines: lines,
+        ellipsis: '\u2026',
+        locale: locale,
+      )..layout(maxWidth: width);
+      final h = painter.height;
+      painter.dispose();
+      return h;
+    }
+
+    final sub = subtitle;
+    var titleLines = 2;
+    var subtitleLines = sub == null ? 0 : subtitleMaxLines;
+    double total() =>
+        measure(title, titleStyle, titleLines) +
+        (sub == null ? 0 : measure(sub, subtitleStyle, subtitleLines));
+    while (total() > height) {
+      if (subtitleLines > 1) {
+        subtitleLines--;
+      } else if (titleLines > 1) {
+        titleLines--;
+      } else if (subtitleLines == 1) {
+        subtitleLines = 0;
+      } else {
+        break;
+      }
+    }
+    return (titleLines, subtitleLines);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -88,6 +141,20 @@ class PosterCard extends StatelessWidget {
                 ? constraints.maxWidth
                 : 160.0;
             final cacheWidth = (width * dpr).round().clamp(1, 4096);
+            final base = DefaultTextStyle.of(context).style;
+            final titleStyle = base.merge(theme.textTheme.labelLarge);
+            final subtitleStyle = base.merge(
+              theme.textTheme.bodySmall?.copyWith(color: roles.textSecondary),
+            );
+            final (titleLines, subtitleLines) = constraints.maxHeight.isFinite
+                ? _fitLines(
+                    context,
+                    math.max(0, width - 2 * ConsolarrSpacing.sm),
+                    constraints.maxHeight - 2 * ConsolarrSpacing.sm,
+                    titleStyle,
+                    subtitleStyle,
+                  )
+                : (2, subtitle == null ? 0 : subtitleMaxLines);
             return ClipRRect(
               borderRadius: ConsolarrRadii.card,
               child: Stack(
@@ -119,18 +186,16 @@ class PosterCard extends StatelessWidget {
                       children: [
                         Text(
                           title,
-                          maxLines: 2,
+                          maxLines: titleLines,
                           overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelLarge,
+                          style: titleStyle,
                         ),
-                        if (subtitle != null)
+                        if (subtitle != null && subtitleLines > 0)
                           Text(
                             subtitle!,
-                            maxLines: subtitleMaxLines,
+                            maxLines: subtitleLines,
                             overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: roles.textSecondary,
-                            ),
+                            style: subtitleStyle,
                           ),
                       ],
                     ),

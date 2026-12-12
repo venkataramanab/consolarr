@@ -40,6 +40,7 @@ Widget _sort({
   required ScrollController controller,
   void Function(int, bool, bool)? onApply,
   DiscardPrompt? prompt = _prompt,
+  String applyLabel = 'Apply',
 }) => SortSheet<int>(
   title: 'Sort',
   options: _sortOptions,
@@ -48,7 +49,7 @@ Widget _sort({
   ascendingLabel: 'Ascending',
   descendingLabel: 'Descending',
   saveAsDefaultLabel: 'Save as default',
-  applyLabel: 'Apply',
+  applyLabel: applyLabel,
   onApply: onApply ?? (_, _, _) {},
   scrollController: controller,
   discardPrompt: prompt,
@@ -112,7 +113,7 @@ Future<void> _open(
   await tester.pumpAndSettle();
 }
 
-Finder get _apply => find.widgetWithText(FilledButton, 'Apply');
+Finder get _apply => find.byType(FilledButton);
 
 void _expectApplyUsable(WidgetTester tester, Size size, {String? reason}) {
   expect(_apply, findsOneWidget, reason: reason);
@@ -183,6 +184,7 @@ void main() {
       await _toEnd(tester);
       _expectSwitchClear(tester, v.label);
       _expectApplyUsable(tester, v.size, reason: v.label);
+      await expectAccessible(tester);
       await tester.tap(find.byType(SwitchRow));
       await tester.pumpAndSettle();
       expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
@@ -195,8 +197,52 @@ void main() {
       await _toEnd(tester);
       _expectSwitchClear(tester, v.label);
       _expectApplyUsable(tester, v.size, reason: v.label);
+      await expectAccessible(tester);
     });
   }
+
+  testWidgets('the footer height is measured at the text size: a pinned '
+      'footer always leaves at least two rows of list above it', (
+    tester,
+  ) async {
+    // Wraps to several lines at large text, so the footer is far taller
+    // than one touch target.
+    const label = 'Apply the chosen sort order to the whole library';
+    var pinnedSeen = false;
+    var scrollingSeen = false;
+    for (final scale in [2.0, 3.0]) {
+      for (var height = 420.0; height <= 900; height += 40) {
+        final v = HarnessVariant(
+          size: Size(320, height),
+          textScale: scale,
+          locale: const Locale('en'),
+          brightness: Brightness.dark,
+        );
+        final reason = '${v.label} at ${height.round()} dp';
+        await _open(tester, v, (c) => _sort(controller: c, applyLabel: label));
+        final pinned = find
+            .ancestor(of: _apply, matching: find.byType(SingleChildScrollView))
+            .evaluate()
+            .isEmpty;
+        if (pinned) {
+          pinnedSeen = true;
+          final list = tester.getRect(find.byType(SingleChildScrollView).last);
+          expect(
+            list.height,
+            greaterThanOrEqualTo(2 * 48),
+            reason: 'two rows of list above the pinned footer ($reason)',
+          );
+        } else {
+          scrollingSeen = true;
+          await _toEnd(tester);
+        }
+        _expectApplyUsable(tester, v.size, reason: reason);
+        // Close the sheet before the next size.
+        await tester.pumpWidget(const SizedBox());
+      }
+    }
+    expect(pinnedSeen && scrollingSeen, isTrue, reason: 'both layouts met');
+  });
 
   group('goldens', () {
     final landscape = _short.first;

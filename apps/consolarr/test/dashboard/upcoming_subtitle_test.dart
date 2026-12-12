@@ -2,6 +2,7 @@
 
 import 'package:consolarr/features/dashboard/application/dashboard_models.dart';
 import 'package:core/core.dart';
+import 'package:design_system/design_system.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:l10n/l10n.dart';
@@ -104,5 +105,50 @@ void main() {
       },
     );
     handle.dispose();
+  });
+
+  testWidgets('no poster text is cut by the card edge, at any text size', (
+    tester,
+  ) async {
+    await pumpMatrix(
+      tester,
+      app,
+      variants: harnessMatrix(
+        sizes: const [Size(320, 568), Size(412, 915)],
+        textScales: const [1.0, 1.3, 2.0],
+        locales: const [Locale('en'), Locale('ar')],
+        brightnesses: const [Brightness.dark],
+      ),
+      verify: (v) async {
+        final cards = find.byType(PosterCard, skipOffstage: false);
+        expect(cards, findsWidgets, reason: '$v');
+        for (final card in cards.evaluate()) {
+          final cardBox = card.renderObject! as RenderBox;
+          final cardTop = cardBox.localToGlobal(Offset.zero).dy;
+          final cardBottom = cardTop + cardBox.size.height;
+          final texts = find.descendant(
+            of: find.byWidget(card.widget),
+            matching: find.byType(RichText),
+            skipOffstage: false,
+          );
+          expect(texts, findsWidgets, reason: 'the title shows ($v)');
+          for (final t in texts.evaluate()) {
+            final box = t.renderObject! as RenderBox;
+            final top = box.localToGlobal(Offset.zero).dy;
+            expect(
+              top,
+              greaterThanOrEqualTo(cardTop - 0.01),
+              reason: 'text starts inside its card ($v)',
+            );
+            expect(
+              top + box.size.height,
+              lessThanOrEqualTo(cardBottom + 0.01),
+              reason: 'text ends inside its card ($v)',
+            );
+          }
+        }
+        await expectAccessible(tester);
+      },
+    );
   });
 }

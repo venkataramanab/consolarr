@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'dart:math' as math;
+
 import 'package:design_system/design_system.dart';
 import 'package:l10n/l10n.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,7 +18,7 @@ class CastEntry {
 }
 
 /// Width of one card at the default text size, and size of the round photo.
-/// The card widens with the system text scale (up to [_maxCardScale]) so an
+/// The card widens as much as its text grows (up to [_maxCardScale]) so an
 /// ordinary name is not cut mid-word at large text.
 const _cardWidth = 96.0;
 const _maxCardScale = 2.0;
@@ -26,8 +28,10 @@ const _photoSize = 72.0;
 /// icon when there is none, or when it fails to load), name and role.
 ///
 /// Photos are decoded at display size. The row's height and the cards'
-/// width follow the text scale: a name or role takes at most two lines and
-/// ends in an ellipsis instead of being clipped.
+/// width follow the size the text is actually drawn at, so nonlinear text
+/// scaling (which grows small text more than large sizes) is handled: a name
+/// or role takes at most two lines and ends in an ellipsis instead of being
+/// clipped.
 class CastRow extends StatelessWidget {
   const CastRow({required this.entries, super.key});
 
@@ -37,12 +41,23 @@ class CastRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final scaler = MediaQuery.textScalerOf(context);
     final textStyle = Theme.of(context).textTheme.bodySmall;
-    final lineHeight = scaler.scale((textStyle?.fontSize ?? 12) * 1.5);
+    final fontSize = textStyle?.fontSize ?? 12;
+    // Scale the font size itself, never a length: a nonlinear scaler grows
+    // 12 and 96 by different factors.
+    final scaledFont = scaler.scale(fontSize);
+    final painter = TextPainter(
+      text: TextSpan(text: ' ', style: textStyle),
+      textDirection: Directionality.of(context),
+      textScaler: scaler,
+    )..layout();
+    final lineHeight = math.max(scaledFont * 1.5, painter.preferredLineHeight);
+    painter.dispose();
     // Photo, gap and up to two lines of name and two of role.
     final height = _photoSize + ConsolarrSpacing.sm + lineHeight * 4;
-    final cardWidth = scaler
-        .scale(_cardWidth)
-        .clamp(_cardWidth, _cardWidth * _maxCardScale);
+    final cardWidth = (_cardWidth * scaledFont / fontSize).clamp(
+      _cardWidth,
+      _cardWidth * _maxCardScale,
+    );
     return SizedBox(
       height: height,
       child: ListView.separated(
