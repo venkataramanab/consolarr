@@ -68,6 +68,16 @@
   "@radarrSaveFailed": {
     "description": "Message shown in the edit sheet when saving fails; the reason follows."
   },
+  "radarrMovieUpdated": "{title} updated",
+  "@radarrMovieUpdated": {
+    "description": "Snackbar shown after the edits to a movie were saved. {title} is the movie's title.",
+    "placeholders": {
+      "title": {
+        "type": "String",
+        "description": "The movie's title."
+      }
+    }
+  },
   "radarrOpenServers": "Check server settings",
   "@radarrOpenServers": {
     "description": "Secondary action on errors that are fixed in the server settings."

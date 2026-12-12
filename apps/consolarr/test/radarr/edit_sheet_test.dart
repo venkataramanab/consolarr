@@ -7,6 +7,7 @@ import 'package:core/core.dart';
 import 'package:design_system/design_system.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:l10n/l10n.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:test_harness/test_harness.dart';
 
@@ -114,6 +115,37 @@ void main() {
         'min=null tags=null',
       );
       expect(find.text('Edit movie'), findsNothing);
+      // F30: the save is confirmed once the sheet closes.
+      expect(find.text('Example Movie updated'), findsOneWidget);
+    });
+
+    testWidgets('a save is confirmed by name, in every locale', (tester) async {
+      final api = _Api(moviesResult: Result.ok([_movie()]));
+      await _open(
+        tester,
+        api,
+        _movie(),
+        variants: [...phone, ...stress],
+        verify: (v) async {
+          final l10n = await AppLocalizations.delegate.load(v.locale);
+          await tester.ensureVisible(find.byType(Switch));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byType(Switch));
+          await tester.pump();
+          await tester.ensureVisible(find.byType(FilledButton).last);
+          await tester.pumpAndSettle();
+          final before = api.calls.length;
+          await tester.tap(find.byType(FilledButton).last);
+          await tester.pumpAndSettle();
+          expect(api.calls.length - before, 1, reason: 'one save ($v)');
+          expect(find.byType(GlassSheet), findsNothing, reason: '$v');
+          expect(
+            find.text(l10n.radarrMovieUpdated('Example Movie')),
+            findsOneWidget,
+          );
+          await expectAccessible(tester);
+        },
+      );
     });
 
     testWidgets('tags are sent as the full sorted set when they change', (
@@ -241,14 +273,22 @@ void main() {
         _movie(),
         variants: [...phone, ...stress],
         verify: (v) async {
+          await tester.ensureVisible(find.byType(Switch));
+          await tester.pumpAndSettle();
           await tester.tap(find.byType(Switch));
           await tester.pump();
           await tester.ensureVisible(find.byType(FilledButton).last);
+          await tester.pumpAndSettle();
+          final before = api.calls.length;
           await tester.tap(find.byType(FilledButton).last);
           await tester.pumpAndSettle();
+          expect(api.calls.length - before, 1, reason: 'one save ($v)');
+          expect(find.byType(GlassSheet), findsOneWidget, reason: '$v');
           if (_en(v)) {
             expect(find.textContaining('Could not save'), findsOneWidget);
+            expect(find.textContaining('updated'), findsNothing);
           }
+          expect(find.byType(SnackBar), findsNothing);
           await expectAccessible(tester);
         },
       );

@@ -74,6 +74,9 @@ class _EditMovieFormState extends ConsumerState<EditMovieForm> {
       _error = null;
     });
     final navigator = Navigator.of(context);
+    // Read now: the sheet is gone by the time the confirmation shows.
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final updated = context.l10n.radarrMovieUpdated(widget.movie.title);
     final error = await ref
         .read(movieDetailProvider(widget.movie.id).notifier)
         .save(
@@ -85,6 +88,7 @@ class _EditMovieFormState extends ConsumerState<EditMovieForm> {
     if (!mounted) return;
     if (error == null) {
       navigator.pop();
+      messenger?.showSnackBar(SnackBar(content: Text(updated)));
       return;
     }
     setState(() {
