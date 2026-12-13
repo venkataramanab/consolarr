@@ -5,6 +5,7 @@ import 'dart:convert';
 
 import 'package:arr_api/arr_api.dart';
 import 'package:consolarr/features/radarr/application/radarr_providers.dart';
+import 'package:consolarr/features/radarr/presentation/delete_movie_dialog.dart';
 import 'package:consolarr/features/radarr/presentation/movie_detail_screen.dart';
 import 'package:core/core.dart';
 import 'package:design_system/design_system.dart';
@@ -234,6 +235,89 @@ void main() {
       'delete 7 files=true exclusion=false',
     ], reason: 'the retry keeps the choices');
     expect(find.byType(MovieDetailScreen), findsNothing);
+  });
+
+  testWidgets('the server lookup fails while the dialog is open: it says '
+      'so, and the dialog is not left busy', (tester) async {
+    final a = api();
+    final holder = ContextHolderProvider(
+      () => ContextHolder(serverContext(a, 'srv1')),
+    );
+    final l10n = await pumpDetail(
+      tester,
+      a,
+      extra: [
+        radarrContextProvider.overrideWith((ref) async {
+          final context = ref.watch(holder);
+          if (context == null) {
+            throw const AppError(
+              ErrorCategory.authFailed,
+              debugDetail: 'needs_credentials',
+            );
+          }
+          return context;
+        }),
+      ],
+    );
+    await openDialog(tester, l10n);
+    ProviderScope.containerOf(tester.element(find.byType(AlertDialog)))
+        .read(holder.notifier)
+        .activate(null);
+    await tester.pumpAndSettle();
+
+    await tester.tap(deleteButton(l10n));
+    await tester.pumpAndSettle();
+    expect(a.calls, isEmpty);
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text(l10n.radarrDeletingMovie), findsNothing);
+    expect(find.text(l10n.radarrDeleteMovieFailed), findsOneWidget);
+    expect(
+      tester.widget<TextButton>(deleteButton(l10n)).onPressed,
+      isNotNull,
+      reason: 'Delete can be tried again',
+    );
+    await expectAccessible(tester);
+    // Not stuck: Cancel closes it.
+    await tester.tap(inDialog(find.text(l10n.radarrCancel)));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+  });
+
+  testWidgets('a delete that throws leaves the dialog usable, never busy', (
+    tester,
+  ) async {
+    applyVariantView(tester, en);
+    var tries = 0;
+    await tester.pumpWidget(
+      harnessApp(
+        en,
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showDeleteMovieDialog(
+              context: context,
+              movie: movie(),
+              onConfirm: (_) async {
+                tries++;
+                throw StateError('lookup');
+              },
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    final l10n = await AppLocalizations.delegate.load(en.locale);
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(deleteButton(l10n));
+    await tester.pumpAndSettle();
+    expect(tries, 1);
+    expect(find.text(l10n.radarrDeleteMovieFailed), findsOneWidget);
+    expect(tester.widget<TextButton>(deleteButton(l10n)).onPressed, isNotNull);
+    await expectAccessible(tester);
+    await tester.tap(inDialog(find.text(l10n.radarrCancel)));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
   });
 
   testWidgets('offline: the menu explains instead of opening the dialog', (

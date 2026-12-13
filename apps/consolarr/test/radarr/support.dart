@@ -89,8 +89,6 @@ class FakeRadarrApi with EmptyArrLists implements RadarrApi {
         ),
       );
 
-  int calendarCalls = 0;
-
   @override
   Future<Result<List<RadarrMovie>>> calendar(DateTime s, DateTime e) async {
     calendarCalls++;

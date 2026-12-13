@@ -115,6 +115,38 @@ void main() {
     expect(api.calls, isEmpty);
   });
 
+  for (final (label, thrown, expected) in [
+    (
+      'an app error',
+      const AppError(
+        ErrorCategory.authFailed,
+        debugDetail: 'needs_credentials',
+      ),
+      ErrorCategory.authFailed,
+    ),
+    ('any other error', StateError('lookup'), ErrorCategory.parseError),
+  ]) {
+    test('the server lookup fails with $label: returned as an error, never '
+        'thrown, and no request', () async {
+      final api = FakeRadarrApi();
+      final c = ProviderContainer(
+        overrides: radarrOverrides(
+          api,
+          includeContext: false,
+        )..add(radarrContextProvider.overrideWith((ref) async => throw thrown)),
+      );
+      addTearDown(c.dispose);
+      final error = await c.read(deleteMovieActionProvider)(
+        2,
+        serverId: 'srv1',
+        deleteFiles: false,
+        addImportExclusion: false,
+      );
+      expect(error?.category, expected);
+      expect(api.calls, isEmpty);
+    });
+  }
+
   test('a server switch while deleting leaves the new server alone', () async {
     final a = FakeRadarrApi(moviesResult: Result.ok(fakeMovies(3)))
       ..deleteGate = Completer<void>();

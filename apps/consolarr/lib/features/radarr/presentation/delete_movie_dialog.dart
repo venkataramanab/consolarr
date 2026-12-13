@@ -55,10 +55,21 @@ class _DeleteMovieDialogState extends State<_DeleteMovieDialog> {
       _busy = true;
       _error = null;
     });
-    final error = await widget.onConfirm((
-      deleteFiles: _deleteFiles,
-      addImportExclusion: _exclusion,
-    ));
+    AppError? error;
+    try {
+      error = await widget.onConfirm((
+        deleteFiles: _deleteFiles,
+        addImportExclusion: _exclusion,
+      ));
+    } on AppError catch (thrown) {
+      error = thrown;
+    } on Object {
+      // Never left busy: the dialog cannot be closed while it is.
+      error = const AppError(
+        ErrorCategory.parseError,
+        debugDetail: 'delete failed unexpectedly',
+      );
+    }
     if (!mounted) return;
     if (error == null) {
       Navigator.of(context).pop(true);

@@ -1363,7 +1363,19 @@ Future<AppError?> _deleteMovie(
   required bool deleteFiles,
   required bool addImportExclusion,
 }) async {
-  final context = await ref.read(radarrContextProvider.future);
+  // The lookup can fail (missing credentials, say): an answer, not a throw,
+  // so the dialog waiting on it is never left busy.
+  final RadarrContext? context;
+  try {
+    context = await ref.read(radarrContextProvider.future);
+  } on AppError catch (error) {
+    return error;
+  } on Object {
+    return const AppError(
+      ErrorCategory.parseError,
+      debugDetail: 'delete lookup failed',
+    );
+  }
   if (context == null) return const AppError(ErrorCategory.notFound);
   if (context.serverId != serverId) return const RadarrServerSwitchedError();
   final result = await context.repository.deleteMovie(
