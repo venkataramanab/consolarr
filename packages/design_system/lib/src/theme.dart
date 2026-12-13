@@ -144,6 +144,15 @@ abstract final class ConsolarrTheme {
         elevation: 0,
         shape: const RoundedRectangleBorder(borderRadius: ConsolarrRadii.card),
       ),
+      // An unselected chip is told apart from its surface by the outline
+      // alone: the border role keeps it at 3:1. A selected chip is filled.
+      chipTheme: ChipThemeData(
+        side: WidgetStateBorderSide.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? BorderSide.none
+              : BorderSide(color: c.border),
+        ),
+      ),
       iconButtonTheme: IconButtonThemeData(
         style: IconButton.styleFrom(
           minimumSize: touch.size,
