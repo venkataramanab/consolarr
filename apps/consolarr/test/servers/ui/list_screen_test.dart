@@ -125,6 +125,7 @@ void main() {
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
     expect(find.text('Delete Broken?'), findsOneWidget);
+    expectDestructiveConfirm(tester, 'Delete');
     expect(find.textContaining('trusted certificate'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();

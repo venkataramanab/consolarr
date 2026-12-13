@@ -172,6 +172,12 @@ Map<String, Widget Function()> componentSamples() => {
     actionLabel: 'Add a server with a long label',
     onAction: () {},
   ),
+  'ConfirmDialog': () => const ConfirmDialog(
+    title: longText,
+    message: longText,
+    cancelLabel: 'Cancel',
+    confirmLabel: 'Delete everything',
+  ),
   'ErrorState': () => ErrorState(
     headline: longText,
     message: longText,
