@@ -291,14 +291,17 @@ class UiHarness {
   /// Skeletons shimmer forever unless motion is reduced, which would keep
   /// `pumpAndSettle` from finishing; tests run with reduced motion. Failed
   /// providers are not retried (retry timers would also keep frames coming).
-  Widget app(HarnessVariant variant, Widget home) => ProviderScope(
-    retry: (_, _) => null,
-    overrides: overrides,
-    child: harnessApp(
-      variant,
-      ConsolarrEffectsScope(reduceMotion: true, child: home),
-    ),
-  );
+  /// [reduceMotion] false covers the animated paths; only for screens with
+  /// no endless animation, pumped for a fixed time instead of settled.
+  Widget app(HarnessVariant variant, Widget home, {bool reduceMotion = true}) =>
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: overrides,
+        child: harnessApp(
+          variant,
+          ConsolarrEffectsScope(reduceMotion: reduceMotion, child: home),
+        ),
+      );
 }
 
 /// F20: a destructive confirm starts on Cancel and shows its action in the
