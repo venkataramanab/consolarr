@@ -138,6 +138,18 @@ void main() {
     );
   });
 
+  // F15: picked and unpicked type chips side by side, the state shown by the
+  // fill alone (no check mark over the icon).
+  testWidgets('golden: calendar, one type unpicked', (tester) async {
+    await _golden(
+      tester,
+      en,
+      const CalendarPage(padding: _pad),
+      'radarr_calendar_cinema_off_en_dark_360x800.png',
+      after: () => tester.tap(find.text('Cinema').first),
+    );
+  });
+
   testWidgets('golden: missing tab', (tester) async {
     await _golden(
       tester,
