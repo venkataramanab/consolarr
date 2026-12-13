@@ -271,6 +271,47 @@ void main() {
       final err = await _failure(dio.post<Object>('/temp', data: 'a=b'));
       expect(err.category, ErrorCategory.redirectRefused);
     });
+
+    test('refuseRedirectsKey: any redirect fails and is never followed, '
+        'so a redirected DELETE cannot read as success', () async {
+      final s = await serve(
+        handler: (r) {
+          final status = int.tryParse(r.uri.pathSegments.last);
+          if (status != null) {
+            r.response
+              ..statusCode = status
+              ..headers.set('location', '/done');
+          } else {
+            r.response.write('{}');
+          }
+        },
+      );
+      final dio = factory().create(s.profile(allowCleartext: true));
+      for (final status in [301, 302, 303, 307, 308]) {
+        final before = s.seen.length;
+        final err = await _failure(
+          dio.delete<Object>(
+            '/movie/$status',
+            options: Options(extra: {refuseRedirectsKey: true}),
+          ),
+        );
+        expect(err, isA<RedirectRefusedError>(), reason: '$status');
+        err as RedirectRefusedError;
+        expect(err.reason, RedirectRefusalReason.method, reason: '$status');
+        expect(err.status, status);
+        expect(err.target, RedirectTargetRelation.sameHost);
+        expect(s.seen.length - before, 1, reason: '$status: no second hop');
+      }
+      // Without the key the default policy still applies.
+      await dio.delete<Object>('/movie/303');
+      expect(s.seen.last.method, 'GET');
+      // A plain answer is unaffected by the key.
+      final ok = await dio.delete<Object>(
+        '/done',
+        options: Options(extra: {refuseRedirectsKey: true}),
+      );
+      expect(ok.statusCode, 200);
+    });
   });
 
   group('limits', () {

@@ -6,6 +6,7 @@ import 'package:consolarr/features/radarr/application/radarr_providers.dart';
 import 'package:consolarr/features/radarr/domain/availability.dart';
 import 'package:consolarr/features/radarr/domain/dates.dart';
 import 'package:consolarr/features/radarr/presentation/common.dart';
+import 'package:consolarr/features/radarr/presentation/delete_movie_dialog.dart';
 import 'package:consolarr/features/radarr/presentation/edit_sheet.dart';
 import 'package:consolarr/features/radarr/presentation/movie_views.dart';
 import 'package:consolarr/features/radarr/presentation/release_sheet.dart';
@@ -39,10 +40,17 @@ class MovieDetailScreen extends ConsumerWidget {
     Future<void> refresh() =>
         ref.read(movieDetailProvider(movieId).notifier).refresh();
 
-    Widget frame(Widget child, {String? title}) => RadarrScreenView(
+    Widget frame(
+      Widget child, {
+      String? title,
+      List<Widget> actions = const [],
+    }) => RadarrScreenView(
       screen: ScreenName.radarrMovieDetail,
       child: Scaffold(
-        appBar: AppBar(title: Text(title ?? l10n.radarrDetailTitle)),
+        appBar: AppBar(
+          title: Text(title ?? l10n.radarrDetailTitle),
+          actions: actions,
+        ),
         body: child,
       ),
     );
@@ -75,8 +83,81 @@ class MovieDetailScreen extends ConsumerWidget {
       RadarrData(:final snapshot) => frame(
         _Content(movie: snapshot.value, snapshot: snapshot, onRefresh: refresh),
         title: snapshot.value.title,
+        actions: [
+          _MovieMenu(movie: snapshot.value, offline: snapshot.isOffline),
+        ],
       ),
     };
+  }
+}
+
+enum _MovieAction { delete }
+
+/// The overflow menu: Delete movie. Offline it explains that writes are
+/// unavailable instead of opening the dialog.
+class _MovieMenu extends ConsumerWidget {
+  const _MovieMenu({required this.movie, required this.offline});
+
+  final RadarrMovie movie;
+  final bool offline;
+
+  Future<void> _delete(BuildContext context, WidgetRef ref) async {
+    if (offline) {
+      showOfflineWritesSnack(context);
+      return;
+    }
+    // Read now: the screen is gone by the time the confirmation shows.
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final deletedText = context.l10n.radarrMovieDeleted(movie.title);
+    final delete = ref.read(deleteMovieActionProvider);
+    // The server this movie was loaded from: the delete is refused if
+    // another server is active by the time it is confirmed.
+    final serverId = ref.read(movieDetailProvider(movie.id).notifier).serverId;
+    if (serverId == null) return;
+    final deleted = await showDeleteMovieDialog(
+      context: context,
+      movie: movie,
+      onConfirm: (choice) => delete(
+        movie.id,
+        serverId: serverId,
+        deleteFiles: choice.deleteFiles,
+        addImportExclusion: choice.addImportExclusion,
+      ),
+    );
+    if (!deleted) return;
+    await navigator.maybePop();
+    messenger?.showSnackBar(SnackBar(content: Text(deletedText)));
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final error = context.roles.error;
+    return PopupMenuButton<_MovieAction>(
+      tooltip: l10n.radarrMovieMenu,
+      icon: const Icon(Icons.more_vert),
+      onSelected: (action) => switch (action) {
+        _MovieAction.delete => _delete(context, ref),
+      },
+      itemBuilder: (context) => [
+        PopupMenuItem(
+          value: _MovieAction.delete,
+          child: Row(
+            children: [
+              Icon(Icons.delete_outline, color: error),
+              const SizedBox(width: ConsolarrSpacing.sm),
+              Flexible(
+                child: Text(
+                  l10n.radarrDeleteMovie,
+                  style: TextStyle(color: error),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }
 

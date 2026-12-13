@@ -37,7 +37,8 @@ enum RedirectRefusalReason {
   /// An http target on a host other than the profile's.
   crossHostCleartext('cross_host_cleartext'),
 
-  /// A non GET/HEAD request met a status other than 301, 302 or 303.
+  /// A non GET/HEAD request met a status other than 301, 302 or 303, or a
+  /// request that refuses every redirect (`refuseRedirectsKey`) met one.
   method('method'),
 
   /// More redirect hops than the limit allows.

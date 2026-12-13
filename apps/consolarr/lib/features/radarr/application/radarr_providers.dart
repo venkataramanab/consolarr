@@ -161,6 +161,11 @@ abstract class SnapshotNotifier<T> extends AsyncNotifier<RadarrState<T>> {
   /// A 404 means the thing no longer exists (detail pages).
   bool get goneOnNotFound => false;
 
+  /// The id of the server what is shown was loaded from, or null while
+  /// (re)building. A write about what is shown names this server, so it can
+  /// never reach another one after a switch.
+  String? get serverId => _context?.serverId;
+
   /// Reloads without clearing what is on screen.
   Future<void> refresh() async {
     final generation = _generation;
@@ -661,6 +666,13 @@ class MovieDetailNotifier extends SnapshotNotifier<RadarrMovie> {
   @override
   Future<Result<Snapshot<RadarrMovie>>> load(RadarrContext context) =>
       context.repository.movie(movieId);
+
+  /// The movie was deleted on this server: shows it gone at once, without
+  /// asking the server again, and a load still running cannot bring it back.
+  void markGone() {
+    _generation++;
+    state = const AsyncData(RadarrGone());
+  }
 
   /// Saves the editable fields (RAD-09). Returns the failure, if any.
   Future<AppError?> save({
@@ -1311,6 +1323,111 @@ final addMovieActionProvider =
       (ref) =>
           (request) => _addMovie(ref, request),
     );
+
+/// The active Radarr server is no longer the one a write was meant for, so
+/// nothing was sent: a movie id means another movie on another server.
+class RadarrServerSwitchedError extends AppError {
+  const RadarrServerSwitchedError()
+    : super(ErrorCategory.notFound, debugDetail: 'active server changed');
+}
+
+/// Deletes movie `id` of server `serverId` (the server the movie was shown
+/// from), returning the failure, if any. A function value so the detail
+/// screen can pop as soon as it succeeds: it uses the provider's own `ref`,
+/// never a widget's.
+typedef DeleteMovieAction = Future<AppError?> Function(
+  int id, {
+  required String serverId,
+  required bool deleteFiles,
+  required bool addImportExclusion,
+});
+
+final deleteMovieActionProvider = Provider<DeleteMovieAction>(
+  (ref) =>
+      (
+        id, {
+        required serverId,
+        required deleteFiles,
+        required addImportExclusion,
+      }) => _deleteMovie(
+        ref,
+        id,
+        serverId: serverId,
+        deleteFiles: deleteFiles,
+        addImportExclusion: addImportExclusion,
+      ),
+);
+
+/// When [serverId] is no longer the active server nothing is sent and a
+/// [RadarrServerSwitchedError] is returned. On success the movie leaves the
+/// shown library at once, and the library and calendar reload. When the
+/// server was switched while deleting, the answer belongs to the old server
+/// and nothing shown is touched.
+Future<AppError?> _deleteMovie(
+  Ref ref,
+  int id, {
+  required String serverId,
+  required bool deleteFiles,
+  required bool addImportExclusion,
+}) async {
+  // The lookup can fail (missing credentials, say): an answer, not a throw,
+  // so the dialog waiting on it is never left busy.
+  final RadarrContext? context;
+  try {
+    context = await ref.read(radarrContextProvider.future);
+  } on AppError catch (error) {
+    return error;
+  } on Object {
+    return const AppError(
+      ErrorCategory.parseError,
+      debugDetail: 'delete lookup failed',
+    );
+  }
+  // Torn down while looking up (the app is closing): send nothing, and do
+  // not report a delete that never happened.
+  if (!ref.mounted) {
+    return const AppError(
+      ErrorCategory.notFound,
+      debugDetail: 'delete action gone',
+    );
+  }
+  if (context == null) return const AppError(ErrorCategory.notFound);
+  if (context.serverId != serverId) return const RadarrServerSwitchedError();
+  final result = await context.repository.deleteMovie(
+    id,
+    deleteFiles: deleteFiles,
+    addImportExclusion: addImportExclusion,
+  );
+  if (!ref.mounted) return result.errorOrNull;
+  final error = result.errorOrNull;
+  if (error != null) {
+    recordApiError(ref.read(breadcrumbsProvider), error);
+    return error;
+  }
+  // A switch still connecting keeps the old context as its value: only the
+  // settled context of this server may have its screens updated.
+  final now = ref.read(radarrContextProvider);
+  if (now.isLoading || !identical(now.value, context)) return null;
+  // Whoever still shows the movie learns it is gone.
+  if (ref.read(movieDetailProvider(id).exists)) {
+    ref.read(movieDetailProvider(id).notifier).markGone();
+  }
+  if (ref.read(movieLibraryProvider.exists)) {
+    final library = ref.read(movieLibraryProvider.notifier);
+    final shown = ref.read(movieLibraryProvider).value;
+    if (shown is RadarrData<List<RadarrMovie>>) {
+      library.replace([
+        for (final m in shown.value)
+          if (m.id != id) m,
+      ]);
+    }
+    unawaited(library.refresh());
+  }
+  if (ref.read(calendarProvider.exists)) {
+    unawaited(ref.read(calendarProvider.notifier).refresh());
+  }
+  return null;
+}
 
 /// Whether [error] leaves it open that the movie was added anyway.
 bool _maybeAdded(AppError error) => switch (error.category) {
