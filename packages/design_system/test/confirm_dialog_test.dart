@@ -23,6 +23,7 @@ Future<Future<bool>> _open(
   WidgetTester tester, {
   HarnessVariant v = _v,
   A11yVariant a11y = A11yVariant.normal,
+  String message = 'Its saved key goes too.',
 }) async {
   applyVariantView(tester, v);
   late Future<bool> result;
@@ -34,7 +35,7 @@ Future<Future<bool>> _open(
           onPressed: () => result = showConfirmDialog(
             context,
             title: 'Delete Example Server?',
-            message: 'Its saved key goes too.',
+            message: message,
             cancelLabel: 'Cancel',
             confirmLabel: 'Delete',
           ),
@@ -141,6 +142,40 @@ void main() {
       });
     }
   }
+
+  testWidgets('a long warning scrolls at 320x568 and text scale 2: nothing '
+      'is cut off and both actions stay on screen', (tester) async {
+    const v = HarnessVariant(
+      size: Size(320, 568),
+      textScale: 2,
+      locale: Locale('en'),
+      brightness: Brightness.dark,
+    );
+    final warning = [
+      for (var i = 1; i <= 12; i++) 'Warning line $i of the long message.',
+    ].join(' ');
+    await _open(tester, v: v, message: warning);
+    expect(tester.takeException(), isNull, reason: 'no overflow');
+    // Both actions are reachable without scrolling.
+    for (final label in ['Cancel', 'Delete']) {
+      expect(_button(label).hitTestable(), findsOneWidget, reason: label);
+    }
+    // The message scrolls to its end.
+    final text = find.text(warning);
+    await tester.ensureVisible(text);
+    await tester.pumpAndSettle();
+    final scrollable = find.ancestor(
+      of: text,
+      matching: find.byType(Scrollable),
+    );
+    expect(scrollable, findsWidgets, reason: 'the content scrolls');
+    await tester.drag(scrollable.first, const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    final end = tester.getRect(text).bottom;
+    final viewport = tester.getRect(scrollable.first).bottom;
+    expect(end, lessThanOrEqualTo(viewport + 0.5), reason: 'the end shows');
+    await expectAccessible(tester);
+  });
 
   testWidgets('accessible across the stress variants', (tester) async {
     for (final v in harnessMatrix(

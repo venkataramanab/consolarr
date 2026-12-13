@@ -26,6 +26,9 @@ class ConfirmDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final error = context.roles.error;
     return AlertDialog(
+      // A long warning at large text scrolls instead of being cut off; the
+      // actions stay put.
+      scrollable: true,
       title: Text(title),
       content: Text(message),
       actions: [
