@@ -190,6 +190,10 @@
   "@serverSectionService": {
     "description": "Section heading: service type and name."
   },
+  "serverServiceLockedHelper": "Service can't be changed for an existing server.",
+  "@serverServiceLockedHelper": {
+    "description": "Helper under the Service chips when editing a saved server: its service type is fixed."
+  },
   "serverSectionAddress": "Address",
   "@serverSectionAddress": {
     "description": "Section heading: server address."

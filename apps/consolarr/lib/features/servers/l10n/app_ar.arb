@@ -190,6 +190,10 @@
   "@serverSectionService": {
     "description": "Section heading: service type and name."
   },
+  "serverServiceLockedHelper": "لا يمكن تغيير الخدمة لخادم محفوظ.",
+  "@serverServiceLockedHelper": {
+    "description": "Helper under the Service chips when editing a saved server: its service type is fixed."
+  },
   "serverSectionAddress": "العنوان",
   "@serverSectionAddress": {
     "description": "Section heading: server address."
