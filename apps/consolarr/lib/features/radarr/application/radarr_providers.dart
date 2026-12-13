@@ -712,6 +712,8 @@ class CalendarEntry {
   final DateTime date;
 }
 
+/// The release dates of [movies] of the [types] picked, between [from] and
+/// [to], soonest first.
 List<CalendarEntry> calendarEntries(
   List<RadarrMovie> movies,
   Set<ReleaseType> types, {
@@ -765,6 +767,9 @@ final calendarTypesProvider =
       CalendarTypesNotifier.new,
     );
 
+/// The release types the calendar shows. All start picked. Unpicking the
+/// last one is allowed: the calendar then says no type is selected and
+/// offers "Show all" (decision D4).
 class CalendarTypesNotifier extends Notifier<Set<ReleaseType>> {
   @override
   Set<ReleaseType> build() => {...ReleaseType.values};
@@ -772,9 +777,11 @@ class CalendarTypesNotifier extends Notifier<Set<ReleaseType>> {
   void toggle(ReleaseType type) {
     final next = {...state};
     if (!next.remove(type)) next.add(type);
-    // Never leave the calendar with no type at all.
-    state = next.isEmpty ? {...ReleaseType.values} : next;
+    state = next;
   }
+
+  /// Every type again.
+  void showAll() => state = {...ReleaseType.values};
 }
 
 // --- Queue (RAD-11) --------------------------------------------------------
@@ -1365,6 +1372,10 @@ Future<AppError?> _addMovie(Ref ref, AddMovieRequest request) async {
   );
   if (ref.read(movieLibraryProvider.exists)) {
     unawaited(ref.read(movieLibraryProvider.notifier).refresh());
+  }
+  // The new movie's release dates belong on a calendar already shown.
+  if (ref.read(calendarProvider.exists)) {
+    unawaited(ref.read(calendarProvider.notifier).refresh());
   }
   return null;
 }
