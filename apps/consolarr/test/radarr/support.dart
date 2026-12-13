@@ -79,9 +79,11 @@ class FakeRadarrApi with EmptyArrLists implements RadarrApi {
     return moviesResult;
   }
 
+  int movieCalls = 0;
+
   @override
   Future<Result<RadarrMovie>> movie(int id) async =>
-      movieResult ??
+      (movieCalls++, movieResult).$2 ??
       Result.ok(
         (moviesResult.valueOrNull ?? const <RadarrMovie>[]).firstWhere(
           (m) => m.id == id,

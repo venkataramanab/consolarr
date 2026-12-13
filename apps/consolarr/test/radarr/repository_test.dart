@@ -154,8 +154,11 @@ void main() {
       await seed();
       for (final c in [
         ErrorCategory.timeout,
+        ErrorCategory.networkUnreachable,
         ErrorCategory.serverError,
         ErrorCategory.authFailed,
+        // A redirected DELETE is refused, never followed as a GET.
+        ErrorCategory.redirectRefused,
       ]) {
         api.deleteResult = Result.err(AppError(c));
         final r = await repo.deleteMovie(

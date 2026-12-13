@@ -237,6 +237,64 @@ void main() {
     expect(c.read(movieDetailProvider(2).notifier).serverId, 'srvB');
   });
 
+  test('after a delete an open detail shows the movie gone at once, with no '
+      'reload (a lagging server still answering it changes nothing)', () async {
+    final api = FakeRadarrApi(moviesResult: Result.ok(fakeMovies(3)));
+    final c = await loaded(api);
+    c.listen(movieDetailProvider(2), (_, _) {});
+    expect(
+      await c.read(movieDetailProvider(2).future),
+      isA<RadarrData<RadarrMovie>>(),
+    );
+    final before = api.movieCalls;
+    final error = await c.read(deleteMovieActionProvider)(
+      2,
+      serverId: 'srv1',
+      deleteFiles: false,
+      addImportExclusion: false,
+    );
+    expect(error, isNull);
+    final now = c.read(movieDetailProvider(2));
+    expect(now.isLoading, isFalse, reason: 'no reload');
+    expect(now.value, isA<RadarrGone<RadarrMovie>>());
+    await settle();
+    expect(api.movieCalls, before, reason: 'nothing asked again');
+    expect(
+      c.read(movieDetailProvider(2)).value,
+      isA<RadarrGone<RadarrMovie>>(),
+    );
+  });
+
+  test('the action is torn down while the server is still being looked up: '
+      'no delete is sent', () async {
+    final api = FakeRadarrApi();
+    final gate = Completer<void>();
+    final c = ProviderContainer(
+      overrides: radarrOverrides(api, includeContext: false)
+        ..add(
+          radarrContextProvider.overrideWith((ref) async {
+            await gate.future;
+            return serverContext(api, 'srv1');
+          }),
+        ),
+    );
+    addTearDown(c.dispose);
+    final pending = c.read(deleteMovieActionProvider)(
+      2,
+      serverId: 'srv1',
+      deleteFiles: true,
+      addImportExclusion: false,
+    );
+    // Rebuilt: the running action's ref is no longer mounted.
+    c
+      ..invalidate(deleteMovieActionProvider)
+      ..read(deleteMovieActionProvider);
+    await settle();
+    gate.complete();
+    expect(await pending, isNotNull, reason: 'not reported as deleted');
+    expect(api.calls, isEmpty);
+  });
+
   test(
     'after a delete the movie detail reloads: it shows the movie gone',
     () async {

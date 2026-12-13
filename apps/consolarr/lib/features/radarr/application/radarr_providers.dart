@@ -667,6 +667,13 @@ class MovieDetailNotifier extends SnapshotNotifier<RadarrMovie> {
   Future<Result<Snapshot<RadarrMovie>>> load(RadarrContext context) =>
       context.repository.movie(movieId);
 
+  /// The movie was deleted on this server: shows it gone at once, without
+  /// asking the server again, and a load still running cannot bring it back.
+  void markGone() {
+    _generation++;
+    state = const AsyncData(RadarrGone());
+  }
+
   /// Saves the editable fields (RAD-09). Returns the failure, if any.
   Future<AppError?> save({
     bool? monitored,
@@ -1376,6 +1383,14 @@ Future<AppError?> _deleteMovie(
       debugDetail: 'delete lookup failed',
     );
   }
+  // Torn down while looking up (the app is closing): send nothing, and do
+  // not report a delete that never happened.
+  if (!ref.mounted) {
+    return const AppError(
+      ErrorCategory.notFound,
+      debugDetail: 'delete action gone',
+    );
+  }
   if (context == null) return const AppError(ErrorCategory.notFound);
   if (context.serverId != serverId) return const RadarrServerSwitchedError();
   final result = await context.repository.deleteMovie(
@@ -1395,7 +1410,7 @@ Future<AppError?> _deleteMovie(
   if (now.isLoading || !identical(now.value, context)) return null;
   // Whoever still shows the movie learns it is gone.
   if (ref.read(movieDetailProvider(id).exists)) {
-    ref.invalidate(movieDetailProvider(id));
+    ref.read(movieDetailProvider(id).notifier).markGone();
   }
   if (ref.read(movieLibraryProvider.exists)) {
     final library = ref.read(movieLibraryProvider.notifier);
