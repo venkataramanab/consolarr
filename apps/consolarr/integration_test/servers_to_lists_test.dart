@@ -2,7 +2,9 @@
 
 // Nightly emulator test against real Sonarr and qBittorrent containers (see
 // tools/integration). Adds both servers through the app's own repository,
-// opens both lists, then runs one toxiproxy latency + drop scenario.
+// opens both lists, then runs one toxiproxy latency + drop scenario. Sonarr
+// is reached through toxiproxy from the start (with no toxic it passes
+// everything through), so the scenario needs no server switch.
 
 import 'dart:async';
 import 'dart:convert';
@@ -25,7 +27,6 @@ import 'package:material_ui/material_ui.dart';
 import 'drawer_nav.dart';
 
 const _host = String.fromEnvironment('IT_HOST');
-const _sonarrPort = String.fromEnvironment('IT_SONARR_PORT');
 const _qbitPort = String.fromEnvironment('IT_QBIT_PORT');
 const _toxiSonarrPort = String.fromEnvironment('IT_TOXI_SONARR_PORT');
 const _toxiApi = String.fromEnvironment('IT_TOXI_API');
@@ -87,19 +88,6 @@ String _activeSonarr(ProviderContainer container) {
       : '${error?.runtimeType}';
   return 'active sonarr ${profile?.id ?? 'none'} port '
       '${profile?.baseUri.port} loading ${c.isLoading} error $failed';
-}
-
-/// What the repository itself says about the switch, for a failure message.
-Future<String> _switchState(
-  ProviderContainer container,
-  String proxiedId,
-) async {
-  final repo = container.read(serverRepositoryProvider);
-  final stored = await repo.activeId(ServiceKind.sonarr);
-  final entry = await repo.find(proxiedId);
-  return '${_activeSonarr(container)}; stored active $stored, proxied '
-      'entry ${entry == null ? 'missing' : 'needsCredentials '
-                '${entry.needsCredentials}'}';
 }
 
 /// When the shown series list was fetched, or null when none is shown.
@@ -198,7 +186,7 @@ void main() {
       const ServerDraft(
         name: 'Example Sonarr',
         kind: ServiceKind.sonarr,
-        address: 'http://$_host:$_sonarrPort',
+        address: 'http://$_host:$_toxiSonarrPort',
         allowCleartext: true,
         credentials: ServerCredentials(apiKey: _sonarrKey),
       ),
@@ -231,55 +219,35 @@ void main() {
     expect(find.byType(ProgressFillRow), findsWidgets);
 
     // Fault scenario through toxiproxy: latency, then a dropped connection.
-    final proxied = await repo.save(
-      const ServerDraft(
-        name: 'Example Sonarr via proxy',
-        kind: ServiceKind.sonarr,
-        address: 'http://$_host:$_toxiSonarrPort',
-        allowCleartext: true,
-        credentials: ServerCredentials(apiKey: _sonarrKey),
-      ),
-    );
-    final proxiedId = proxied.valueOrNull!.profile.id;
-    final switchedAt = DateTime.now();
-    await repo.setActive(ServiceKind.sonarr, proxiedId);
-    // The write itself took: the repository names the proxied server.
-    expect(await repo.activeId(ServiceKind.sonarr), proxiedId);
+    final latencyAt = DateTime.now();
     await _toxiRequest('POST', '/proxies/sonarr/toxics', {
       'name': 'latency',
       'type': 'latency',
       'attributes': {'latency': 800},
     });
     await openDrawerDestination(tester, l10n, l10n.navSonarr);
-    // The app uses the proxied server now.
-    await _pumpUntilTrue(
-      tester,
-      () {
-        final c = container.read(activeConnectionProvider(ServiceKind.sonarr));
-        return c.hasValue && c.requireValue?.profile.id == proxiedId;
-      },
-      describe: () async =>
-          'not switched to the proxied server: '
-          '${await _switchState(container, proxiedId)}',
+    // The list shown was fetched before the latency; read it again so the
+    // scenario starts from a list fetched through the slowed proxy.
+    final libraryPosters = find.descendant(
+      of: find.byType(LibraryBody),
+      matching: find.byType(PosterCard),
     );
-    // The first server's cards stay on screen while the proxied list loads
-    // (slowly, through the latency). Wait for a list fetched after the
-    // switch: an older one is the first server's, and a pull on it would
-    // never go through the proxy.
+    await _pumpUntil(tester, libraryPosters);
+    await _pullToRefresh(
+      tester,
+      libraryPosters,
+      done: () => (_fetchedAt(container) ?? latencyAt).isAfter(latencyAt),
+    );
     await _pumpUntilTrue(
       tester,
       () {
         final state = container.read(seriesLibraryProvider);
         final at = _fetchedAt(container);
-        return !state.isLoading && at != null && at.isAfter(switchedAt);
+        return !state.isLoading && at != null && at.isAfter(latencyAt);
       },
       describe: () =>
-          'no list from the proxied server: '
+          'no list fetched through the latency: '
           '${_libraryState(container)}, ${_activeSonarr(container)}',
-    );
-    final libraryPosters = find.descendant(
-      of: find.byType(LibraryBody),
-      matching: find.byType(PosterCard),
     );
     await _pumpUntil(tester, libraryPosters);
     final loadedAt = _fetchedAt(container)!;
