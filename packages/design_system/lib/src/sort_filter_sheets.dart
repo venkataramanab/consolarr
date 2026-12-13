@@ -286,38 +286,32 @@ class _SheetFrame extends StatelessWidget {
                 );
                 final pinned =
                     constraints.maxHeight - footerHeight >= 2 * touch;
-                if (!pinned) {
-                  return SingleChildScrollView(
-                    controller: scrolling,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Padding(
-                          padding: bodyPadding,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: children,
-                          ),
-                        ),
-                        footerBox,
-                      ],
-                    ),
-                  );
-                }
+                // One scroll view, always at the same place in the tree:
+                // dragging the sheet changes its height and so where the
+                // footer goes, and a scroll view rebuilt mid-drag would lose
+                // its position and let go of the sheet's drag.
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Expanded(
                       child: SingleChildScrollView(
                         controller: scrolling,
-                        padding: bodyPadding,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: children,
+                          children: [
+                            Padding(
+                              padding: bodyPadding,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: children,
+                              ),
+                            ),
+                            if (!pinned) footerBox,
+                          ],
                         ),
                       ),
                     ),
-                    footerBox,
+                    if (pinned) footerBox,
                   ],
                 );
               },

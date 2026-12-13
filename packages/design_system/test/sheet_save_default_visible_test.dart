@@ -251,6 +251,69 @@ void main() {
     expect(pinnedSeen && scrollingSeen, isTrue, reason: 'both layouts met');
   });
 
+  for (final v in const [
+    HarnessVariant(
+      size: Size(360, 640),
+      textScale: 2,
+      locale: Locale('en'),
+      brightness: Brightness.dark,
+    ),
+    HarnessVariant(
+      size: Size(360, 800),
+      textScale: 2,
+      locale: Locale('ar'),
+      brightness: Brightness.light,
+    ),
+  ]) {
+    testWidgets('dragging the sheet past the pinned-footer height keeps one '
+        'scroll view, and the sheet follows the finger (${v.label})', (
+      tester,
+    ) async {
+      await _open(tester, v, (c) => _sort(controller: c));
+      final body = find
+          .descendant(
+            of: find.byType(SortSheet<int>),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      final original = tester.state<ScrollableState>(body);
+      bool pinned() => find
+          .ancestor(of: _apply, matching: find.byType(SingleChildScrollView))
+          .evaluate()
+          .isEmpty;
+      // Opens tall enough to pin the footer; the drag then unpins it.
+      expect(pinned(), isTrue, reason: 'pinned at first');
+      final layouts = {pinned()};
+      final sheetTop = tester.getTopLeft(find.byType(SortSheet<int>)).dy;
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('Sort key 0')),
+      );
+      var moved = 0.0;
+      // Small steps, stopping once the footer has moved: further down the
+      // sheet would close.
+      for (var i = 0; i < 30 && layouts.length < 2; i++) {
+        await gesture.moveBy(const Offset(0, 10));
+        moved += 10;
+        await tester.pump();
+        expect(
+          identical(tester.state<ScrollableState>(body), original),
+          isTrue,
+          reason: 'the scroll view is kept at ${moved.round()} dp',
+        );
+        layouts.add(pinned());
+      }
+      final top = tester.getTopLeft(find.byType(SortSheet<int>)).dy;
+      expect(
+        top - sheetTop,
+        greaterThan(moved / 2),
+        reason: 'the sheet moved down with the finger',
+      );
+      expect(layouts, {true, false}, reason: 'the drag crossed the threshold');
+      await gesture.up();
+      await tester.pumpAndSettle();
+    });
+  }
+
   group('goldens', () {
     final landscape = _short.first;
     testWidgets('sort sheet, landscape, scrolled to the end', (tester) async {
