@@ -80,6 +80,16 @@
   "@radarrSaveFailed": {
     "description": "Message shown in the edit sheet when saving fails; the reason follows."
   },
+  "radarrMovieUpdated": "تم تحديث \u2068{title}\u2069",
+  "@radarrMovieUpdated": {
+    "description": "Snackbar shown after the edits to a movie were saved. {title} is the movie's title.",
+    "placeholders": {
+      "title": {
+        "type": "String",
+        "description": "The movie's title."
+      }
+    }
+  },
   "radarrOpenServers": "تحقق من إعدادات الخادم",
   "@radarrOpenServers": {
     "description": "Secondary action on errors that are fixed in the server settings."
@@ -751,9 +761,9 @@
   "@radarrNoReleasesHeadline": {
     "description": "Headline when the indexers found nothing."
   },
-  "radarrNoReleasesMessage": "لم يُرجع أي مفهرس إصدارًا لهذا الفيلم.",
+  "radarrNoReleasesMessage": "لم يُرجع أي مفهرس إصدارًا لهذا الفيلم. تحقق من المفهرسات في Radarr.",
   "@radarrNoReleasesMessage": {
-    "description": "Hint under the no-releases headline."
+    "description": "Hint under the no-releases headline: what happened, then where to fix it (the indexers in the user's Radarr). Radarr is a product name; do not translate it."
   },
   "radarrNoReleaseMatchHeadline": "لا يوجد إصدار مطابق",
   "@radarrNoReleaseMatchHeadline": {
