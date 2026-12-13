@@ -4,6 +4,7 @@
 // tools/integration). Adds both servers through the app's own repository,
 // opens both lists, then runs one toxiproxy latency + drop scenario.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -50,7 +51,7 @@ Future<void> _pumpUntil(
 Future<void> _pumpUntilTrue(
   WidgetTester tester,
   bool Function() ready, {
-  required String Function() describe,
+  required FutureOr<String> Function() describe,
   Duration timeout = const Duration(seconds: 60),
 }) async {
   final end = DateTime.now().add(timeout);
@@ -58,7 +59,7 @@ Future<void> _pumpUntilTrue(
     await tester.pump(const Duration(milliseconds: 250));
     if (ready()) return;
   }
-  fail('Timed out: ${describe()}');
+  fail('Timed out: ${await describe()}');
 }
 
 /// The series library as the test sees it, for a failure message.
@@ -74,11 +75,31 @@ String _libraryState(ProviderContainer container) {
   return 'loading=${state.isLoading} error=${state.hasError} $shown';
 }
 
-/// The port of the active Sonarr connection, for a failure message.
+/// The port of the active Sonarr connection, for a failure message. A
+/// rebuild that is still running or failed keeps the previous value, so the
+/// state says which.
 String _activeSonarr(ProviderContainer container) {
   final c = container.read(activeConnectionProvider(ServiceKind.sonarr));
   final profile = c.hasValue ? c.requireValue?.profile : null;
-  return 'active sonarr ${profile?.id ?? 'none'} port ${profile?.baseUri.port}';
+  final error = c.error;
+  final failed = error is AppError
+      ? '${error.category.name} ${error.debugDetail}'
+      : '${error?.runtimeType}';
+  return 'active sonarr ${profile?.id ?? 'none'} port '
+      '${profile?.baseUri.port} loading ${c.isLoading} error $failed';
+}
+
+/// What the repository itself says about the switch, for a failure message.
+Future<String> _switchState(
+  ProviderContainer container,
+  String proxiedId,
+) async {
+  final repo = container.read(serverRepositoryProvider);
+  final stored = await repo.activeId(ServiceKind.sonarr);
+  final entry = await repo.find(proxiedId);
+  return '${_activeSonarr(container)}; stored active $stored, proxied '
+      'entry ${entry == null ? 'missing' : 'needsCredentials '
+                '${entry.needsCredentials}'}';
 }
 
 /// When the shown series list was fetched, or null when none is shown.
@@ -222,6 +243,8 @@ void main() {
     final proxiedId = proxied.valueOrNull!.profile.id;
     final switchedAt = DateTime.now();
     await repo.setActive(ServiceKind.sonarr, proxiedId);
+    // The write itself took: the repository names the proxied server.
+    expect(await repo.activeId(ServiceKind.sonarr), proxiedId);
     await _toxiRequest('POST', '/proxies/sonarr/toxics', {
       'name': 'latency',
       'type': 'latency',
@@ -235,9 +258,9 @@ void main() {
         final c = container.read(activeConnectionProvider(ServiceKind.sonarr));
         return c.hasValue && c.requireValue?.profile.id == proxiedId;
       },
-      describe: () =>
+      describe: () async =>
           'not switched to the proxied server: '
-          '${_activeSonarr(container)}',
+          '${await _switchState(container, proxiedId)}',
     );
     // The first server's cards stay on screen while the proxied list loads
     // (slowly, through the latency). Wait for a list fetched after the
