@@ -190,7 +190,7 @@ class _SortSheetState<K> extends State<SortSheet<K>> with _DiscardGuard {
 /// that leaves at least two rows of it visible, otherwise (landscape, large
 /// text) scrolled with the content after the last row, so nothing is ever
 /// out of reach under it.
-class _SheetFrame extends StatelessWidget {
+class _SheetFrame extends StatefulWidget {
   const _SheetFrame({
     required this.title,
     required this.controller,
@@ -204,6 +204,16 @@ class _SheetFrame extends StatelessWidget {
   final List<Widget> children;
   final String applyLabel;
   final VoidCallback onApply;
+
+  @override
+  State<_SheetFrame> createState() => _SheetFrameState();
+}
+
+class _SheetFrameState extends State<_SheetFrame> {
+  /// The footer moves in and out of the scroll view as the sheet's height
+  /// changes; keyed, it is moved rather than rebuilt, so Apply keeps its
+  /// keyboard focus.
+  final _footerKey = GlobalKey();
 
   /// The largest horizontal padding a [FilledButton] puts around its label
   /// (Material 3, at the default text size; it shrinks as text grows). Using
@@ -219,7 +229,7 @@ class _SheetFrame extends StatelessWidget {
         theme.filledButtonTheme.style?.textStyle?.resolve(const {}) ??
         theme.textTheme.labelLarge;
     final painter = TextPainter(
-      text: TextSpan(text: applyLabel, style: style),
+      text: TextSpan(text: widget.applyLabel, style: style),
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
       locale: Localizations.maybeLocaleOf(context),
@@ -232,22 +242,22 @@ class _SheetFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final roles = context.roles;
-    final scrolling = controller;
+    final scrolling = widget.controller;
     final touch = TouchTargets.of(context).minimum;
     final footer = FilledButton(
       style: FilledButton.styleFrom(minimumSize: Size(0, touch)),
-      onPressed: onApply,
-      child: Text(applyLabel),
+      onPressed: widget.onApply,
+      child: Text(widget.applyLabel),
     );
     return Semantics(
       container: true,
       explicitChildNodes: true,
-      label: title,
+      label: widget.title,
       child: scrolling == null
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                ...children,
+                ...widget.children,
                 const SizedBox(height: ConsolarrSpacing.md),
                 footer,
               ],
@@ -261,6 +271,7 @@ class _SheetFrame extends StatelessWidget {
                   ConsolarrSpacing.md,
                 );
                 final footerBox = DecoratedBox(
+                  key: _footerKey,
                   decoration: BoxDecoration(
                     border: Border(top: BorderSide(color: roles.track)),
                   ),
@@ -303,7 +314,7 @@ class _SheetFrame extends StatelessWidget {
                               padding: bodyPadding,
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: children,
+                                children: widget.children,
                               ),
                             ),
                             if (!pinned) footerBox,

@@ -31,6 +31,11 @@ class ArtworkPlaceholder extends StatelessWidget {
   }
 }
 
+/// Opacity of the page colour behind the card's text. Over the worst artwork
+/// for the theme (white under dark, black under light) it keeps the
+/// secondary text at 8.0:1 (dark) and 7.35:1 (light).
+const _textScrim = 0.94;
+
 /// A poster tile: artwork with a scrim and the title over it, badges on top.
 class PosterCard extends StatelessWidget {
   const PosterCard({
@@ -176,27 +181,65 @@ class PosterCard extends StatelessWidget {
                       ),
                     ),
                   ),
+                  // The text keeps its own scrim, however far up the card
+                  // it reaches at a large size: a short fade, then the
+                  // page colour at the strength that keeps 4.5:1 over any
+                  // artwork behind every line.
                   PositionedDirectional(
-                    start: ConsolarrSpacing.sm,
-                    end: ConsolarrSpacing.sm,
-                    bottom: ConsolarrSpacing.sm,
+                    start: 0,
+                    end: 0,
+                    bottom: 0,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(
-                          title,
-                          maxLines: titleLines,
-                          overflow: TextOverflow.ellipsis,
-                          style: titleStyle,
-                        ),
-                        if (subtitle != null && subtitleLines > 0)
-                          Text(
-                            subtitle!,
-                            maxLines: subtitleLines,
-                            overflow: TextOverflow.ellipsis,
-                            style: subtitleStyle,
+                        SizedBox(
+                          height: ConsolarrSpacing.md,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  roles.page.withValues(alpha: 0),
+                                  roles.page.withValues(alpha: _textScrim),
+                                ],
+                              ),
+                            ),
                           ),
+                        ),
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: roles.page.withValues(alpha: _textScrim),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsetsDirectional.fromSTEB(
+                              ConsolarrSpacing.sm,
+                              0,
+                              ConsolarrSpacing.sm,
+                              ConsolarrSpacing.sm,
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  title,
+                                  maxLines: titleLines,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: titleStyle,
+                                ),
+                                if (subtitle != null && subtitleLines > 0)
+                                  Text(
+                                    subtitle!,
+                                    maxLines: subtitleLines,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: subtitleStyle,
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                   ),

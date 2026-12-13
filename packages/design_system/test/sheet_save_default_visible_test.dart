@@ -89,6 +89,7 @@ Future<void> _open(
   HarnessVariant v,
   Widget Function(ScrollController) body, {
   bool insets = true,
+  A11yVariant a11y = A11yVariant.normal,
 }) async {
   applyVariantView(tester, v);
   if (insets) _insets(tester);
@@ -107,6 +108,7 @@ Future<void> _open(
         ),
       ),
       scroll: false,
+      a11y: a11y,
     ),
   );
   await tester.tap(find.text('open'));
@@ -114,6 +116,9 @@ Future<void> _open(
 }
 
 Finder get _apply => find.byType(FilledButton);
+
+/// The running test's tester, for helpers declared outside it.
+late WidgetTester tester_;
 
 void _expectApplyUsable(WidgetTester tester, Size size, {String? reason}) {
   expect(_apply, findsOneWidget, reason: reason);
@@ -251,68 +256,155 @@ void main() {
     expect(pinnedSeen && scrollingSeen, isTrue, reason: 'both layouts met');
   });
 
-  for (final v in const [
-    HarnessVariant(
-      size: Size(360, 640),
-      textScale: 2,
-      locale: Locale('en'),
-      brightness: Brightness.dark,
-    ),
-    HarnessVariant(
-      size: Size(360, 800),
-      textScale: 2,
-      locale: Locale('ar'),
-      brightness: Brightness.light,
-    ),
-  ]) {
-    testWidgets('dragging the sheet past the pinned-footer height keeps one '
-        'scroll view, and the sheet follows the finger (${v.label})', (
-      tester,
-    ) async {
-      await _open(tester, v, (c) => _sort(controller: c));
-      final body = find
-          .descendant(
-            of: find.byType(SortSheet<int>),
-            matching: find.byType(Scrollable),
-          )
-          .first;
-      final original = tester.state<ScrollableState>(body);
-      bool pinned() => find
-          .ancestor(of: _apply, matching: find.byType(SingleChildScrollView))
-          .evaluate()
-          .isEmpty;
-      // Opens tall enough to pin the footer; the drag then unpins it.
-      expect(pinned(), isTrue, reason: 'pinned at first');
-      final layouts = {pinned()};
-      final sheetTop = tester.getTopLeft(find.byType(SortSheet<int>)).dy;
-      final gesture = await tester.startGesture(
-        tester.getCenter(find.text('Sort key 0')),
-      );
-      var moved = 0.0;
-      // Small steps, stopping once the footer has moved: further down the
-      // sheet would close.
-      for (var i = 0; i < 30 && layouts.length < 2; i++) {
-        await gesture.moveBy(const Offset(0, 10));
-        moved += 10;
-        await tester.pump();
-        expect(
-          identical(tester.state<ScrollableState>(body), original),
-          isTrue,
-          reason: 'the scroll view is kept at ${moved.round()} dp',
-        );
-        layouts.add(pinned());
+  group('dragging the sheet across the pinned-footer height', () {
+    const variants = [
+      HarnessVariant(
+        size: Size(360, 640),
+        textScale: 2,
+        locale: Locale('en'),
+        brightness: Brightness.dark,
+      ),
+      HarnessVariant(
+        size: Size(360, 800),
+        textScale: 2,
+        locale: Locale('ar'),
+        brightness: Brightness.light,
+      ),
+      HarnessVariant(
+        size: Size(960, 600),
+        textScale: 1.3,
+        locale: Locale('en'),
+        brightness: Brightness.dark,
+      ),
+    ];
+    final sheets = <(String, Widget Function(ScrollController), Type)>[
+      ('sort', (c) => _sort(controller: c), SortSheet<int>),
+      ('filter', (c) => _filter(controller: c), FilterSheet),
+    ];
+    const motion = A11yVariant('motion', reduceMotion: false);
+    final handle = find.byKey(const ValueKey('glass-sheet-handle'));
+
+    Finder body(Type sheet) => find
+        .descendant(of: find.byType(sheet), matching: find.byType(Scrollable))
+        .first;
+    bool pinned() => find
+        .ancestor(of: _apply, matching: find.byType(SingleChildScrollView))
+        .evaluate()
+        .isEmpty;
+    double top(Type sheet) => tester_.getTopLeft(find.byType(sheet)).dy;
+
+    for (final v in variants) {
+      for (final (name, build, type) in sheets) {
+        testWidgets('$name, body drag: one scroll view, and the sheet follows '
+            'the finger on both sides of the crossing (${v.label})', (
+          tester,
+        ) async {
+          tester_ = tester;
+          await _open(tester, v, build);
+          expect(pinned(), isTrue, reason: 'pinned at first');
+          final original = tester.state<ScrollableState>(body(type));
+          final gesture = await tester.startGesture(
+            tester.getCenter(body(type)),
+          );
+          // Past the touch slop first: from then on the sheet follows.
+          await gesture.moveBy(const Offset(0, 30));
+          await tester.pump();
+          var crossedAt = -1;
+          for (var i = 0; i < 40; i++) {
+            final before = top(type);
+            await gesture.moveBy(const Offset(0, 8));
+            await tester.pump();
+            expect(
+              identical(tester.state<ScrollableState>(body(type)), original),
+              isTrue,
+              reason: 'the scroll view is kept (step $i)',
+            );
+            expect(
+              top(type) - before,
+              moreOrLessEquals(8, epsilon: 0.5),
+              reason: 'the sheet follows the finger (step $i)',
+            );
+            if (crossedAt < 0 && !pinned()) crossedAt = i;
+            // A few steps past the crossing, then stop before it closes.
+            if (crossedAt >= 0 && i >= crossedAt + 3) break;
+          }
+          expect(crossedAt, greaterThanOrEqualTo(0), reason: 'crossed');
+          await gesture.up();
+          await tester.pumpAndSettle();
+        });
+
+        testWidgets('$name, handle drag with the list scrolled: the scroll '
+            'view and its offset are kept (${v.label})', (tester) async {
+          tester_ = tester;
+          await _open(tester, v, build);
+          expect(pinned(), isTrue, reason: 'pinned at first');
+          final scrollable = tester.state<ScrollableState>(body(type));
+          scrollable.position.jumpTo(scrollable.position.maxScrollExtent / 2);
+          await tester.pump();
+          final offset = scrollable.position.pixels;
+          expect(offset, greaterThan(0), reason: 'the list is scrolled');
+          final gesture = await tester.startGesture(tester.getCenter(handle));
+          var crossed = false;
+          for (var i = 0; i < 40 && !crossed; i++) {
+            await gesture.moveBy(const Offset(0, 8));
+            await tester.pump();
+            final now = tester.state<ScrollableState>(body(type));
+            expect(identical(now, scrollable), isTrue, reason: 'step $i');
+            expect(
+              now.position.pixels,
+              moreOrLessEquals(offset, epsilon: 0.5),
+              reason: 'the offset is kept (step $i)',
+            );
+            crossed = !pinned();
+          }
+          expect(crossed, isTrue, reason: 'crossed');
+          await gesture.up();
+          await tester.pumpAndSettle();
+        });
+
+        testWidgets('$name, motion on: a fling back up animates the sheet '
+            'open through the crossing, keeping the scroll view and the '
+            "Apply button's focus (${v.label})", (tester) async {
+          tester_ = tester;
+          await _open(tester, v, build, a11y: motion);
+          expect(pinned(), isTrue, reason: 'pinned at first');
+          final scrollable = tester.state<ScrollableState>(body(type));
+          // Keyboard focus on Apply.
+          Focus.of(tester.element(find.text('Apply'))).requestFocus();
+          await tester.pump();
+          bool applyFocused() =>
+              Focus.of(tester.element(find.text('Apply'))).hasFocus;
+          expect(applyFocused(), isTrue);
+          final gesture = await tester.startGesture(tester.getCenter(handle));
+          for (var i = 0; i < 40 && pinned(); i++) {
+            await gesture.moveBy(const Offset(0, 8));
+            await tester.pump();
+          }
+          expect(pinned(), isFalse, reason: 'crossed down');
+          expect(applyFocused(), isTrue, reason: 'focus kept going down');
+          // A quick upward flick: the sheet animates to full height.
+          for (var i = 0; i < 4; i++) {
+            await gesture.moveBy(const Offset(0, -20));
+            await tester.pump(const Duration(milliseconds: 8));
+          }
+          await gesture.up();
+          var frames = 0;
+          while (tester.binding.hasScheduledFrame && frames < 120) {
+            await tester.pump(const Duration(milliseconds: 16));
+            frames++;
+            expect(
+              identical(tester.state<ScrollableState>(body(type)), scrollable),
+              isTrue,
+              reason: 'the scroll view is kept (frame $frames)',
+            );
+          }
+          expect(frames, greaterThan(1), reason: 'it animated');
+          expect(pinned(), isTrue, reason: 'pinned again once open');
+          expect(applyFocused(), isTrue, reason: 'focus kept going up');
+        });
       }
-      final top = tester.getTopLeft(find.byType(SortSheet<int>)).dy;
-      expect(
-        top - sheetTop,
-        greaterThan(moved / 2),
-        reason: 'the sheet moved down with the finger',
-      );
-      expect(layouts, {true, false}, reason: 'the drag crossed the threshold');
-      await gesture.up();
-      await tester.pumpAndSettle();
-    });
-  }
+    }
+  });
 
   group('goldens', () {
     final landscape = _short.first;
