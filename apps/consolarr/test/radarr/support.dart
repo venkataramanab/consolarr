@@ -46,6 +46,7 @@ class FakeRadarrApi with EmptyArrLists implements RadarrApi {
   final List<ArrQualityProfile> profiles;
   final List<String> calls = [];
   int moviesCalls = 0;
+  int calendarCalls = 0;
   int queueCalls = 0;
   int commandCalls = 0;
 
