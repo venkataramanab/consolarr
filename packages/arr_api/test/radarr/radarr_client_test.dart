@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:arr_api/arr_api.dart';
 import 'package:core/core.dart';
 import 'package:dio/dio.dart';
+import 'package:security/security.dart';
 import 'package:test/test.dart';
 
 import '../support/fake_adapter.dart';
@@ -489,6 +490,11 @@ void main() {
       );
       var q = adapter.requests.last.uri.queryParameters;
       expect(adapter.requests.last.method, 'DELETE');
+      expect(
+        adapter.requests.last.extra[refuseRedirectsKey],
+        isTrue,
+        reason: 'a redirected removal must fail, not follow as a GET',
+      );
       expect(q['removeFromClient'], 'true');
       expect(q['blocklist'], 'true');
       expect(q['blacklist'], 'true');
@@ -501,6 +507,55 @@ void main() {
       q = adapter.requests.last.uri.queryParameters;
       expect(q['blocklist'], 'false');
       expect(q['removeFromClient'], 'false');
+    });
+  });
+
+  group('deleteMovie', () {
+    test('sends DELETE with both choices as query parameters', () async {
+      final adapter = FakeAdapter.fixed('');
+      final c = client(adapter);
+      final r = await c.deleteMovie(
+        7,
+        deleteFiles: true,
+        addImportExclusion: false,
+      );
+      expect(r.isOk, isTrue);
+      final req = adapter.requests.single;
+      expect(req.method, 'DELETE');
+      expect(req.uri.path, '/prefix/api/v3/movie/7');
+      expect(req.uri.queryParameters, {
+        'deleteFiles': 'true',
+        'addImportExclusion': 'false',
+      });
+      expect(req.data, isNull, reason: 'nothing in the body');
+      expect(
+        req.extra[refuseRedirectsKey],
+        isTrue,
+        reason: 'a redirected DELETE must fail, not follow as a GET',
+      );
+
+      await c.deleteMovie(7, deleteFiles: false, addImportExclusion: true);
+      expect(adapter.requests.last.uri.queryParameters, {
+        'deleteFiles': 'false',
+        'addImportExclusion': 'true',
+      });
+    });
+
+    test('a movie already gone is notFound; a server error maps', () async {
+      final gone = await client(FakeAdapter.fixed('', status: 404))
+          .deleteMovie(7, deleteFiles: false, addImportExclusion: false);
+      expect(gone.errorOrNull!.category, ErrorCategory.notFound);
+      final broken = await client(FakeAdapter.fixed('', status: 500))
+          .deleteMovie(7, deleteFiles: false, addImportExclusion: false);
+      expect(broken.errorOrNull!.category, ErrorCategory.serverError);
+    });
+
+    test('a redirect answer is never a success', () async {
+      for (final status in [301, 302, 303, 307, 308]) {
+        final r = await client(FakeAdapter.fixed('', status: status))
+            .deleteMovie(7, deleteFiles: false, addImportExclusion: false);
+        expect(r.isOk, isFalse, reason: '$status');
+      }
     });
   });
 

@@ -212,6 +212,16 @@ abstract interface class RadarrApi implements ArrApi {
     List<int>? tags,
   });
 
+  /// Deletes a movie from the library (`DELETE api/v3/movie/{id}`). With
+  /// [deleteFiles] the server also deletes the movie's folder and files on
+  /// disk; with [addImportExclusion] lists and imports never add it again.
+  /// Both are the user's explicit choice: nothing defaults to on.
+  Future<Result<void>> deleteMovie(
+    int id, {
+    required bool deleteFiles,
+    required bool addImportExclusion,
+  });
+
   /// Title or external id lookup (`tmdb:123`, `imdb:tt123`, or free text).
   Future<Result<List<RadarrMovie>>> lookup(String term);
 

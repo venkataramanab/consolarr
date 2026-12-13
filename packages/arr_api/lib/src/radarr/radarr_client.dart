@@ -177,6 +177,25 @@ class RadarrClient extends ArrClientBase
   });
 
   @override
+  Future<Result<void>> deleteMovie(
+    int id, {
+    required bool deleteFiles,
+    required bool addImportExclusion,
+  }) => guard(() async {
+    await dio.deleteUri<void>(
+      uri('api/v3/movie/$id').replace(
+        queryParameters: {
+          'deleteFiles': '$deleteFiles',
+          'addImportExclusion': '$addImportExclusion',
+        },
+      ),
+      // A redirect must fail: followed, it becomes a GET whose 200 would
+      // report a delete that never happened.
+      options: Options(extra: {refuseRedirectsKey: true}),
+    );
+  });
+
+  @override
   Future<Result<List<RadarrMovie>>> lookup(String term) => guard(() async {
     final response = await dio.getUri<String>(
       uri('api/v3/movie/lookup').replace(queryParameters: {'term': term}),
@@ -264,6 +283,9 @@ class RadarrClient extends ArrClientBase
           'skipRedownload': '${blocklist == ArrBlocklistChoice.blocklistOnly}',
         },
       ),
+      // As for deleteMovie: a followed redirect would report a removal that
+      // never happened.
+      options: Options(extra: {refuseRedirectsKey: true}),
     );
   });
 

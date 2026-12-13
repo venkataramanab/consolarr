@@ -152,26 +152,52 @@ class RadarrRepository {
     return result;
   }
 
-  /// Drops the cached copy of movie [id] and its row in the cached library, so
-  /// an offline fallback cannot resurrect a movie the server no longer has.
+  /// Deletes movie [id] on the server; [deleteFiles] and
+  /// [addImportExclusion] are the user's explicit choices. A movie the server
+  /// no longer has counts as deleted. On success the cached copies are
+  /// dropped, so the offline view cannot bring the movie back; on failure
+  /// they stay as they were.
+  Future<Result<void>> deleteMovie(
+    int id, {
+    required bool deleteFiles,
+    required bool addImportExclusion,
+  }) async {
+    final result = await api.deleteMovie(
+      id,
+      deleteFiles: deleteFiles,
+      addImportExclusion: addImportExclusion,
+    );
+    final error = result.errorOrNull;
+    if (error != null && error.category != ErrorCategory.notFound) {
+      return Result.err(error);
+    }
+    await _forget(id);
+    return const Result.ok(null);
+  }
+
+  /// Drops the cached copy of movie [id] and its rows in the cached library
+  /// and calendar, so an offline fallback cannot resurrect a movie the server
+  /// no longer has.
   Future<void> _forget(int id) async {
     try {
       // The cache interface has no per-key delete; an empty value decodes to
       // "nothing cached" and is replaced by the next successful load.
       await _cache.write(_serverId, movieKey(id), 'null', _clock());
-      final lib = await _cached(libraryKey, _decodeMovies);
-      if (lib == null || !lib.value.any((m) => m.id == id)) return;
-      await _cache.write(
-        _serverId,
-        libraryKey,
-        jsonEncode(
-          _encodeMovies([
-            for (final m in lib.value)
-              if (m.id != id) m,
-          ]),
-        ),
-        lib.fetchedAt,
-      );
+      for (final key in const [libraryKey, calendarKey]) {
+        final list = await _cached(key, _decodeMovies);
+        if (list == null || !list.value.any((m) => m.id == id)) continue;
+        await _cache.write(
+          _serverId,
+          key,
+          jsonEncode(
+            _encodeMovies([
+              for (final m in list.value)
+                if (m.id != id) m,
+            ]),
+          ),
+          list.fetchedAt,
+        );
+      }
     } on Object {
       // Best effort.
     }

@@ -4,6 +4,13 @@
 /// one request (for example larger limits for artwork).
 const maxResponseBytesKey = 'consolarr.maxResponseBytes';
 
+/// `RequestOptions.extra` key: when `true`, the secure adapter follows no
+/// redirect for this request and fails it with a `redirect_refused` error of
+/// reason `method` instead. For writes whose success must come from the
+/// server that was asked (a DELETE): otherwise a 301, 302 or 303 becomes a GET
+/// whose `200` would read as success although nothing was changed.
+const refuseRedirectsKey = 'consolarr.refuseRedirects';
+
 /// `Response.extra` key under which the secure adapter reports the URI of the
 /// **final hop** (a [Uri]). The adapter follows redirects itself, so
 /// `Response.realUri` always shows the first URI; clients that capture a

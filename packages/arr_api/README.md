@@ -14,4 +14,16 @@ Endpoints used (Sonarr v3 API, tolerant of v4; from Sonarr's public API docs):
 - `POST api/v3/command`, `GET command/{id}`
 - `GET api/v3/release`, `POST release`
 
+Radarr (v3 API, the same tolerance):
+
+- `GET api/v3/system/status` (`api/system/status` only to recognise v0.2),
+  and the shared `qualityprofile`, `rootfolder` and `tag`
+- `GET api/v3/movie`, `GET/PUT movie/{id}`, `POST movie`,
+  `GET movie/lookup?term=`, `DELETE movie/{id}` (`deleteFiles`,
+  `addImportExclusion`; both only as the user chose, never on by default)
+- `GET api/v3/calendar`, `GET credit?movieId=`
+- `GET api/v3/queue`, `DELETE queue/{id}` (the same parameters as Sonarr)
+- `POST api/v3/command`, `GET command/{id}`
+- `GET api/v3/release`, `POST release`
+
 The API key travels only in the `X-Api-Key` header, never in a URL.
