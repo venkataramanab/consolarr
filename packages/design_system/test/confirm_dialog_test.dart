@@ -23,6 +23,7 @@ Future<Future<bool>> _open(
   WidgetTester tester, {
   HarnessVariant v = _v,
   A11yVariant a11y = A11yVariant.normal,
+  String title = 'Delete Example Server?',
   String message = 'Its saved key goes too.',
 }) async {
   applyVariantView(tester, v);
@@ -34,7 +35,7 @@ Future<Future<bool>> _open(
         builder: (context) => TextButton(
           onPressed: () => result = showConfirmDialog(
             context,
-            title: 'Delete Example Server?',
+            title: title,
             message: message,
             cancelLabel: 'Cancel',
             confirmLabel: 'Delete',
@@ -143,37 +144,57 @@ void main() {
     }
   }
 
-  testWidgets('a long warning scrolls at 320x568 and text scale 2: nothing '
-      'is cut off and both actions stay on screen', (tester) async {
+  testWidgets('a long title and a long warning scroll at 320x568 and text '
+      'scale 2: the title shows first, the warning scrolls to its end, and '
+      'both actions stay on screen', (tester) async {
     const v = HarnessVariant(
       size: Size(320, 568),
       textScale: 2,
       locale: Locale('en'),
       brightness: Brightness.dark,
     );
+    const title =
+        'Delete Example Server with a very long name, and '
+        'everything that was saved for it?';
     final warning = [
       for (var i = 1; i <= 12; i++) 'Warning line $i of the long message.',
     ].join(' ');
-    await _open(tester, v: v, message: warning);
-    expect(tester.takeException(), isNull, reason: 'no overflow');
-    // Both actions are reachable without scrolling.
-    for (final label in ['Cancel', 'Delete']) {
-      expect(_button(label).hitTestable(), findsOneWidget, reason: label);
-    }
-    // The message scrolls to its end.
-    final text = find.text(warning);
-    await tester.ensureVisible(text);
-    await tester.pumpAndSettle();
+    await _open(tester, v: v, title: title, message: warning);
+    expect(tester.takeException(), isNull, reason: 'no overflow on open');
+    final titleText = find.text(title);
     final scrollable = find.ancestor(
-      of: text,
+      of: find.text(warning),
       matching: find.byType(Scrollable),
     );
     expect(scrollable, findsWidgets, reason: 'the content scrolls');
-    await tester.drag(scrollable.first, const Offset(0, -2000));
+    final viewport = tester.getRect(scrollable.first);
+    // Before scrolling: the title's start is in view.
+    expect(
+      tester.getRect(titleText).top,
+      greaterThanOrEqualTo(viewport.top - 0.5),
+      reason: 'the title starts in view',
+    );
+    expect(
+      tester.getRect(titleText).top,
+      lessThan(viewport.bottom),
+      reason: 'the title is in view before scrolling',
+    );
+    for (final label in ['Cancel', 'Delete']) {
+      expect(_button(label).hitTestable(), findsOneWidget, reason: label);
+    }
+    await expectAccessible(tester);
+
+    await tester.drag(scrollable.first, const Offset(0, -3000));
     await tester.pumpAndSettle();
-    final end = tester.getRect(text).bottom;
-    final viewport = tester.getRect(scrollable.first).bottom;
-    expect(end, lessThanOrEqualTo(viewport + 0.5), reason: 'the end shows');
+    expect(tester.takeException(), isNull, reason: 'no overflow scrolled');
+    expect(
+      tester.getRect(find.text(warning)).bottom,
+      lessThanOrEqualTo(viewport.bottom + 0.5),
+      reason: 'the end of the warning shows',
+    );
+    for (final label in ['Cancel', 'Delete']) {
+      expect(_button(label).hitTestable(), findsOneWidget, reason: label);
+    }
     await expectAccessible(tester);
   });
 
