@@ -4,6 +4,7 @@ import 'package:design_system/design_system.dart';
 
 import 'dart:ui' show Tristate;
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:test_harness/test_harness.dart';
@@ -209,6 +210,34 @@ void main() {
         'Example Show, 2021',
       );
       handle.dispose();
+    });
+
+    testWidgets('subtitle takes one line by default, more when asked', (
+      tester,
+    ) async {
+      const long = 'Digital release, in 14 days, with a long note';
+      Future<RenderParagraph> pump(int? lines) async {
+        await _pump(
+          tester,
+          SizedBox(
+            width: 120,
+            child: lines == null
+                ? const PosterCard(title: 'Example Show', subtitle: long)
+                : PosterCard(
+                    title: 'Example Show',
+                    subtitle: long,
+                    subtitleMaxLines: lines,
+                  ),
+          ),
+        );
+        return tester.renderObject<RenderParagraph>(find.text(long));
+      }
+
+      final one = await pump(null);
+      expect(one.size.height, lessThan(one.preferredLineHeight * 1.5));
+      final two = await pump(2);
+      expect(two.size.height, greaterThan(two.preferredLineHeight * 1.5));
+      expect(two.size.height, lessThan(two.preferredLineHeight * 2.5));
     });
 
     testWidgets('tap and long press', (tester) async {

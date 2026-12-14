@@ -194,6 +194,8 @@ class _MediaSlice extends ConsumerWidget {
                     child: PosterCard(
                       title: item.title,
                       subtitle: details,
+                      // Release kind and day: the longest fits in two.
+                      subtitleMaxLines: 2,
                       semanticsLabel: l10n.dashboardItemSemantics(
                         item.title,
                         details,

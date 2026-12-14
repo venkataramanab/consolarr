@@ -349,10 +349,14 @@ class _GlassSheetState extends State<GlassSheet> {
     if (!_controller.isAttached || _closing) return;
     final velocity = details.primaryVelocity ?? 0;
     final detents = widget.detents;
-    if (velocity > 300 || _controller.size < detents.peekFraction * 0.75) {
+    // The fling's direction decides first: a fling up from low down must
+    // open the sheet, not close it for being below the lowest detent.
+    if (velocity > 300) {
       await _dismiss();
-    } else if (velocity < -300 && !detents.isSingle) {
-      await _moveTo(detents.fullFraction);
+    } else if (velocity < -300) {
+      await (detents.isSingle ? _snap() : _moveTo(detents.fullFraction));
+    } else if (_controller.size < detents.peekFraction * 0.75) {
+      await _dismiss();
     } else {
       await _snap();
     }

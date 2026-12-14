@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'dart:math' as math;
+
 import 'package:design_system/src/glass_sheet.dart';
 import 'package:design_system/src/roles_context.dart';
 import 'package:design_system/src/settings_rows.dart';
@@ -74,8 +76,9 @@ class SortSheet<K> extends StatefulWidget {
   final bool saveAsDefault;
 
   /// The sheet's scroll controller (from [showGlassSheet]'s `scrollBuilder`).
-  /// Given, the options scroll and Apply stays pinned below them; omitted,
-  /// everything is one plain column.
+  /// Given, the options scroll and Apply is pinned below them when the sheet
+  /// is tall enough (a short sheet scrolls Apply after the last row);
+  /// omitted, everything is one plain column.
   final ScrollController? scrollController;
 
   /// When set, closing the sheet with unapplied choices first asks this
@@ -113,11 +116,8 @@ class _SortSheetState<K> extends State<SortSheet<K>> with _DiscardGuard {
     return _SheetFrame(
       title: widget.title,
       controller: widget.scrollController,
-      footer: FilledButton(
-        style: FilledButton.styleFrom(minimumSize: Size(0, touch)),
-        onPressed: () => widget.onApply(_key, _ascending, _save),
-        child: Text(widget.applyLabel),
-      ),
+      applyLabel: widget.applyLabel,
+      onApply: () => widget.onApply(_key, _ascending, _save),
       children: [
         if (widget.showTitle)
           Semantics(
@@ -183,59 +183,95 @@ class _SortSheetState<K> extends State<SortSheet<K>> with _DiscardGuard {
   }
 }
 
-/// Lays out sheet content. Inline (no [controller]) it is one plain column;
-/// inside a [showGlassSheet] `scrollBuilder` it scrolls on the sheet's
-/// controller with [footer] pinned below it, so the primary action never
-/// leaves the screen and clears the system bar and gesture zone.
-class _SheetFrame extends StatelessWidget {
+/// Lays out sheet content with an Apply button ([applyLabel], [onApply]).
+/// Inline (no [controller]) it is one plain column. Inside a [showGlassSheet]
+/// `scrollBuilder` it scrolls on the sheet's controller, and the Apply footer
+/// clears the system bar and gesture zone: pinned below the content while
+/// that leaves at least two rows of it visible, otherwise (landscape, large
+/// text) scrolled with the content after the last row, so nothing is ever
+/// out of reach under it.
+class _SheetFrame extends StatefulWidget {
   const _SheetFrame({
     required this.title,
     required this.controller,
     required this.children,
-    required this.footer,
+    required this.applyLabel,
+    required this.onApply,
   });
 
   final String title;
   final ScrollController? controller;
   final List<Widget> children;
-  final Widget footer;
+  final String applyLabel;
+  final VoidCallback onApply;
+
+  @override
+  State<_SheetFrame> createState() => _SheetFrameState();
+}
+
+class _SheetFrameState extends State<_SheetFrame> {
+  /// The footer moves in and out of the scroll view as the sheet's height
+  /// changes; keyed, it is moved rather than rebuilt, so Apply keeps its
+  /// keyboard focus.
+  final _footerKey = GlobalKey();
+
+  /// The largest horizontal padding a [FilledButton] puts around its label
+  /// (Material 3, at the default text size; it shrinks as text grows). Using
+  /// the largest leaves the least room, so the estimate is never too short.
+  static const _buttonPadding = 24.0;
+
+  /// The footer's height at this width and text size: the Apply label is
+  /// laid out with the button's text style and the context's [TextScaler]
+  /// (linear or not), so a label that wraps at large text is counted.
+  double _footerHeight(BuildContext context, double width, double touch) {
+    final theme = Theme.of(context);
+    final style =
+        theme.filledButtonTheme.style?.textStyle?.resolve(const {}) ??
+        theme.textTheme.labelLarge;
+    final painter = TextPainter(
+      text: TextSpan(text: widget.applyLabel, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      locale: Localizations.maybeLocaleOf(context),
+    )..layout(maxWidth: math.max(0, width - 2 * _buttonPadding));
+    final button = math.max(touch, painter.height);
+    painter.dispose();
+    return button + 2 * ConsolarrSpacing.md + glassSheetBottomInset(context);
+  }
 
   @override
   Widget build(BuildContext context) {
     final roles = context.roles;
-    final scrolling = controller;
+    final scrolling = widget.controller;
+    final touch = TouchTargets.of(context).minimum;
+    final footer = FilledButton(
+      style: FilledButton.styleFrom(minimumSize: Size(0, touch)),
+      onPressed: widget.onApply,
+      child: Text(widget.applyLabel),
+    );
     return Semantics(
       container: true,
       explicitChildNodes: true,
-      label: title,
+      label: widget.title,
       child: scrolling == null
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                ...children,
+                ...widget.children,
                 const SizedBox(height: ConsolarrSpacing.md),
                 footer,
               ],
             )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: SingleChildScrollView(
-                    controller: scrolling,
-                    padding: const EdgeInsets.fromLTRB(
-                      ConsolarrSpacing.lg,
-                      ConsolarrSpacing.sm,
-                      ConsolarrSpacing.lg,
-                      ConsolarrSpacing.md,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: children,
-                    ),
-                  ),
-                ),
-                DecoratedBox(
+          : LayoutBuilder(
+              builder: (context, constraints) {
+                const bodyPadding = EdgeInsets.fromLTRB(
+                  ConsolarrSpacing.lg,
+                  ConsolarrSpacing.sm,
+                  ConsolarrSpacing.lg,
+                  ConsolarrSpacing.md,
+                );
+                final footerBox = DecoratedBox(
+                  key: _footerKey,
                   decoration: BoxDecoration(
                     border: Border(top: BorderSide(color: roles.track)),
                   ),
@@ -248,8 +284,48 @@ class _SheetFrame extends StatelessWidget {
                     ),
                     child: footer,
                   ),
-                ),
-              ],
+                );
+                // A pinned footer needs room left above it for at least two
+                // rows of content. On a short sheet (landscape, large text)
+                // it would leave the list no height at all, with "Save as
+                // default" out of reach under it: the footer then scrolls
+                // with the content, after the last row.
+                final footerHeight = _footerHeight(
+                  context,
+                  constraints.maxWidth - 2 * ConsolarrSpacing.lg,
+                  touch,
+                );
+                final pinned =
+                    constraints.maxHeight - footerHeight >= 2 * touch;
+                // One scroll view, always at the same place in the tree:
+                // dragging the sheet changes its height and so where the
+                // footer goes, and a scroll view rebuilt mid-drag would lose
+                // its position and let go of the sheet's drag.
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: SingleChildScrollView(
+                        controller: scrolling,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Padding(
+                              padding: bodyPadding,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: widget.children,
+                              ),
+                            ),
+                            if (!pinned) footerBox,
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (pinned) footerBox,
+                  ],
+                );
+              },
             ),
     );
   }
@@ -476,11 +552,8 @@ class _FilterSheetState extends State<FilterSheet> with _DiscardGuard {
     return _SheetFrame(
       title: widget.title,
       controller: widget.scrollController,
-      footer: FilledButton(
-        style: FilledButton.styleFrom(minimumSize: Size(0, touch)),
-        onPressed: () => widget.onApply(_draft, _save),
-        child: Text(widget.applyLabel),
-      ),
+      applyLabel: widget.applyLabel,
+      onApply: () => widget.onApply(_draft, _save),
       children: [
         Row(
           children: [

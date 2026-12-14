@@ -521,11 +521,16 @@ and rows to the back table.
   the limits sheet stacks under the field on narrow widths).
 * **Sort and filter sheets** open with `showGlassSheet(scrollBuilder: (context,
   controller) => SortSheet(scrollController: controller, discardPrompt: ...))`
-  (same for `FilterSheet`). The options scroll; **Apply is a sticky footer**
-  below them, padded by `glassSheetBottomInset` (the tallest of
-  `viewPadding`, `padding` and `systemGestureInsets` at the bottom), so it
-  is visible without scrolling and never sits under the system bar or the
-  gesture handle. **Unapplied choices are never dropped silently: we chose
+  (same for `FilterSheet`). The options scroll; **Apply's footer is pinned
+  below them while the sheet leaves room for two touch targets of options
+  above it, otherwise it follows the last row inside the same scroll view**
+  (short sheets: landscape phones, large text, the half-height detent), so
+  "Save as default" and the last options are never hidden under it. The
+  footer keeps its state and focus when it moves between the two (one
+  scroll view, a `GlobalKey` on the footer), and it is padded by
+  `glassSheetBottomInset` (the tallest of `viewPadding`, `padding` and
+  `systemGestureInsets` at the bottom), so it never sits under the system
+  bar or the gesture handle. **Unapplied choices are never dropped silently: we chose
   "Discard changes?" over applying live** (a live apply would make "Save as
   default" and Apply meaningless and re-sort a 10,000 row library on every
   tap). While the draft differs from what was applied, the close button,
