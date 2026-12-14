@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import 'package:design_system/design_system.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:test_harness/test_harness.dart';
@@ -20,7 +21,8 @@ void main() {
   const subtitle = 'Digital release in 14 days on every service';
 
   /// The scrim's opacity at [y] (screen coordinates), from every fill and
-  /// vertical gradient drawn over the artwork, composited.
+  /// vertical gradient drawn over the artwork, composited. A box covers
+  /// `[top, bottom)`: at a box's bottom edge the next one has taken over.
   double scrimAt(WidgetTester tester, double y) {
     var clear = 1.0;
     final boxes = find.descendant(
@@ -31,7 +33,7 @@ void main() {
       final decoration = (e.widget as DecoratedBox).decoration;
       if (decoration is! BoxDecoration) continue;
       final rect = tester.getRect(find.byWidget(e.widget));
-      if (y < rect.top || y > rect.bottom) continue;
+      if (y < rect.top || y >= rect.bottom) continue;
       final fill = decoration.color;
       if (fill != null) clear *= 1 - fill.a;
       final gradient = decoration.gradient;
@@ -96,16 +98,30 @@ void main() {
           ]) {
             final found = find.text(text);
             if (found.evaluate().isEmpty) continue;
-            final top = tester.getRect(found).top;
-            final a = scrimAt(tester, top);
-            final behind = Color.lerp(worst, roles.page, a)!;
-            expect(
-              contrastRatio(color, behind),
-              greaterThanOrEqualTo(4.5),
-              reason:
-                  '"$text" at width ${width.round()} ($v): scrim '
-                  '${a.toStringAsFixed(2)} at its top',
+            // Every laid-out line, sampled just inside its top (the
+            // weakest point of the scrim behind it) and at its middle.
+            final paragraph = tester.renderObject<RenderParagraph>(found);
+            final lines = paragraph.getBoxesForSelection(
+              TextSelection(baseOffset: 0, extentOffset: text.length),
             );
+            expect(lines, isNotEmpty, reason: text);
+            for (final line in lines) {
+              final box = line.toRect();
+              for (final local in [box.top + 0.5, box.center.dy]) {
+                final y = paragraph
+                    .localToGlobal(Offset(box.center.dx, local))
+                    .dy;
+                final a = scrimAt(tester, y);
+                final behind = Color.lerp(worst, roles.page, a)!;
+                expect(
+                  contrastRatio(color, behind),
+                  greaterThanOrEqualTo(4.5),
+                  reason:
+                      '"$text" at width ${width.round()} ($v): scrim '
+                      '${a.toStringAsFixed(3)} at y ${y.toStringAsFixed(1)}',
+                );
+              }
+            }
           }
         },
       );

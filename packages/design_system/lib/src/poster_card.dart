@@ -32,8 +32,10 @@ class ArtworkPlaceholder extends StatelessWidget {
 }
 
 /// Opacity of the page colour behind the card's text. Over the worst artwork
-/// for the theme (white under dark, black under light) it keeps the
-/// secondary text at 8.0:1 (dark) and 7.35:1 (light).
+/// for the theme (white under dark, black under light) it alone keeps the
+/// secondary text at 8.0:1 (dark) and 7.35:1 (light); the card's bottom
+/// gradient only adds to it. `poster_card_text_contrast_test` measures both
+/// together on every line and fails from about 0.65 down.
 const _textScrim = 0.94;
 
 /// A poster tile: artwork with a scrim and the title over it, badges on top.

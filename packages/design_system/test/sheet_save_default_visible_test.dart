@@ -391,6 +391,8 @@ void main() {
     // half of that. Let go slowly nearer the close than the peek and it
     // closes: the midpoint is this far below the peek.
     double midpoint() => height() * 0.125;
+    final peekDetent = const GlassSheetDetents().peekFraction;
+    final fullDetent = const GlassSheetDetents().fullFraction;
     // How far below the peek the sheet may go before it starts to close.
     double closeDepth() => height() * 0.25;
     bool applyFocused() =>
@@ -639,8 +641,13 @@ void main() {
           expect(pinned(), isTrue, reason: 'pinned once open');
           expect(
             top(type),
-            opensFully ? lessThan(peek - 8) : lessThanOrEqualTo(peek + 0.5),
-            reason: opensFully ? 'opened fully' : 'back at the peek or higher',
+            opensFully
+                ? moreOrLessEquals(
+                    peek - (fullDetent - peekDetent) * height(),
+                    epsilon: 0.5,
+                  )
+                : lessThanOrEqualTo(peek + 0.5),
+            reason: opensFully ? 'at the full detent' : 'at the peek or higher',
           );
           _expectApplyUsable(tester, v.size, reason: 'after the fling');
         }
