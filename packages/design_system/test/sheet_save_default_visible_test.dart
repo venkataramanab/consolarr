@@ -92,6 +92,7 @@ Future<void> _open(
   Widget Function(ScrollController) body, {
   bool insets = true,
   A11yVariant a11y = A11yVariant.normal,
+  GlassSheetDetents detents = const GlassSheetDetents(),
 }) async {
   applyVariantView(tester, v);
   if (insets) _insets(tester);
@@ -104,6 +105,7 @@ Future<void> _open(
             context: context,
             title: 'Sheet',
             closeLabel: 'Close',
+            detents: detents,
             scrollBuilder: (context, controller) => body(controller),
           ),
           child: const Text('open'),
@@ -258,6 +260,24 @@ Future<int> _checkedFling(
     check('settle frame $frames');
   } while (tester.binding.hasScheduledFrame && frames < 240);
   return frames;
+}
+
+/// A finger held on the screen and moved in steps timestamped 16 ms apart,
+/// like real touches, so the release velocity is what the finger did.
+class _Held {
+  _Held(this.gesture);
+
+  final TestGesture gesture;
+  var _t = Duration.zero;
+
+  Future<void> moveBy(double dy) =>
+      gesture.moveBy(Offset(0, dy), timeStamp: _t += _tick);
+
+  /// Lifts the finger after it stayed still for [after].
+  Future<void> up({Duration after = Duration.zero}) =>
+      gesture.up(timeStamp: _t += after);
+
+  static const _tick = Duration(milliseconds: 16);
 }
 
 void main() {
@@ -422,13 +442,85 @@ void main() {
       expect(_apply.hitTestable(), findsOneWidget, reason: at);
     }
 
+    /// Moves [finger] by [dy] and checks that frame: the sheet follows the
+    /// finger exactly, and [expectFrame] holds.
+    Future<void> follow(
+      _Held finger,
+      Type sheet,
+      ScrollableState scrollable,
+      double offset,
+      double dy,
+      String at,
+    ) async {
+      final before = top(sheet);
+      await finger.moveBy(dy);
+      await tester_.pump();
+      expect(
+        top(sheet) - before,
+        moreOrLessEquals(dy, epsilon: 0.5),
+        reason: 'the sheet follows the finger ($at)',
+      );
+      expectFrame(sheet, scrollable, offset, at);
+    }
+
+    /// Steps [finger] by [dy] until [pinned] equals [target], then [extra]
+    /// steps more, every step checked by [follow]. Fails if the layout never
+    /// switches within [maxSteps].
+    Future<void> crossTo(
+      _Held finger,
+      Type sheet,
+      ScrollableState scrollable,
+      double offset, {
+      required double dy,
+      required bool target,
+      required String label,
+      int extra = 3,
+      int maxSteps = 40,
+    }) async {
+      var crossedAt = -1;
+      for (var i = 0; i < maxSteps; i++) {
+        await follow(finger, sheet, scrollable, offset, dy, '$label $i');
+        if (crossedAt < 0 && pinned() == target) crossedAt = i;
+        if (crossedAt >= 0 && i >= crossedAt + extra) return;
+      }
+      fail('$label: the footer never became ${target ? '' : 'un'}pinned');
+    }
+
+    /// Lets [finger] go after a still 300 ms, and checks every frame until
+    /// the sheet settles. Returns whether it closed.
+    Future<bool> releaseAndSettle(
+      _Held finger,
+      Type sheet,
+      ScrollableState scrollable,
+      double offset,
+    ) async {
+      await tester_.pump(const Duration(milliseconds: 300));
+      expectFrame(sheet, scrollable, offset, 'hold');
+      await finger.up(after: const Duration(milliseconds: 300));
+      var frames = 0;
+      var closing = false;
+      do {
+        await tester_.pump(const Duration(milliseconds: 16));
+        frames++;
+        expect(tester_.takeException(), isNull, reason: 'frame $frames');
+        // Once the route starts to leave, focus leaves with it.
+        closing =
+            closing ||
+            find.byType(sheet).evaluate().isEmpty ||
+            !ModalRoute.of(tester_.element(find.byType(sheet)))!.isCurrent;
+        if (!closing) {
+          expectFrame(sheet, scrollable, offset, 'settle frame $frames');
+        }
+      } while (tester_.binding.hasScheduledFrame && frames < 240);
+      return find.byType(sheet).evaluate().isEmpty;
+    }
+
     for (final v in variants) {
       for (final (name, build, type) in sheets) {
         testWidgets('$name, body drag: one scroll view, the sheet follows the '
-            'finger across the switch, and a slow release below it snaps back '
-            'to the peek, or closes past the midpoint (${v.label})', (
-          tester,
-        ) async {
+            'finger across the switch down, back up and down again with the '
+            'finger held, and a slow release below it snaps back to the peek, '
+            'or closes past the midpoint (${v.label})', (tester) async {
           tester_ = tester;
           await _open(tester, v, build);
           expect(pinned(), isTrue, reason: 'pinned at first');
@@ -436,37 +528,45 @@ void main() {
           expect(original.position.pixels, 0, reason: 'the list is at top');
           await focusApply();
           final peek = top(type);
-          // Timestamped like real touches, 16 ms apart, so the release
-          // velocity is what the finger did.
-          var t = Duration.zero;
-          const tick = Duration(milliseconds: 16);
-          final gesture = await tester.startGesture(
-            tester.getCenter(body(type)),
+          final finger = _Held(
+            await tester.startGesture(tester.getCenter(body(type))),
           );
           // Past the touch slop first: from then on the sheet follows.
-          await gesture.moveBy(const Offset(0, 30), timeStamp: t += tick);
+          await finger.moveBy(30);
           await tester.pump();
-          var crossedAt = -1;
-          for (var i = 0; i < 40; i++) {
-            final before = top(type);
-            await gesture.moveBy(const Offset(0, 8), timeStamp: t += tick);
-            await tester.pump();
-            expect(
-              top(type) - before,
-              moreOrLessEquals(8, epsilon: 0.5),
-              reason: 'the sheet follows the finger (step $i)',
-            );
-            expectFrame(type, original, 0, 'step $i');
-            if (crossedAt < 0 && !pinned()) crossedAt = i;
-            // A few steps past the switch, well above the close.
-            if (crossedAt >= 0 && i >= crossedAt + 3) break;
-          }
-          expect(crossedAt, greaterThanOrEqualTo(0), reason: 'crossed');
+          // Down: the footer moves into the list.
+          await crossTo(
+            finger,
+            type,
+            original,
+            0,
+            dy: 8,
+            target: false,
+            label: 'down',
+          );
+          // Back up, finger still down: the footer moves out of the list.
+          await crossTo(
+            finger,
+            type,
+            original,
+            0,
+            dy: -8,
+            target: true,
+            label: 'up',
+            extra: 2,
+          );
+          // And down again, to where the finger lifts.
+          await crossTo(
+            finger,
+            type,
+            original,
+            0,
+            dy: 8,
+            target: false,
+            label: 'down again',
+          );
           final depth = top(type) - peek;
           expect(depth, lessThan(closeDepth() - 16), reason: 'above the close');
-          // Still: no velocity left when the finger lifts.
-          await tester.pump(const Duration(milliseconds: 300));
-          expectFrame(type, original, 0, 'hold');
           expect(pinned(), isFalse, reason: 'below the switch at release');
           final closes = depth > midpoint();
           expect(
@@ -474,24 +574,9 @@ void main() {
             greaterThan(4),
             reason: 'clearly on one side of the midpoint',
           );
-          await gesture.up(timeStamp: t += const Duration(milliseconds: 300));
-          var frames = 0;
-          var pinnedAgainAt = -1;
-          do {
-            await tester.pump(const Duration(milliseconds: 16));
-            frames++;
-            if (closes) {
-              expect(tester.takeException(), isNull, reason: 'frame $frames');
-            } else {
-              expectFrame(type, original, 0, 'snap-back frame $frames');
-              if (pinnedAgainAt < 0 && pinned()) pinnedAgainAt = frames;
-            }
-          } while (tester.binding.hasScheduledFrame && frames < 240);
-          if (closes) {
-            expect(find.byType(type), findsNothing, reason: 'it closed');
-            return;
-          }
-          expect(pinnedAgainAt, greaterThan(0), reason: 'pinned on the way');
+          final closed = await releaseAndSettle(finger, type, original, 0);
+          expect(closed, closes, reason: 'closes only past the midpoint');
+          if (closed) return;
           expect(top(type), moreOrLessEquals(peek, epsilon: 0.5));
           expect(pinned(), isTrue, reason: 'snapped back to the peek');
           _expectApplyUsable(tester, v.size, reason: 'after the snap-back');
@@ -592,7 +677,9 @@ void main() {
         });
 
         testWidgets('$name, handle drag with the list scrolled: the scroll '
-            'view and its offset are kept (${v.label})', (tester) async {
+            'view and its offset are kept across the switch, and a slow '
+            'release there snaps back to the peek, or closes when the sheet '
+            'is below 0.75 of it (${v.label})', (tester) async {
           tester_ = tester;
           await _open(tester, v, build);
           expect(pinned(), isTrue, reason: 'pinned at first');
@@ -601,23 +688,111 @@ void main() {
           await tester.pump();
           final offset = scrollable.position.pixels;
           expect(offset, greaterThan(0), reason: 'the list is scrolled');
-          final gesture = await tester.startGesture(tester.getCenter(handle));
-          var crossed = false;
-          for (var i = 0; i < 40 && !crossed; i++) {
-            await gesture.moveBy(const Offset(0, 8));
-            await tester.pump();
-            final now = tester.state<ScrollableState>(body(type));
-            expect(identical(now, scrollable), isTrue, reason: 'step $i');
-            expect(
-              now.position.pixels,
-              moreOrLessEquals(offset, epsilon: 0.5),
-              reason: 'the offset is kept (step $i)',
-            );
-            crossed = !pinned();
+          await focusApply();
+          final peek = top(type);
+          final finger = _Held(
+            await tester.startGesture(tester.getCenter(handle)),
+          );
+          // Past the touch slop: the drag starts, the sheet does not move.
+          await finger.moveBy(30);
+          await tester.pump();
+          await crossTo(
+            finger,
+            type,
+            scrollable,
+            offset,
+            dy: 8,
+            target: false,
+            label: 'down',
+            extra: 0,
+          );
+          final depth = top(type) - peek;
+          expect(
+            (depth - midpoint()).abs(),
+            greaterThan(4),
+            reason: 'clearly on one side of the close threshold',
+          );
+          final closed = await releaseAndSettle(
+            finger,
+            type,
+            scrollable,
+            offset,
+          );
+          expect(closed, depth > midpoint(), reason: 'closes only when low');
+          if (closed) return;
+          expect(top(type), moreOrLessEquals(peek, epsilon: 0.5));
+          expect(pinned(), isTrue, reason: 'snapped back to the peek');
+        });
+      }
+    }
+
+    // A phone in landscape: the half-height detent is itself unpinned, and
+    // the app opens these sheets at full height, so a held drag crosses the
+    // switch starting from either side.
+    const phone = HarnessVariant(
+      size: Size(640, 360),
+      textScale: 1,
+      locale: Locale('en'),
+      brightness: Brightness.dark,
+    );
+    for (final (name, build, type) in sheets) {
+      for (final atFull in [true, false]) {
+        final from = atFull ? 'full height' : 'half height';
+        testWidgets('$name, phone landscape, opened at $from: a held body '
+            'drag crosses the switch both ways, every step checked, and a '
+            'slow release snaps back (${phone.label})', (tester) async {
+          tester_ = tester;
+          await _open(
+            tester,
+            phone,
+            build,
+            detents: atFull
+                ? GlassSheetDetents.full
+                : const GlassSheetDetents(),
+          );
+          expect(pinned(), atFull, reason: 'the layout at $from');
+          final original = tester.state<ScrollableState>(body(type));
+          expect(original.position.pixels, 0, reason: 'the list is at top');
+          await focusApply();
+          final rest = top(type);
+          final finger = _Held(
+            await tester.startGesture(tester.getCenter(body(type))),
+          );
+          // Away from the detent first: down from full, up from half.
+          final away = atFull ? 8.0 : -8.0;
+          await finger.moveBy(away.sign * 30);
+          await tester.pump();
+          await crossTo(
+            finger,
+            type,
+            original,
+            0,
+            dy: away,
+            target: !atFull,
+            label: 'away',
+            extra: 2,
+          );
+          // And back, finger still down.
+          await crossTo(
+            finger,
+            type,
+            original,
+            0,
+            dy: -away,
+            target: atFull,
+            label: 'back',
+            extra: 0,
+          );
+          // On to the detent, so letting go snaps back to it.
+          for (var i = 0; (top(type) - rest).abs() > 8; i++) {
+            expect(i, lessThan(40), reason: 'back near the detent');
+            await follow(finger, type, original, 0, -away, 'to rest $i');
           }
-          expect(crossed, isTrue, reason: 'crossed');
-          await gesture.up();
-          await tester.pumpAndSettle();
+          expect(pinned(), atFull, reason: 'the layout at $from again');
+          final closed = await releaseAndSettle(finger, type, original, 0);
+          expect(closed, isFalse, reason: 'near its detent: it stays open');
+          expect(top(type), moreOrLessEquals(rest, epsilon: 0.5));
+          expect(pinned(), atFull, reason: 'back at $from');
         });
       }
     }

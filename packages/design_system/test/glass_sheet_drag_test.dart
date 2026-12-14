@@ -227,6 +227,9 @@ void main() {
     // 160 dp of 800 below the peek: under 0.75 of it, where a slow release
     // closes.
     await lowThenFlingUp(tester, 160, threshold: detents.peekFraction * 0.75);
+    // Reduced motion: one frame, and the sheet is already there.
+    await tester.pump();
+    expect(_size(tester), closeTo(detents.fullFraction, 0.01));
     await tester.pumpAndSettle();
     expect(find.text('body'), findsOneWidget, reason: 'still open');
     expect(_size(tester), closeTo(detents.fullFraction, 0.01));
@@ -238,6 +241,9 @@ void main() {
     await _open(tester, detents: detents);
     // 220 dp of 800 below full: under 0.75 of it.
     await lowThenFlingUp(tester, 220, threshold: detents.peekFraction * 0.75);
+    // Reduced motion: one frame, and the sheet is already there.
+    await tester.pump();
+    expect(_size(tester), closeTo(detents.fullFraction, 0.01));
     await tester.pumpAndSettle();
     expect(find.text('body'), findsOneWidget, reason: 'still open');
     expect(_size(tester), closeTo(detents.fullFraction, 0.01));
