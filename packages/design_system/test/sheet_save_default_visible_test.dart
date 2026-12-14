@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'dart:math' as math;
+
 import 'package:design_system/design_system.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -187,16 +189,17 @@ void _expectSwitchClear(WidgetTester tester, String reason) {
   expect(row.hitTestable(), findsOneWidget, reason: reason);
 }
 
-/// A fling sent as [WidgetController.flingFrom] sends one, timestamped so
-/// the release velocity is real, but frame by frame with [check] after each:
-/// first a slow drag by [down] (one 8 dp step every 50 ms, then a 300 ms
-/// hold so nothing of it counts as velocity), then a fling by [fling] at
-/// [speed] dp/s, then every frame of the settle once the finger lifts.
-/// Returns how many frames ran after the lift.
+/// A fling sent much as [WidgetController.flingFrom] sends one, timestamped
+/// so the release velocity is real, but frame by frame with [check] after each.
+/// First a slow drag down, one 8 dp step every 50 ms, until [deepEnough];
+/// then a 300 ms hold, so none of it counts as velocity; then a fling by
+/// [fling] at [speed] dp/s. `check('release')` runs on the frame just before
+/// the finger lifts, then [check] runs on every frame of the settle. Returns
+/// how many frames ran after the lift.
 Future<int> _checkedFling(
   WidgetTester tester,
   Offset start, {
-  required double down,
+  required bool Function() deepEnough,
   required Offset fling,
   required double speed,
   required void Function(String at) check,
@@ -207,24 +210,28 @@ Future<int> _checkedFling(
   final gesture = await tester.createGesture();
   await gesture.down(at, timeStamp: t);
   await tester.pump();
-  // Past the touch slop at once, then the slow part.
+  // Past the touch slop. The drag starts here and this first move is not
+  // passed on (DragStartBehavior.start): the sheet does not move yet.
   at += const Offset(0, 30);
   t += const Duration(milliseconds: 50);
   await gesture.moveTo(at, timeStamp: t);
   await tester.pump(const Duration(milliseconds: 50));
   check('slop');
-  for (var moved = 0.0, i = 0; moved < down; moved += 8, i++) {
+  for (var i = 0; i < 80 && !deepEnough(); i++) {
     at += const Offset(0, 8);
     t += const Duration(milliseconds: 50);
     await gesture.moveTo(at, timeStamp: t);
     await tester.pump(const Duration(milliseconds: 50));
     check('down $i');
   }
+  expect(deepEnough(), isTrue, reason: 'reached the release depth');
   t += const Duration(milliseconds: 300);
   await tester.pump(const Duration(milliseconds: 300));
   check('hold');
-  // The fling: 50 moves, as flingFrom sends them.
-  const moves = 50;
+  // The fling in 12 moves: the velocity tracker keeps the last 20 samples,
+  // and those must span more than the touch slop for a fling to count, so
+  // a short fling cannot be sent in flingFrom's 50.
+  const moves = 12;
   final step = Duration(
     microseconds: (1e6 * fling.distance / (moves * speed)).round(),
   );
@@ -240,6 +247,9 @@ Future<int> _checkedFling(
       check('fling move $i');
     }
   }
+  // Lay out the last moves without moving the clock, then lift.
+  await tester.pump();
+  check('release');
   await gesture.up(timeStamp: t);
   var frames = 0;
   do {
@@ -355,14 +365,14 @@ void main() {
         .evaluate()
         .isEmpty;
     double top(Type sheet) => tester_.getTopLeft(find.byType(sheet)).dy;
-    // The sheet opens at its peek detent (half the height) and closes at
-    // half of that. A drag goes at most this share of the height below the
-    // peek, well above the close; and a slow release snaps back to the peek
-    // only within the smaller share (nearer the peek than the close).
-    const dragShare = 0.2;
-    const snapBackShare = 0.12;
     double height() =>
         tester_.view.physicalSize.height / tester_.view.devicePixelRatio;
+    // The sheet opens at its peek detent (half the height) and closes at
+    // half of that. Let go slowly nearer the close than the peek and it
+    // closes: the midpoint is this far below the peek.
+    double midpoint() => height() * 0.125;
+    // How far below the peek the sheet may go before it starts to close.
+    double closeDepth() => height() * 0.25;
     bool applyFocused() =>
         Focus.of(tester_.element(find.text('Apply'))).hasFocus;
     Future<void> focusApply() async {
@@ -414,8 +424,9 @@ void main() {
 
     for (final v in variants) {
       for (final (name, build, type) in sheets) {
-        testWidgets('$name, body drag: one scroll view, and the sheet follows '
-            'the finger on both sides of the crossing (${v.label})', (
+        testWidgets('$name, body drag: one scroll view, the sheet follows the '
+            'finger across the switch, and a slow release below it snaps back '
+            'to the peek, or closes past the midpoint (${v.label})', (
           tester,
         ) async {
           tester_ = tester;
@@ -424,7 +435,7 @@ void main() {
           final original = tester.state<ScrollableState>(body(type));
           expect(original.position.pixels, 0, reason: 'the list is at top');
           await focusApply();
-          final start = top(type);
+          final peek = top(type);
           // Timestamped like real touches, 16 ms apart, so the release
           // velocity is what the finger did.
           var t = Duration.zero;
@@ -441,93 +452,133 @@ void main() {
             await gesture.moveBy(const Offset(0, 8), timeStamp: t += tick);
             await tester.pump();
             expect(
-              identical(tester.state<ScrollableState>(body(type)), original),
-              isTrue,
-              reason: 'the scroll view is kept (step $i)',
-            );
-            expect(
               top(type) - before,
               moreOrLessEquals(8, epsilon: 0.5),
               reason: 'the sheet follows the finger (step $i)',
             );
             expectFrame(type, original, 0, 'step $i');
             if (crossedAt < 0 && !pinned()) crossedAt = i;
-            // A few steps past the crossing, well above the close.
-            final last = top(type) - start + 8 > height() * dragShare;
-            if (crossedAt >= 0 && (i >= crossedAt + 3 || last)) break;
-            expect(last, isFalse, reason: 'crossed above the close');
+            // A few steps past the switch, well above the close.
+            if (crossedAt >= 0 && i >= crossedAt + 3) break;
           }
           expect(crossedAt, greaterThanOrEqualTo(0), reason: 'crossed');
-          // Back up near enough to the peek that letting go snaps back (on
-          // a tall screen the crossing itself is too far down for that).
-          for (var i = 0; top(type) - start > height() * snapBackShare; i++) {
-            final before = top(type);
-            await gesture.moveBy(const Offset(0, -8), timeStamp: t += tick);
-            await tester.pump();
-            expect(
-              top(type) - before,
-              moreOrLessEquals(-8, epsilon: 0.5),
-              reason: 'the sheet follows the finger back up (step $i)',
-            );
-            expectFrame(type, original, 0, 'back up $i');
-          }
+          final depth = top(type) - peek;
+          expect(depth, lessThan(closeDepth() - 16), reason: 'above the close');
           // Still: no velocity left when the finger lifts.
           await tester.pump(const Duration(milliseconds: 300));
           expectFrame(type, original, 0, 'hold');
-          // Let go: the sheet snaps back open, checked on every frame.
+          expect(pinned(), isFalse, reason: 'below the switch at release');
+          final closes = depth > midpoint();
+          expect(
+            (depth - midpoint()).abs(),
+            greaterThan(4),
+            reason: 'clearly on one side of the midpoint',
+          );
           await gesture.up(timeStamp: t += const Duration(milliseconds: 300));
           var frames = 0;
+          var pinnedAgainAt = -1;
           do {
             await tester.pump(const Duration(milliseconds: 16));
             frames++;
-            expectFrame(type, original, 0, 'snap-back frame $frames');
+            if (closes) {
+              expect(tester.takeException(), isNull, reason: 'frame $frames');
+            } else {
+              expectFrame(type, original, 0, 'snap-back frame $frames');
+              if (pinnedAgainAt < 0 && pinned()) pinnedAgainAt = frames;
+            }
           } while (tester.binding.hasScheduledFrame && frames < 240);
-          expect(pinned(), isTrue, reason: 'snapped back open');
+          if (closes) {
+            expect(find.byType(type), findsNothing, reason: 'it closed');
+            return;
+          }
+          expect(pinnedAgainAt, greaterThan(0), reason: 'pinned on the way');
+          expect(top(type), moreOrLessEquals(peek, epsilon: 0.5));
+          expect(pinned(), isTrue, reason: 'snapped back to the peek');
           _expectApplyUsable(tester, v.size, reason: 'after the snap-back');
         });
 
-        testWidgets('$name, timed body fling up from below the crossing: '
-            'the sheet opens and every frame keeps the layout, the scroll '
-            "position and Apply's focus (${v.label})", (tester) async {
-          tester_ = tester;
-          await _open(tester, v, build, a11y: motion);
-          expect(pinned(), isTrue, reason: 'pinned at first');
+        // A fling up from below both the switch and the midpoint: a slow
+        // release there would close the sheet, so only the fling's velocity
+        // can bring it back open. `opensFully` for the handle (a fling up
+        // opens it all the way); the body snaps to the peek or higher.
+        Future<void> flingUp(
+          WidgetTester tester,
+          Finder from,
+          double offset, {
+          required bool opensFully,
+        }) async {
           final scrollable = tester.state<ScrollableState>(body(type));
-          expect(scrollable.position.pixels, 0, reason: 'the list is at top');
-          await focusApply();
-          final full = top(type); // the peek detent
-          var crossed = false;
+          final peek = top(type);
+          double depth() => top(type) - peek;
+          double? switchDepth;
+          // The fling goes back up by this much: more than the touch slop,
+          // or Flutter does not count it as a fling (isFlingGesture). The
+          // release is still past both the switch and the midpoint.
+          const back = 24.0;
+          var released = false;
+          var settled = 0;
+          var pinnedAgainAt = -1;
           final frames = await _checkedFling(
             tester,
-            tester.getCenter(body(type)),
-            // The slop's 30 dp plus this: past the crossing, above the close.
-            down: height() * dragShare - 30,
-            // Up by less than the way down: the release, not the finger,
-            // takes the sheet the rest of the way.
-            fling: Offset(0, -height() * dragShare * 0.75),
-            speed: 1500,
+            tester.getCenter(from),
+            deepEnough: () =>
+                switchDepth != null &&
+                depth() >= math.max(switchDepth!, midpoint()) + back + 8,
+            fling: const Offset(0, -back),
+            speed: 800,
             check: (at) {
-              expectFrame(type, scrollable, 0, at);
+              expectFrame(type, scrollable, offset, at);
+              if (switchDepth == null && !pinned()) switchDepth = depth();
               if (at == 'hold') {
-                crossed = !pinned();
-                expect(top(type), greaterThan(full), reason: 'moved down');
+                expect(depth(), lessThan(closeDepth() - 8), reason: at);
+              }
+              if (at == 'release') {
+                released = true;
+                expect(pinned(), isFalse, reason: 'below the switch ($at)');
+                expect(
+                  depth(),
+                  greaterThan(math.max(switchDepth!, midpoint()) + 4),
+                  reason: 'past the midpoint, so a slow release would close',
+                );
+              }
+              if (at.startsWith('settle')) settled++;
+              if (released && pinnedAgainAt < 0 && pinned()) {
+                pinnedAgainAt = settled;
               }
             },
           );
-          expect(crossed, isTrue, reason: 'below the crossing at the hold');
           expect(frames, greaterThan(1), reason: 'the release animated');
+          // Pinned again only after the finger lifted: the release
+          // animation itself crosses the switch.
+          expect(pinnedAgainAt, greaterThan(0), reason: 'pinned on the way');
+          expect(pinned(), isTrue, reason: 'pinned once open');
           expect(
             top(type),
-            lessThanOrEqualTo(full + 0.5),
-            reason: 'open at least to the detent it started at',
+            opensFully ? lessThan(peek - 8) : lessThanOrEqualTo(peek + 0.5),
+            reason: opensFully ? 'opened fully' : 'back at the peek or higher',
           );
-          expect(pinned(), isTrue, reason: 'pinned again once open');
           _expectApplyUsable(tester, v.size, reason: 'after the fling');
+        }
+
+        testWidgets('$name, timed body fling up from below the switch and the '
+            'midpoint: the sheet opens and every frame keeps the layout, the '
+            "scroll position and Apply's focus (${v.label})", (tester) async {
+          tester_ = tester;
+          await _open(tester, v, build, a11y: motion);
+          expect(pinned(), isTrue, reason: 'pinned at first');
+          expect(
+            tester.state<ScrollableState>(body(type)).position.pixels,
+            0,
+            reason: 'the list is at top',
+          );
+          await focusApply();
+          await flingUp(tester, body(type), 0, opensFully: false);
         });
 
-        testWidgets('$name, handle fling up with the list scrolled: the '
-            'sheet animates open and every frame keeps the layout, the '
-            "scroll position and Apply's focus (${v.label})", (tester) async {
+        testWidgets('$name, handle fling up from below the switch and the '
+            'midpoint with the list scrolled: the sheet opens fully and every '
+            "frame keeps the layout, the scroll position and Apply's focus "
+            '(${v.label})', (tester) async {
           tester_ = tester;
           await _open(tester, v, build, a11y: motion);
           expect(pinned(), isTrue, reason: 'pinned at first');
@@ -537,25 +588,7 @@ void main() {
           final offset = scrollable.position.pixels;
           expect(offset, greaterThan(0), reason: 'the list is scrolled');
           await focusApply();
-          final full = top(type); // the peek detent
-          var crossed = false;
-          final frames = await _checkedFling(
-            tester,
-            tester.getCenter(handle),
-            down: height() * dragShare - 30,
-            fling: Offset(0, -height() * dragShare * 0.75),
-            speed: 1500,
-            check: (at) {
-              expectFrame(type, scrollable, offset, at);
-              if (at == 'hold') crossed = !pinned();
-            },
-          );
-          expect(crossed, isTrue, reason: 'below the crossing at the hold');
-          expect(frames, greaterThan(1), reason: 'the release animated');
-          // A fling up on the handle opens the sheet fully, past the peek.
-          expect(top(type), lessThan(full - 8), reason: 'opened fully');
-          expect(pinned(), isTrue, reason: 'pinned again once open');
-          _expectApplyUsable(tester, v.size, reason: 'after the fling');
+          await flingUp(tester, handle, offset, opensFully: true);
         });
 
         testWidgets('$name, handle drag with the list scrolled: the scroll '
@@ -585,47 +618,6 @@ void main() {
           expect(crossed, isTrue, reason: 'crossed');
           await gesture.up();
           await tester.pumpAndSettle();
-        });
-
-        testWidgets('$name, motion on: a fling back up animates the sheet '
-            'open through the crossing, keeping the scroll view and the '
-            "Apply button's focus (${v.label})", (tester) async {
-          tester_ = tester;
-          await _open(tester, v, build, a11y: motion);
-          expect(pinned(), isTrue, reason: 'pinned at first');
-          final scrollable = tester.state<ScrollableState>(body(type));
-          // Keyboard focus on Apply.
-          Focus.of(tester.element(find.text('Apply'))).requestFocus();
-          await tester.pump();
-          bool applyFocused() =>
-              Focus.of(tester.element(find.text('Apply'))).hasFocus;
-          expect(applyFocused(), isTrue);
-          final gesture = await tester.startGesture(tester.getCenter(handle));
-          for (var i = 0; i < 40 && pinned(); i++) {
-            await gesture.moveBy(const Offset(0, 8));
-            await tester.pump();
-          }
-          expect(pinned(), isFalse, reason: 'crossed down');
-          expect(applyFocused(), isTrue, reason: 'focus kept going down');
-          // A quick upward flick: the sheet animates to full height.
-          for (var i = 0; i < 4; i++) {
-            await gesture.moveBy(const Offset(0, -20));
-            await tester.pump(const Duration(milliseconds: 8));
-          }
-          await gesture.up();
-          var frames = 0;
-          while (tester.binding.hasScheduledFrame && frames < 120) {
-            await tester.pump(const Duration(milliseconds: 16));
-            frames++;
-            expect(
-              identical(tester.state<ScrollableState>(body(type)), scrollable),
-              isTrue,
-              reason: 'the scroll view is kept (frame $frames)',
-            );
-          }
-          expect(frames, greaterThan(1), reason: 'it animated');
-          expect(pinned(), isTrue, reason: 'pinned again once open');
-          expect(applyFocused(), isTrue, reason: 'focus kept going up');
         });
       }
     }

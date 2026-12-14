@@ -188,6 +188,61 @@ void main() {
     expect(find.text('body'), findsNothing);
   });
 
+  // A slow drag down to [down] dp below where the sheet rests, a pause, then
+  // a quick fling up of 40 dp, timestamped so the release is a real fling
+  // up (in few moves: the tracker keeps 20 samples, which must span more
+  // than the touch slop). When the finger lifts, the sheet is still below
+  // [threshold], where a slow release closes it.
+  Future<void> lowThenFlingUp(
+    WidgetTester tester,
+    double down, {
+    required double threshold,
+  }) async {
+    var t = Duration.zero;
+    final gesture = await tester.startGesture(tester.getCenter(_handle));
+    for (var moved = 0.0; moved < down + 20; moved += 10) {
+      await gesture.moveBy(
+        const Offset(0, 10),
+        timeStamp: t += const Duration(milliseconds: 50),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.pump(const Duration(milliseconds: 400));
+    t += const Duration(milliseconds: 400);
+    for (var i = 0; i < 8; i++) {
+      await gesture.moveBy(
+        const Offset(0, -5),
+        timeStamp: t += const Duration(milliseconds: 4),
+      );
+    }
+    await tester.pump();
+    expect(_size(tester), lessThan(threshold), reason: 'low at release');
+    await gesture.up(timeStamp: t);
+  }
+
+  testWidgets('a fling up from below the close threshold opens the sheet '
+      'fully instead of closing it', (tester) async {
+    await _open(tester);
+    const detents = GlassSheetDetents();
+    // 160 dp of 800 below the peek: under 0.75 of it, where a slow release
+    // closes.
+    await lowThenFlingUp(tester, 160, threshold: detents.peekFraction * 0.75);
+    await tester.pumpAndSettle();
+    expect(find.text('body'), findsOneWidget, reason: 'still open');
+    expect(_size(tester), closeTo(detents.fullFraction, 0.01));
+  });
+
+  testWidgets('a full-only sheet: a fling up from below the close threshold '
+      'snaps it back open', (tester) async {
+    const detents = GlassSheetDetents.fullOnly();
+    await _open(tester, detents: detents);
+    // 220 dp of 800 below full: under 0.75 of it.
+    await lowThenFlingUp(tester, 220, threshold: detents.peekFraction * 0.75);
+    await tester.pumpAndSettle();
+    expect(find.text('body'), findsOneWidget, reason: 'still open');
+    expect(_size(tester), closeTo(detents.fullFraction, 0.01));
+  });
+
   group('glassSheetBottomInset', () {
     Future<double> inset(
       WidgetTester tester, {
