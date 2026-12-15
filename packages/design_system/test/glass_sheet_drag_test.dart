@@ -45,18 +45,28 @@ class _DirtyState extends State<_Dirty> {
   Widget build(BuildContext context) => const Text('body');
 }
 
+/// A phone in landscape: 360 dp high, so the sheet's smallest size (half
+/// the peek, 90 dp) is shorter than its handle and header (96 dp).
+const _landscape = HarnessVariant(
+  size: Size(640, 360),
+  textScale: 1,
+  locale: Locale('en'),
+  brightness: Brightness.dark,
+);
+
 Future<void> _open(
   WidgetTester tester, {
+  HarnessVariant variant = _v,
   bool dirty = false,
   bool discard = true,
   bool reduceMotion = true,
   void Function()? asked,
   GlassSheetDetents detents = const GlassSheetDetents(),
 }) async {
-  applyVariantView(tester, _v);
+  applyVariantView(tester, variant);
   await tester.pumpWidget(
     hostApp(
-      _v,
+      variant,
       Builder(
         builder: (context) => TextButton(
           onPressed: () => showGlassSheet<void>(
@@ -247,6 +257,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('body'), findsOneWidget, reason: 'still open');
     expect(_size(tester), closeTo(detents.fullFraction, 0.01));
+  });
+
+  testWidgets('landscape phone: dragged down to its smallest size, the sheet '
+      'clips its handle and header instead of overflowing', (tester) async {
+    await _open(tester, variant: _landscape);
+    final gesture = await tester.startGesture(tester.getCenter(_handle));
+    // Past the touch slop: the drag starts here.
+    await gesture.moveBy(const Offset(0, 20));
+    await tester.pump();
+    var smallest = 1.0;
+    for (var i = 0; i < 40 && find.text('body').evaluate().isNotEmpty; i++) {
+      await gesture.moveBy(const Offset(0, 8));
+      await tester.pump();
+      expect(tester.takeException(), isNull, reason: 'step $i');
+      if (find.text('body').evaluate().isNotEmpty) {
+        smallest = _size(tester) < smallest ? _size(tester) : smallest;
+      }
+    }
+    expect(
+      smallest,
+      closeTo(const GlassSheetDetents().peekFraction / 2, 0.01),
+      reason: 'it reached its smallest size',
+    );
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('landscape phone: at the peek, the handle and header keep '
+      'their full size', (tester) async {
+    await _open(tester, variant: _landscape);
+    expect(tester.getSize(_handle).height, 48);
+    expect(find.byIcon(Icons.close).hitTestable(), findsOneWidget);
   });
 
   group('glassSheetBottomInset', () {
