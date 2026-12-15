@@ -2,9 +2,8 @@
 
 // Nightly emulator test against real Sonarr and qBittorrent containers (see
 // tools/integration). Adds both servers through the app's own repository,
-// opens both lists, then runs one toxiproxy latency + drop scenario. Sonarr
-// is reached through toxiproxy from the start (with no toxic it passes
-// everything through), so the scenario needs no server switch.
+// opens both lists, then switches Sonarr to a second server reached through
+// toxiproxy and runs one latency + drop scenario on it.
 
 import 'dart:async';
 import 'dart:convert';
@@ -27,6 +26,7 @@ import 'package:material_ui/material_ui.dart';
 import 'drawer_nav.dart';
 
 const _host = String.fromEnvironment('IT_HOST');
+const _sonarrPort = String.fromEnvironment('IT_SONARR_PORT');
 const _qbitPort = String.fromEnvironment('IT_QBIT_PORT');
 const _toxiSonarrPort = String.fromEnvironment('IT_TOXI_SONARR_PORT');
 const _toxiApi = String.fromEnvironment('IT_TOXI_API');
@@ -208,7 +208,7 @@ void main() {
       const ServerDraft(
         name: 'Example Sonarr',
         kind: ServiceKind.sonarr,
-        address: 'http://$_host:$_toxiSonarrPort',
+        address: 'http://$_host:$_sonarrPort',
         allowCleartext: true,
         credentials: ServerCredentials(apiKey: _sonarrKey),
       ),
@@ -240,14 +240,33 @@ void main() {
     await _pumpUntil(tester, find.byType(ProgressFillRow));
     expect(find.byType(ProgressFillRow), findsWidgets);
 
-    // Fault scenario through toxiproxy: latency, then a dropped connection.
-    // TODO(venkataramanab): this used to switch Sonarr to a second, proxied
-    // server with setActive. On the emulator the active connection stayed on
-    // the first server (stored active was the proxied one, nothing loading
-    // or failed), a likely app bug that host tests do not reproduce. See
-    // https://github.com/venkataramanab/consolarr/actions/runs/49063094739.
-    // Add the switch back, with a check that the active connection follows,
-    // once that is fixed.
+    // Fault scenario through toxiproxy: switch Sonarr to a second server
+    // reached through the proxy, then add latency, then drop the connection.
+    final proxied = await repo.save(
+      const ServerDraft(
+        name: 'Example Sonarr via proxy',
+        kind: ServiceKind.sonarr,
+        address: 'http://$_host:$_toxiSonarrPort',
+        allowCleartext: true,
+        credentials: ServerCredentials(apiKey: _sonarrKey),
+      ),
+    );
+    expect(proxied.isOk, isTrue);
+    final proxiedId = proxied.valueOrNull!.profile.id;
+    await repo.setActive(ServiceKind.sonarr, proxiedId);
+    // The write itself took: the repository names the proxied server.
+    expect(await repo.activeId(ServiceKind.sonarr), proxiedId);
+    // The app follows without any screen being open on Sonarr.
+    await _pumpUntilTrue(
+      tester,
+      () {
+        final c = container.read(activeConnectionProvider(ServiceKind.sonarr));
+        return c.hasValue && c.requireValue?.profile.id == proxiedId;
+      },
+      describe: () =>
+          'not switched to the proxied server: '
+          '${_activeSonarr(container)}',
+    );
     final latencyAt = DateTime.now();
     // Registered before each toxic is added, so a failure anywhere below
     // still clears it.

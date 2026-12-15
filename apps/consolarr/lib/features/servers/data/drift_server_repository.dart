@@ -61,7 +61,13 @@ class DriftServerRepository implements ServerRepository {
     String? readFor;
     final changes = _merge<String?>([
       _db
-          .customSelect('SELECT 1', readsFrom: {_db.serverRows})
+          .customSelect(
+            // A text of its own: drift shares a stream between statements
+            // with the same text and variables and keeps the `readsFrom` of
+            // the first one registered (see [watchConnectionKey]).
+            'SELECT 1 AS servers_list',
+            readsFrom: {_db.serverRows},
+          )
           .watch()
           .map((_) => null),
       _scope.watchActiveId(),
@@ -480,7 +486,11 @@ class DriftServerRepository implements ServerRepository {
 
     return _db
         .customSelect(
-          'SELECT 1',
+          // drift shares a stream between statements with the same text and
+          // variables and keeps the `readsFrom` of the first one registered.
+          // With the servers list's text, this stream would only follow
+          // server rows and miss `setActive`, which writes app state only.
+          'SELECT 1 AS connection_key',
           readsFrom: {
             _db.serverRows,
             _db.appStateRows,
