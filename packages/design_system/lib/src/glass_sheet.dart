@@ -10,6 +10,7 @@ import 'package:design_system/src/radii.dart';
 import 'package:design_system/src/roles_context.dart';
 import 'package:design_system/src/spacing.dart';
 import 'package:design_system/src/touch_targets.dart';
+import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 
@@ -569,29 +570,50 @@ class _GlassSheetState extends State<GlassSheet> {
                         ? null
                         : [detents.peekFraction, detents.fullFraction],
                     builder: (context, scrollController) => surface(
-                      Column(
-                        children: [
-                          handle,
-                          header,
-                          Expanded(
-                            child: widget.scrollBuilder != null
-                                ? widget.scrollBuilder!(
-                                    context,
-                                    scrollController,
-                                  )
-                                : SingleChildScrollView(
-                                    controller: scrollController,
-                                    padding: EdgeInsets.fromLTRB(
-                                      ConsolarrSpacing.lg,
-                                      ConsolarrSpacing.sm,
-                                      ConsolarrSpacing.lg,
-                                      ConsolarrSpacing.xl +
-                                          glassSheetBottomInset(context),
-                                    ),
-                                    child: widget.child,
+                      LayoutBuilder(
+                        builder: (context, constraints) => Column(
+                          children: [
+                            // Dragged down to its smallest size on a short
+                            // screen (90 dp in landscape), the sheet can be
+                            // shorter than its handle and header: they keep
+                            // their size and are cut off at its edge instead
+                            // of overflowing.
+                            ClipRect(
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxHeight: constraints.maxHeight,
+                                ),
+                                child: OverflowBox(
+                                  alignment: Alignment.topCenter,
+                                  maxHeight: double.infinity,
+                                  fit: OverflowBoxFit.deferToChild,
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [handle, header],
                                   ),
-                          ),
-                        ],
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: widget.scrollBuilder != null
+                                  ? widget.scrollBuilder!(
+                                      context,
+                                      scrollController,
+                                    )
+                                  : SingleChildScrollView(
+                                      controller: scrollController,
+                                      padding: EdgeInsets.fromLTRB(
+                                        ConsolarrSpacing.lg,
+                                        ConsolarrSpacing.sm,
+                                        ConsolarrSpacing.lg,
+                                        ConsolarrSpacing.xl +
+                                            glassSheetBottomInset(context),
+                                      ),
+                                      child: widget.child,
+                                    ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
