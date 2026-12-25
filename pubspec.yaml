@@ -19,7 +19,7 @@ workspace:
   - packages/test_harness
 
 dev_dependencies:
-  melos: ^8.10.2
+  melos: ^8.11.1
   very_good_analysis: ^11.1.0
 
 melos:
